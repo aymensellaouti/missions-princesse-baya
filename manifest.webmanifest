@@ -1,0 +1,17 @@
+{
+  "name": "Les missions de la Princesse Baya",
+  "short_name": "Princesse Baya",
+  "description": "Jeu de défis de 3e année primaire, niveau avancé : 10 missions au royaume des princesses, en arabe, français et anglais. Fonctionne hors ligne.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6ecff",
+  "theme_color": "#6a2c91",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

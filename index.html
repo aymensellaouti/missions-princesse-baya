@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les missions de la Princesse Baya</title>
+<meta name="theme-color" content="#6a2c91">
+<meta name="description" content="Jeu de défis de 3e année primaire, niveau avancé : 10 missions au royaume des princesses, en arabe, français et anglais. Fonctionne hors ligne.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header id="hdr">
+  <button type="button" class="brand" data-nav="map" title="Carte enchantée">👸 <span>Princesse Baya</span></button>
+  <span class="grade-chip" id="hdr-grade">Apprentie</span>
+  <span class="spacer"></span>
+  <span class="stars-total" title="Étoiles gagnées">⭐ <b id="hdr-stars">0</b></span>
+  <button type="button" data-nav="carnet" title="Journal de la princesse">📔</button>
+  <button type="button" data-nav="son" id="hdr-son" title="Sons">🔊</button>
+  <button type="button" data-nav="parent" title="Zone parent">⚙️</button>
+</header>
+<main id="app"><p class="center muted">Chargement du royaume…</p></main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<noscript><p class="center">Ce jeu a besoin de JavaScript pour fonctionner.</p></noscript>
+<script src="missions.js"></script>
+<script src="jeu.js"></script>
+<script>
+  // Hors ligne : le service worker garde le jeu en cache (seulement servi en http/https, jamais en démo).
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&](demo|autotest)\b/.test(location.search)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* jeu utilisable sans cache */ }); });
+  }
+</script>
+</body>
+</html>
