@@ -127,6 +127,8 @@
   const THEME = {
     cle: 'princesseBaya.v1', prenom: 'Baya', il: 'elle', e: 'e', toutSeul: 'toute seule', seul: 'seule',
     appel: 'princesse', avatar: '👸', guideRapport: 'stitch',
+    // Entraînement au quotidien : Baya commence au niveau 2 de la classe et finit par un défi (trimestre-defis*.js).
+    niveaux: ['', 'Solide', 'Expert', 'Défi'],
     felicitations: 'Mission accomplie, Princesse Baya !',
     zeroErreur: 'Rapport de mission : aucune erreur ! Travail de vraie reine des défis. 🎉',
     chercheSeul: 'Je ne te dis pas lesquelles : une vraie princesse les retrouve elle-même !',
@@ -658,5 +660,25 @@
     { id: 17, domaine: 'Éveil',    nature: 'C',     priorite: 'basse',   titre: 'Éveil : respiration, reproduction et alimentation', routine: 'Classer et justifier.' }
   ];
 
-  window.AGENT_DATA = { TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, THEME };
+  // Compétence travaillée [domaine, savoir-faire], affichée sur chaque exercice et utilisée par l'évaluation
+  // de la zone parent (moteur-missions/competences.js) : par objectif, ou propre à un exercice (« mission.exercice »).
+  const COMPETENCES = {
+    obj: {
+      1: ['ma.nombres', 'Lire, écrire et décomposer un nombre à 4 chiffres'], 2: ['ma.pose', 'Additionner et soustraire avec retenue'], 3: ['ma.mental', 'Trouver un nombre manquant, multiplier, partager'],
+      4: ['ma.problemes', 'Résoudre un problème à plusieurs étapes'], 5: ['ma.mesures', 'Convertir et comparer des mesures'], 6: ['ma.temps', 'Calculer une heure ou une durée'],
+      7: ['ma.logique', 'Trouver une règle cachée'], 8: ['fr.voix', 'Lire de façon fluide'], 9: ['fr.lire', 'Comprendre une histoire et déduire'],
+      10: ['fr.gram', 'Analyser les mots de la phrase'], 11: ['fr.ortho', 'Accords et homophones'], 12: ['fr.voc', 'Familles, contraires et sens des mots'],
+      13: ['fr.ecrire', 'Écrire un texte organisé'], 14: ['ar.gram', 'Singulier, duel et pluriel'], 15: ['en.phrases', 'Construire une phrase en anglais'],
+      16: ['me.consignes', 'Lire toute la consigne'], 17: ['ev.vivant', 'Connaître les animaux']
+    },
+    ex: {
+      '2.1': ['ma.mesures', 'Convertir des longueurs'], '2.2': ['ma.mesures', 'Comparer et ranger des longueurs'], '3.4': ['fr.gram', 'Reconnaître nom, verbe et adjectif'],
+      '3.5': ['fr.gram', 'Reconnaître le type de phrase'], '3.6': ['fr.lire', 'Remettre un récit dans l\'ordre'], '4.1': ['ma.pose', 'Additionner avec retenue'],
+      '4.4': ['ar.conj', 'Conjuguer au passé'], '4.5': ['ar.gram', 'Choisir le bon démonstratif'], '4.7': ['fr.conj', 'Reconnaître passé, présent et futur'],
+      '5.2': ['ma.mesures', 'Convertir des masses'], '6.3': ['fr.gram', 'Trouver le sujet'], '6.4': ['fr.conj', 'Conjuguer au présent'],
+      '8.6': ['ev.corps', 'Classer les aliments'], '9.4': ['ar.ortho', 'Écrire le tāʾ, lire le lām']
+    }
+  };
+
+  window.AGENT_DATA = { TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, THEME };
 })();

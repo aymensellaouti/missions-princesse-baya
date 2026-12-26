@@ -19,12 +19,19 @@ Jeu de défis pour la **3e année primaire, niveau avancé** (maths, arabe et é
 - Pour chaque problème, une mini-question vérifie qu'elle a compris **ce qu'on lui demande**.
 - Le jeu ne dit pas tout de suite si une réponse est juste. À la fin, il annonce le **nombre d'erreurs** par exercice, l'enfant part à la **chasse aux erreurs**, puis la **correction** complète s'affiche.
 - Étoiles, trésors, grades et un diplôme à la fin des 10 missions.
+- Des **encouragements** pendant et après le travail : petits mots, pouce quand c'est difficile, applaudissements, feu d'artifice. Les animations se coupent dans la zone parent.
+- Chaque exercice affiche, en haut à droite, la **compétence travaillée**.
 - Missions de 15 à 20 minutes. Les écrits (message, recette, invitation…) se font sur le cahier, puis le parent coche leur vérification.
 - Tout est **sauvegardé au fil de l'eau** : une mission interrompue reprend là où elle s'était arrêtée.
+
+## L'entraînement au quotidien
+
+**Mon entraînement** : une séance d'environ 10 minutes par jour sur le programme des **trois trimestres** (115 notions en maths, arabe, éveil, français et anglais). Chaque notion nouvelle commence par une petite fiche de cours. Trois niveaux : **Solide**, **Expert** et **Défi**, plus difficile qu'en classe. Le jeu adapte le niveau et le rythme aux résultats : une notion ratée revient le lendemain, une notion réussie devient plus difficile, puis s'espace. Dans la zone parent, on peut indiquer ce qui a déjà été vu en classe.
 
 ## Zone parent ⚙️
 
 Protégée par une multiplication à résoudre. On y trouve un tableau de bord :
+- l'**évaluation par compétence**, missions et entraînement réunis : réussi, encore fragile ou à retravailler, sans note globale, avec les compétences à travailler en premier ;
 - les **17 compétences testées**, rangées par poids (clés, importantes, complémentaires), avec pour chacune les réponses justes du premier coup et après la chasse aux erreurs, mission par mission, un état et un bilan d'ensemble ;
 - le **travail de chaque mission** : chaque exercice avec sa réponse, celle de son premier essai et la bonne réponse ;
 - le travail réalisé jour par jour, les scores de lecture, les réglages et les explications.
