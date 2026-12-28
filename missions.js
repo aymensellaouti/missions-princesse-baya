@@ -66,7 +66,7 @@
       "D'abord, il refuse de l'aider et se moque de son courage.",
       "Mais Vaiana ne renonce jamais : elle apprend seule à diriger la voile.",
       "Ensemble, ils affrontent un crabe géant et une terrible tempête.",
-      "À la fin, Vaiana rend son cœur à la déesse Te Fiti.",
+      "À la fin, Vaiana rend à la déesse Te Fiti le cœur qu'on lui avait volé.",
       "Les îles reverdissent et les poissons reviennent dans le lagon.",
       "Vaiana rentre chez elle, fière d'avoir sauvé son peuple."]),
     D: texte('Stitch et la fusée', [
@@ -125,7 +125,7 @@
   ];
 
   const THEME = {
-    cle: 'princesseBaya.v1', prenom: 'Baya', il: 'elle', e: 'e', toutSeul: 'toute seule', seul: 'seule',
+    cle: 'princesseBaya.v1', prenom: 'Baya', il: 'elle', e: 'e', toutSeul: 'toute seule', seul: 'seule', genreFixe: 'f',
     appel: 'princesse', avatar: '👸', guideRapport: 'stitch',
     // Entraînement au quotidien : Baya commence au niveau 2 de la classe et finit par un défi (trimestre-defis*.js).
     niveaux: ['', 'Solide', 'Expert', 'Défi'],
@@ -204,12 +204,12 @@
           consigne: 'Choisis la bonne forme. Cherche bien **avec quel mot** chaque mot s\'accorde.',
           items: [ { q: 'Les tours du palais sont …', opts: ['brillant', 'brillants', 'brillantes'], a: 'brillantes', note: '« tour » (d\'un château) est féminin.' },
                    { q: 'Anna et Kristoff sont …', opts: ['fatigué', 'fatigués', 'fatiguées'], a: 'fatigués', note: 'Un nom masculin et un nom féminin : accord au masculin pluriel.' },
-                   { q: 'Une couronne et un collier …', opts: ['doré', 'dorés', 'dorées'], a: 'dorés' },
+                   { q: 'La couronne et le collier sont …', opts: ['doré', 'dorés', 'dorées'], a: 'dorés' },
                    { q: 'La neige … sur les toits du royaume.', opts: ['tombe', 'tombent'], a: 'tombe' },
                    { q: 'Les cristaux de la reine …', opts: ['brille', 'brillent'], a: 'brillent', note: 'Le sujet est « les cristaux », pas « la reine ».' },
                    { q: 'Olaf, le bonhomme de neige, … tout le monde.', opts: ['amuse', 'amusent'], a: 'amuse' } ] },
         { type: 'select', kind: 'defi', obj: [16], titre: 'Défi consigne',
-          consigne: 'Touche les mots qui désignent **quelque chose de froid**, **SAUF** ceux qui contiennent la lettre **g**.',
+          consigne: 'Touche les mots qui font penser **au froid**, **SAUF** ceux qui contiennent la lettre **g**.',
           words: ['neige', 'flocon', 'soleil', 'glaçon', 'banquise', 'hiver', 'igloo', 'cheminée', 'pingouin', 'sorbet'],
           a: ['flocon', 'banquise', 'hiver', 'sorbet'],
           note: 'Piège : neige, glaçon, igloo et pingouin sont froids mais contiennent un g.' },
@@ -227,7 +227,7 @@
       gadget: { emoji: '🏮', nom: 'Lanterne volante' },
       briefing: "Coucou Baya ! Je suis tout en haut de ma tour. Pour me rejoindre, il faut mesurer mes cheveux magiques au centimètre près. Attention, Pascal adore les pièges !",
       exercices: [
-        { type: 'number', kind: 'maths', rtl: true, obj: [5], titre: 'قيس الأطوال : أحوّل', consigne: 'أحوّل إلى الصّنتيمتر.',
+        { type: 'number', kind: 'maths', rtl: true, obj: [5], titre: 'قيس الأطوال : أحوّل', consigne: 'أحوّل إلى الصّنتمتر.',
           note: 'Pièges : 2 m 5 cm = 205 cm (pas 25) ; 4 dm 12 cm = 52 cm ; 80 dm = 800 cm.',
           items: [ { q: '{3} م و{4} دسم = __', a: 340, suffix: 'صم' },
                    { q: '{2} م و{5} صم = __', a: 205, suffix: 'صم' },
@@ -242,7 +242,7 @@
           solution: 'رابونزل ({300} صم) ثمّ آنا ({290} صم) ثمّ ياسمين ({252} صم) ثمّ إلسا ({250} صم) ثمّ آريال ({205} صم).' },
         { type: 'reading', kind: 'flu', obj: [8], texte: 'A', relire: true, titre: 'Lecture chrono : relis le texte A et bats ton record !' },
         { type: 'number', kind: 'maths', rtl: true, obj: [4, 5], titre: 'مسألة : شعر رابونزل',
-          consigne: 'طول شعر رابونزل {21} م. قصّت منه {6} م و{50} صم، ثمّ نما {1} م و{80} صم. أجيب بالصّنتيمتر.',
+          consigne: 'طول شعر رابونزل {21} م. قصّت منه {6} م و{50} صم، ثمّ نما {1} م و{80} صم. أجيب بالصّنتمتر.',
           question: { q: D_ABORD, opts: ['طول الشّعر في البداية', 'طول الشّعر بعد القصّ', 'الطّول الذي نما'], a: 'طول الشّعر بعد القصّ' },
           note: 'Il faut tout convertir en centimètres avant de calculer : 21 m = 2 100 cm.',
           items: [ { q: '① كم أصبح طول الشّعر بعد القصّ؟', a: 1450, suffix: 'صم' },
@@ -262,14 +262,14 @@
         { type: 'text', kind: 'fr', obj: [12], titre: 'Familles de mots', consigne: 'Écris le **nom** de la même famille.',
           note: 'L\'orthographe compte (accents compris).',
           items: [ { q: 'long → la __', a: ['longueur'], mode: 'nocase', court: true },
-                   { q: 'haut → la __', a: ['hauteur'], mode: 'nocase', court: true },
-                   { q: 'peindre → la __', a: ['peinture'], mode: 'nocase', court: true },
-                   { q: 'coiffer → la __', a: ['coiffure'], mode: 'nocase', court: true },
-                   { q: 'libre → la __', a: ['liberté'], mode: 'nocase', court: true } ] },
+                   { q: 'haut → la __', a: ['hauteur', 'hausse'], mode: 'nocase', court: true },
+                   { q: 'peindre → la __', a: ['peinture', 'peintre'], mode: 'nocase', court: true },
+                   { q: 'coiffer → la __', a: ['coiffure', 'coiffeuse', 'coiffe'], mode: 'nocase', court: true },
+                   { q: 'libre → la __', a: ['liberté', 'libération'], mode: 'nocase', court: true } ] },
         { type: 'choice', kind: 'defi', obj: [16, 7], titre: 'Défi : lis jusqu\'au bout',
           consigne: 'Pascal le caméléon change de couleur : il est **vert**, puis **rose**, puis **jaune**, puis il reprend **sa première couleur**.',
           items: [ { q: 'À la fin, Pascal est : …', opts: ['vert', 'rose', 'jaune'], a: 'vert' },
-                   { q: 'Combien de fois a-t-il changé de couleur ? …', opts: ['2', '3', '4'], a: '3', note: 'Vert → rose, rose → jaune, jaune → vert : 3 changements (4 couleurs citées).' } ] }
+                   { q: 'Combien de fois a-t-il changé de couleur ? …', opts: ['2', '3', '4'], a: '3', note: 'Vert → rose, rose → jaune, jaune → vert : 3 changements. Le vert du début ne compte pas : c\'est la couleur de départ.' } ] }
       ]
     },
     /* ===================== MISSION 3 ===================== */
@@ -282,7 +282,7 @@
           consigne: 'أقرأ كلّ مسألة جيّدًا : أحيانًا يجب أن أبحث عن البداية.',
           items: [ { q: 'اشترت آريال مشطًا، فبقي لها {1350} مي. كان معها {5000} مي. ما ثمن المشط؟', a: 3650, suffix: 'مي' },
                    { q: 'بعد أن أعطاها الملك تريتون {2500} مي، أصبح مع آريال {4120} مي. كم كان معها قبل ذلك؟', a: 1620, suffix: 'مي' },
-                   { q: 'جمعت آريال {2385} صدفة، وجمع فلاوندر {640} صدفة أقلّ منها. كم صدفة جمعا معًا؟', a: 4130, suffix: 'صدفة', note: 'Piège : Flounder a 2 385 − 640 = 1 745 coquillages ; il faut encore additionner les deux.' } ],
+                   { q: 'جمعت آريال {2385} صدفة، وجمع فلاوندر عددًا أقلّ منها بـ{640} صدفة. كم صدفة جمعا معًا؟', a: 4130, suffix: 'صدفة', note: 'Piège : Flounder a 2 385 − 640 = 1 745 coquillages ; il faut encore additionner les deux.' } ],
           solution: '{5000} − {1350} = {3650} · {4120} − {2500} = {1620} · {2385} − {640} = {1745} ثمّ {2385} + {1745} = {4130}.' },
         { type: 'number', kind: 'maths', rtl: true, obj: [4, 5], titre: 'مسألة : سوق اللّؤلؤ',
           consigne: 'مع آريال {3} د و{250} مي. اشترت قلادة بـ{1} د و{875} مي، وصدفة بـ{650} مي. ({1} د = {1000} مي)',
@@ -301,14 +301,14 @@
                    { q: 'Où as-tu trouvé cette fourchette ? → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'interrogative' },
                    { q: 'Quelle voix magnifique tu as ! → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'exclamative' },
                    { q: 'Rentre au palais avant la nuit. → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'impérative' },
-                   { q: 'Sébastien, ne chante pas si fort ! → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'impérative', note: 'Piège : c\'est un ordre (impératif), même avec un point d\'exclamation.' } ] },
+                   { q: 'Sébastien, ne chante pas si fort. → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'impérative', note: 'Piège : c\'est un ordre (impératif), même s\'il finit par un simple point.' } ] },
         { type: 'order', kind: 'fr', obj: [13, 9], titre: 'Remets l\'histoire dans l\'ordre', puce: '📜', vide: 'Range toutes les phrases.',
           consigne: 'Ces phrases racontent une histoire, mais elles sont mélangées. **Touche-les dans le bon ordre.** Les mots « D\'abord, Ensuite, Puis, Enfin » t\'aident.',
           items: ['Ensuite, elle a échangé sa voix contre deux jambes.', 'Il était une fois une petite sirène qui rêvait de la terre.',
                   'Enfin, le prince a reconnu sa voix et ils se sont mariés.', 'D\'abord, elle a sauvé un prince pendant une tempête.',
-                  'Puis la sorcière Ursula a essayé de la tromper.'],
+                  'Puis la sorcière Ursula a pris cette voix pour tromper le prince.'],
           a: ['Il était une fois une petite sirène qui rêvait de la terre.', 'D\'abord, elle a sauvé un prince pendant une tempête.',
-              'Ensuite, elle a échangé sa voix contre deux jambes.', 'Puis la sorcière Ursula a essayé de la tromper.',
+              'Ensuite, elle a échangé sa voix contre deux jambes.', 'Puis la sorcière Ursula a pris cette voix pour tromper le prince.',
               'Enfin, le prince a reconnu sa voix et ils se sont mariés.'] },
         { type: 'choice', kind: 'en', obj: [15], titre: 'English : under the sea', consigne: 'Choose the right word.',
           items: [ { q: 'Ariel lives … the sea.', opts: ['under', 'on'], a: 'under' },
@@ -328,7 +328,7 @@
       gadget: { emoji: '🎃', nom: 'Carrosse citrouille' },
       briefing: "Le bal commence, Baya ! Je dois partir avant minuit, pas une minute de plus. Aide-moi à calculer les heures sans te tromper, sinon mon carrosse redevient citrouille !",
       exercices: [
-        { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'أجمع ولا أنسى الحَمل', consigne: 'أحسب كلّ عمليّة، ثمّ أتثبّت من الطّرح بالجمع.',
+        { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'أجمع بالاحتفاظ', consigne: 'أحسب كلّ عمليّة، ثمّ أتثبّت من الطّرح بالجمع.',
           note: 'Pièges : 4 986 + 2 014 = 7 000 et 1 999 + 5 876 enchaînent une retenue dans chaque colonne.',
           items: [ { a: 2758, b: 3469, op: '+', r: 6227 }, { a: 4986, b: 2014, op: '+', r: 7000 },
                    { a: 1999, b: 5876, op: '+', r: 7875 }, { a: 6010, b: 2758, op: '-', r: 3252 } ] },
@@ -362,7 +362,7 @@
         { type: 'reading', kind: 'flu', obj: [8], texte: 'B', relire: true, titre: 'Lecture chrono : relis le texte B et bats ton record !' },
         { type: 'choice', kind: 'fr', obj: [10], titre: 'Le bon temps', consigne: 'Regarde bien **quand** se passe l\'action, puis choisis.',
           items: [ { q: 'Hier, Cendrillon … au bal.', opts: ['va', 'est allée', 'ira'], a: 'est allée' },
-                   { q: 'Demain, le prince … la pantoufle à toutes les filles.', opts: ['essaie', 'essaiera', 'a essayé'], a: 'essaiera' },
+                   { q: 'Demain, le prince … la pantoufle à toutes les filles.', opts: ['essayait', 'essaiera', 'a essayé'], a: 'essaiera' },
                    { q: 'Autrefois, Cendrillon … le ménage tous les jours.', opts: ['faisait', 'fera', 'fais'], a: 'faisait' },
                    { q: 'Maintenant, nous … la fin de l\'histoire.', opts: ['connaissons', 'connaissez', 'connaissent'], a: 'connaissons' },
                    { q: 'À minuit, les chevaux … des souris.', opts: ['redeviennent', 'redevient', 'redevenir'], a: 'redeviennent' } ] }
@@ -398,8 +398,8 @@
                    { s: 'Elle a trouver le cœur de Te Fiti.', a: 'Elle a trouvé le cœur de Te Fiti.' },
                    { s: 'Maui et elle sont devenu des amis.', a: 'Maui et elle sont devenus des amis.' } ] },
         { type: 'choice', kind: 'ev', rtl: true, obj: [17], titre: 'الإيقاظ العلميّ : حيوانات المحيط', consigne: 'أختار الجواب الصّحيح.',
-          items: [ { q: 'يتنفّس الحوت بـ…', opts: ['الرّئتين', 'الخياشيم'], a: 'الرّئتين', note: 'Piège : la baleine vit dans l\'eau mais respire avec des poumons.' },
-                   { q: 'تتنفّس سمكة القرش بـ…', opts: ['الرّئتين', 'الخياشيم'], a: 'الخياشيم' },
+          items: [ { q: 'يتنفّس الحوت الأزرق بـ…', opts: ['الرّئتين', 'الغلاصم'], a: 'الرّئتين', note: 'Piège : la baleine vit dans l\'eau mais respire avec des poumons.' },
+                   { q: 'تتنفّس سمكة القرش بـ…', opts: ['الرّئتين', 'الغلاصم'], a: 'الغلاصم' },
                    { q: 'السّلحفاة البحريّة حيوان …', opts: ['ولود', 'بيوض'], a: 'بيوض' },
                    { q: 'الدّلفين حيوان …', opts: ['ولود', 'بيوض'], a: 'ولود', note: 'Le dauphin est un mammifère : il allaite son petit.' },
                    { q: 'للأخطبوط … أذرع.', opts: ['ستّ', 'ثماني', 'عشر'], a: 'ثماني' } ] },
@@ -448,8 +448,8 @@
                    { q: '{4} × {25} = __', a: 100, ltr: true },
                    { q: '{7} × __ = {56}', a: 8, ltr: true } ] },
         { type: 'number', kind: 'maths', rtl: true, obj: [4, 3], titre: 'مسألة : مكتبة القصر',
-          consigne: 'في مكتبة القصر {4} رفوف، وعلى كلّ رفّ {250} كتابًا. أهدت بال {375} كتابًا لمدرسة القرية، ثمّ اشترى لها الوحش {1200} كتاب جديد.',
-          question: { q: D_ABORD, opts: ['عدد الكتب التي أهدتها بال', 'عدد الكتب في المكتبة في البداية', 'عدد الكتب الجديدة'], a: 'عدد الكتب في المكتبة في البداية' },
+          consigne: 'في مكتبة القصر {4} رفوف، وعلى كلّ رفّ {250} كتابًا. أهدت بيل {375} كتابًا لمدرسة القرية، ثمّ اشترى الوحش {1200} كتاب جديد لمكتبة القصر.',
+          question: { q: D_ABORD, opts: ['عدد الكتب التي أهدتها بيل', 'عدد الكتب في المكتبة في البداية', 'عدد الكتب الجديدة'], a: 'عدد الكتب في المكتبة في البداية' },
           items: [ { q: '① كم كتابًا كان في المكتبة في البداية؟', a: 1000, suffix: 'كتاب' },
                    { q: '② كم كتابًا بقي بعد الهديّة؟', a: 625, suffix: 'كتاب' },
                    { q: '③ كم كتابًا أصبح في المكتبة في النّهاية؟', a: 1825, suffix: 'كتاب' } ],
@@ -488,7 +488,7 @@
         { type: 'reading', kind: 'flu', obj: [8], texte: 'D', titre: 'Lecture chrono (1 minute)' },
         { type: 'number', kind: 'maths', rtl: true, obj: [7, 3], titre: 'ألغاز ستيتش', consigne: 'أفكّر جيّدًا ثمّ أجيب.',
           items: [ { q: 'أنا عدد من رقمين. مجموع رقميّ {9}، ورقم عشراتي أكبر من رقم وحداتي بـ{5}. من أنا؟ __', a: 72, note: '7 + 2 = 9 et 7 − 2 = 5.' },
-                   { q: 'لستيتش {6} أطراف : ساقان وأربعة أذرع. كم طرفًا لـ{5} مخلوقات مثل ستيتش؟ __', a: 30 },
+                   { q: 'لستيتش {6} أطراف : ساقان وأربع أذرع. كم طرفًا لـ{5} مخلوقات مثل ستيتش؟ __', a: 30 },
                    { q: 'في السّفينة الفضائيّة {24} مقعدًا في {4} صفوف متساوية. كم مقعدًا في كلّ صفّ؟ __', a: 6 },
                    { q: 'نالاني أكبر من ليلو بـ{13} سنة. كم يكون عمر نالاني عندما يكون عمر ليلو {10} سنوات؟ __', a: 23, note: 'L\'écart d\'âge ne change jamais.' } ] },
         { type: 'choice', kind: 'ar', rtl: true, obj: [14], titre: 'العربيّة : المفرد والمثنّى والجمع', consigne: 'أختار الشّكل الصّحيح.',
@@ -520,7 +520,7 @@
           question: { q: D_ABORD, opts: ['ما يتّسع له القِدر', 'كتلة المكوّنات كلّها', 'كتلة الأرزّ'], a: 'كتلة المكوّنات كلّها' },
           items: [ { q: '① كم غرامًا تزن المكوّنات كلّها؟', a: 2500, suffix: 'غ' },
                    { q: '② يتّسع قِدر تيانا لـ{3} كغ. كم غرامًا يمكن أن تضيف بعد؟', a: 500, suffix: 'غ' },
-                   { q: '③ تبيع تيانا الصّحن بـ{2} د و{500} مي. كم مي تكسب إذا باعت {3} صحون؟', a: 7500, suffix: 'مي' } ],
+                   { q: '③ تبيع تيانا الصّحن بـ{2} د و{500} مي. ما ثمن بيع {3} صحون بالملّيم؟', a: 7500, suffix: 'مي' } ],
           solution: '{750} + {1250} + {500} = {2500} غ ثمّ {3000} − {2500} = {500} غ ثمّ {2500} + {2500} + {2500} = {7500} مي.' },
         { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'حسابات المطعم', consigne: 'أحسب كلّ عمليّة، ثمّ أتثبّت من الطّرح بالجمع.',
           items: [ { a: 8030, b: 4675, op: '-', r: 3355 }, { a: 5600, b: 2984, op: '-', r: 2616 }, { a: 4567, b: 3456, op: '+', r: 8023 } ] },
@@ -598,7 +598,7 @@
     {
       id: 10, titre: 'Le grand bal royal', lieu: '🏰', guide: 'stitch',
       gadget: { emoji: '👑', nom: 'Couronne de la reine des défis' },
-      briefing: "Le grand bal royal ! Toutes les princesses (et moi, Stitch !) comptons sur toi, Princesse Baya. Montre que tu mérites la couronne de la reine des défis.",
+      briefing: "Le grand bal royal ! Toutes les princesses et moi, Stitch, nous comptons sur toi, Princesse Baya. Montre que tu mérites la couronne de la reine des défis.",
       exercices: [
         { type: 'reading', kind: 'flu', obj: [8], texte: 'E', relire: true, titre: 'Lecture chrono : bats ton record sur le texte E !' },
         { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'الامتحان الملكيّ ①', consigne: 'أحسب ثمّ أتثبّت.',
@@ -680,5 +680,11 @@
     }
   };
 
-  window.AGENT_DATA = { TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, THEME };
+  // Prénoms remplacés par ceux que le parent saisit. Dans les missions, seul le prénom de l'héroïne change : les autres
+  // sont des personnages de l'histoire. Dans l'entraînement (habillage.sed), ils jouent de simples camarades.
+  const DISTRIBUTION = [
+    { id: 'heros', fr: 'Baya', ar: 'بيّة', genre: 'f', heros: true }, { id: 'ami1', fr: 'Aladdin', ar: 'فارس', genre: 'm', missions: false }, { id: 'ami2', fr: 'Maui', ar: 'ماوي', genre: 'm', missions: false },
+    { id: 'ami3', fr: 'Stitch', ar: 'ستيتش', genre: 'm', missions: false }, { id: 'ami4', fr: 'Flynn', ar: 'فلين', genre: 'm', missions: false }, { id: 'amie1', fr: 'Tiana', ar: 'تيانا', genre: 'f', missions: false }
+  ];
+  window.AGENT_DATA = { DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, THEME };
 })();

@@ -1,18 +1,974 @@
 /* Moteur des jeux de missions. Fichier construit depuis moteur-missions/src : ne pas le modifier. */
 (() => {
-  // moteur-missions/src/etat/courant.js
-  var cleanup = [];
-  var run = null;
-  var routeCourante = null;
-  var leconOuverte = null;
-  var collectCourant = null;
-  var parentOuvert = false;
-  var poserCleanup = (v) => cleanup = v;
-  var poserRun = (v) => run = v;
-  var poserRouteCourante = (v) => routeCourante = v;
-  var poserLeconOuverte = (v) => leconOuverte = v;
-  var poserCollectCourant = (v) => collectCourant = v;
-  var poserParentOuvert = (v) => parentOuvert = v;
+  // moteur-missions/src/noyau/langue.js
+  var code = "fr";
+  var dico = {};
+  var genre = "m";
+  var LANGUES = [["fr", "Français", "ltr"], ["ar", "العربيّة", "rtl"]];
+  var langue = () => code;
+  var sensAppli = () => (LANGUES.find((l) => l[0] === code) || LANGUES[0])[2];
+  var manquants = /* @__PURE__ */ new Set();
+  function poserLangue(l, dictionnaire, g) {
+    code = l;
+    dico = dictionnaire || {};
+    genre = g === "f" ? "f" : "m";
+    manquants.clear();
+  }
+  var CONTEXTE = /§[^<]*/;
+  var OUVRE = "";
+  var FERME = "";
+  var RANG = /\uE000(\d+)\uE001/g;
+  var BALISE = /(<\/?(?!\/?(?:b|i|br)\b[^\w=]*>)[a-zA-Z][^>]*>)/;
+  var ATTRIBUT = /((?:aria-label|title|placeholder)=")([^"]*)(")/g;
+  var parle = (s) => /\p{L}/u.test(s.replace(RANG, "").replace(/<[^>]+>|&\w+;/g, ""));
+  function cleDe(phrase) {
+    const [, avant, coeur, apres] = /^(\s*)([\s\S]*?)(\s*)$/.exec(phrase), rangs = [];
+    return { avant, apres, rangs, cle: coeur.replace(/\s+/g, " ").replace(RANG, (m, n) => {
+      rangs.push(+n);
+      return `{${rangs.length - 1}}`;
+    }) };
+  }
+  var phrases = (texte2, f) => texte2.split(BALISE).map((m, i) => i % 2 ? m.replace(ATTRIBUT, (tout, a, v, z) => a + (parle(v) ? f(v) : v) + z) : parle(m) ? f(m) : m).join("");
+  var marquer = (morceaux) => morceaux.reduce((t, m, i) => t + OUVRE + (i - 1) + FERME + m);
+  var forme = (n) => n === 1 ? 0 : n === 2 ? 1 : n % 100 >= 3 && n % 100 <= 10 ? 2 : 3;
+  var accorder = (t, g = genre) => t.replace(/\[([^\][|]*)\|([^\][|]*)\]/g, (m, a, b) => g === "f" ? b : a);
+  function traduire(phrase, valeurs) {
+    const { avant, apres, rangs, cle } = cleDe(phrase), t = dico[cle];
+    if (t === void 0) {
+      manquants.add(cle);
+      return phrase.replace(CONTEXTE, "");
+    }
+    return avant + accorder(t).replace(/\{(\d+)(?:#([^}]*))?\}/g, (m, k, formes) => {
+      const r = OUVRE + rangs[k] + FERME;
+      if (!formes) return r;
+      const n = parseInt(String(valeurs[rangs[k]]).replace(/<[^>]+>|\s/g, ""), 10) || 0, F = formes.split("|"), i = forme(n);
+      return i < 2 ? F[i] : `${r} ${F[i]}`;
+    }) + apres;
+  }
+  function T(morceaux, ...valeurs) {
+    const texte2 = typeof morceaux === "string" ? morceaux : null;
+    if (code === "fr") return texte2 === null ? morceaux.reduce((t, m, i) => t + valeurs[i - 1] + m) : texte2.replace(CONTEXTE, "");
+    return phrases(texte2 === null ? marquer(morceaux) : texte2, (p) => traduire(p, valeurs)).replace(RANG, (m, n) => valeurs[n]);
+  }
+  function traduireTexte(t, facultatif) {
+    if (code === "fr" || typeof t !== "string") return t;
+    const cle = t.replace(/[\u2066\u2069]/g, "");
+    if (dico[cle] === void 0) {
+      if (!facultatif && /\p{Script=Latin}{2}/u.test(t)) manquants.add(cle);
+      return t;
+    }
+    return accorder(dico[cle]);
+  }
+  var plural = (n, s, p) => code === "fr" || dico["{0} " + s] === void 0 ? (code === "fr" || manquants.add("{0} " + s), n + " " + (n > 1 ? p || s + "s" : s)) : traduire(`${OUVRE}0${FERME} ${s}`, [n]).replace(RANG, n);
+  var virgule = (fr = ", ") => code === "ar" ? fr === ", " ? "، " : " ؛ " : fr;
+  var enumerer = (L) => L.length < 2 ? L.join("") : L.slice(0, -1).join(virgule()) + (code === "ar" ? " و" : " et ") + L[L.length - 1];
+
+  // moteur-missions/src/noyau/langues/ar.js
+  var ar_default = {
+    /* ecrans/briefing.js */
+    "Mission {0}": "المهمّة {0}",
+    "<b>Au programme :</b>": "<b>في البرنامج :</b>",
+    "Environ 15 à 20 minutes. Les tâches 📝 se font sur le cahier papier.{0}": "من 15 إلى 20 دقيقة تقريبًا. الأعمال التي عليها 📝 تُنجَز على الكرّاس.{0}",
+    "🗺️ Carte": "🗺️ الخريطة",
+    "Déjà réussie : {0}. Tu peux la rejouer pour améliorer ton score.": "أنجزت هذه المهمّة من قبل : {0}. يمكنك أن [تعيدها|تعيديها] لتحسين نتيجتك.",
+    "💾 Mission commencée : {0}. Ton travail est sauvegardé.": "💾 بدأت هذه المهمّة : {0}. عملك محفوظ.",
+    "↺ Recommencer à zéro": "↺ أبدأ من جديد",
+    "▶ Reprendre": "◀ أواصل",
+    "Recommencer la mission {0} à zéro ? Le travail déjà fait dans cette mission sera effacé.": "هل [تريد|تريدين] إعادة المهمّة {0} من البداية؟ العمل الذي أنجزته في هذه المهمّة سيُمحى.",
+    "La mission {0} est en cours ({1}). La laisser de côté et commencer celle-ci ? Le travail de la mission {2} sera effacé.": "المهمّة {0} لم تنته بعد ({1}). هل [تتركها وتبدأ|تتركينها وتبدئين] هذه المهمّة؟ عمل المهمّة {2} سيُمحى.",
+    /* ecrans/carnet.js */
+    "Mots lus en une minute par mission": "عدد الكلمات المقروءة في دقيقة واحدة، حسب المهمّة",
+    "M{0}": "م{0}",
+    "<b>{0}</b><br>⭐ {1} étoiles{2}": "<b>{0}</b><br>⭐ {1#نجمة واحدة|نجمتان|نجوم|نجمة}{2}",
+    "🗓️ Mon travail": "🗓️ عملي",
+    "📈 Mon record de lecture (mots lus en 1 minute)": "📈 أفضل نتيجة لي في القراءة (عدد الكلمات في دقيقة)",
+    "Meilleur score : {0}.": "أفضل نتيجة : {0}.",
+    "· prochain grade : {0} ({1} ⭐)": "· الرّتبة الموالية : {0} ({1} ⭐)",
+    "Ton travail apparaîtra ici dès ta première mission.": "سيظهر عملك هنا بعد أوّل مهمّة.",
+    "📅 <b>{0}</b> de travail · ✏️ <b>{1}</b> faits · 🏁 <b>{2}</b> mission{3} sur 10 · ⏱ {4}": "📅 <b>{0}</b> من العمل · ✏️ <b>{1}</b> · 🏁 <b>{2}</b> من 10 مهمّات · ⏱ {4}",
+    "{0} jour": "{0#يوم واحد|يومان|أيّام|يومًا}",
+    "{0} exercice": "{0#تمرين واحد|تمرينان|تمارين|تمرينًا}",
+    "{0} mot": "{0#كلمة واحدة|كلمتان|كلمات|كلمة}",
+    "pas encore": "لا توجد نتيجة بعد",
+    /* ecrans/carte.js */
+    "Mission {0} : {1}": "المهمّة {0} : {1}",
+    "Grade : <b>{0}</b> · ⭐ {1}{2}": "الرّتبة : <b>{0}</b> · ⭐ {1}{2}",
+    "· encore {0} ⭐ pour devenir <b>{1}</b>": "· بقي {0} ⭐ لتبلغ رتبة <b>{1}</b>",
+    "· grade maximum atteint 🏅": "· بلغت أعلى رتبة 🏅",
+    "💾 <b>Mission {0} en cours</b> : {1} {2}, {3}. Ton travail est sauvegardé.": "💾 <b>المهمّة {0} لم تنته بعد</b> : {1} {2}، {3}. عملك محفوظ.",
+    "▶ Reprendre la mission {0}": "◀ أواصل المهمّة {0}",
+    "🏅 Voir mon diplôme": "🏅 أرى شهادتي",
+    "Rejouer une mission": "أعيد مهمّة",
+    "▶ Mission {0} : {1}": "◀ المهمّة {0} : {1}",
+    "🔒 Termine d'abord la mission {0}.": "🔒 [أكمل|أكملي] المهمّة {0} أوّلًا.",
+    /* ecrans/correction.js */
+    "Score : <b>{0} mots</b> en 1 minute. {1}": "النّتيجة : <b>{0#كلمة واحدة|كلمتان|كلمات|كلمة}</b> في دقيقة واحدة. {1}",
+    "🏆 Objectif de fin d'année atteint !": "🏆 بلغت هدف آخر السّنة!",
+    "🎯 Objectif du moment atteint !": "🎯 بلغت هدف هذه الفترة!",
+    "Objectif : {0} mots.": "الهدف : {0#كلمة واحدة|كلمتان|كلمات|كلمة}.",
+    "Score non saisi (zone parent de la lecture chrono).": "لم تُسجَّل النّتيجة (في ركن الوليّ، داخل تمرين القراءة).",
+    "<b>Corrigé pour le parent :</b> {0}": "<b>الإصلاح، للوليّ :</b> {0}",
+    "✅ Fait sur le cahier.": "✅ أُنجِز على الكرّاس.",
+    "⏳ Pas encore fait sur le cahier.": "⏳ لم يُنجَز بعد على الكرّاس.",
+    "👨 Pour le parent": "👨 للوليّ",
+    "La correction": "الإصلاح",
+    "🏋️ Mes progrès": "🏋️ تقدّمي",
+    "🎁 Mes récompenses": "🎁 مكافآتي",
+    /* ecrans/diplome.js */
+    "décerné à <b>{0}</b>": "تُسند إلى <b>{0}</b>",
+    "⭐ Étoiles gagnées : <b>{0}</b> · 📖 Meilleur record de lecture : <b>{1}</b> mots/min": "⭐ النّجوم المتحصّل عليها : <b>{0}</b> · 📖 أفضل نتيجة في القراءة : <b>{1}</b> كلمة في الدّقيقة",
+    "🖨️ Imprimer": "🖨️ أطبع",
+    "Diplôme d'{0}": "شهادة {0}",
+    "Diplôme de {0}": "شهادة {0}",
+    "Missions accomplies : {0} sur 10. {1}": "المهمّات المنجزة : {0} من 10. {1}",
+    /* ecrans/entrainement-parent.js */
+    "🏋️ Entraînement au quotidien": "🏋️ التّدريب اليوميّ",
+    "<b>Trimestre en cours :</b>": "<b>الثّلاثيّ الحاليّ :</b>",
+    "Automatique, d'après la date ({0})": "آليًّا، حسب التّاريخ ({0})",
+    "<b>Prochaine séance :</b> {0}.": "<b>الحصّة القادمة :</b> {0}.",
+    "Le jeu choisit seul : une notion ratée revient le lendemain, une notion réussie revient plus tard à un niveau plus élevé. 80 % du premier coup deux fois de suite (ou 100 % une fois, sur 4 questions au moins) fait monter d'un niveau. Sous 50 % sans réparation, le niveau descend et le cours est remontré. La colonne « En classe » sert à suivre le rythme de l'école. {0} par jour au plus (voir Réglages).": "اللّعبة تختار وحدها : الدّرس الذي لم ينجح يعود من الغد، والدّرس النّاجح يعود لاحقًا في مستوى أعلى. 80 % من المحاولة الأولى مرّتين متتاليتين (أو 100 % مرّة واحدة، على 4 أسئلة على الأقلّ) تُصعد إلى المستوى الموالي. تحت 50 % ودون إصلاح، ينزل المستوى ويُعرض الدّرس من جديد. العمود «في القسم» يساعد على متابعة نسق المدرسة. {0} في اليوم على الأكثر (انظروا الإعدادات).",
+    "{0} en {1}. Les résultats sont plus haut, dans l'évaluation par compétence ; ici, l'organisation des séances et le détail de chaque notion.": "{0} في {1}. النّتائج موجودة أعلاه، في التّقييم حسب الكفاية ؛ وهنا تنظيم الحصص وتفصيل كلّ درس.",
+    "{0} séance": "{0#حصّة واحدة|حصّتان|حصص|حصّة}",
+    "Pas encore de séance. La première fait découvrir quatre notions, avec leur fiche de cours.": "لا توجد حصّة بعد. الحصّة الأولى تُعرّف بأربعة دروس، ومع كلّ درس ملخّصه.",
+    "<b>À reprendre ensemble :</b> {0}.": "<b>للمراجعة معًا :</b> {0}.",
+    "aucune notion ouverte": "لا يوجد درس مفتوح",
+    "{0} <b>{1}</b> : {2} maîtrisée(s), {3} commencée(s) sur {4}": "{0} <b>{1}</b> : {2} تمّ التّمكّن منها، و{3} في الطّريق، من {4}",
+    "Notion": "الدّرس",
+    "Niveau": "المستوى",
+    "1er essai, puis après la chasse": "المحاولة الأولى، ثمّ بعد البحث عن الأخطاء",
+    "État": "الحالة",
+    "Revient le": "يعود يوم",
+    "En classe": "في القسم",
+    "Avancement en classe": "التّقدّم في القسم",
+    "Automatique": "آليًّا",
+    "Vue en classe : priorité": "دُرِس في القسم : له الأولويّة",
+    "Pas encore : attendre": "لم يُدرَس بعد : ننتظر",
+    "{0} %, puis {1} %": "{0} %، ثمّ {1} %",
+    "🏆 maîtrisée": "🏆 تمّ التّمكّن",
+    "niveau {0} sur 3": "المستوى {0} من 3",
+    /* ecrans/entrainement.js */
+    "Dans cette leçon,": "في هذا الدّرس، ",
+    "Je retiens": "أتذكّر",
+    "Exemple": "مثال",
+    "J'ai lu, je m'entraîne ➜": "قرأت الدّرس، أتدرّب ←",
+    "🔁 On relit le cours ensemble avant de réessayer.": "🔁 نعيد قراءة الدّرس معًا قبل أن نحاول من جديد.",
+    "✨ Nouvelle notion ! Lis bien cette fiche avant de jouer.": "✨ درس جديد! [اقرأ|اقرئي] هذا الملخّص جيّدًا قبل اللّعب.",
+    "Niveau {0} réussi, <b>niveau {1} débloqué</b> 🚀": "نجحت في المستوى {0}، <b>وانفتح المستوى {1}</b> 🚀",
+    "<b>Notion maîtrisée !</b> 🏆": "<b>تمكّنت من الدّرس!</b> 🏆",
+    "<b>Toujours maîtrisée !</b> 🏆": "<b>ما زلت [متمكّنًا|متمكّنة]!</b> 🏆",
+    "Niveau {0} : <b>encore une réussite</b> et {1}": "المستوى {0} : <b>نجاح آخر</b> و{1}",
+    "tu passes au suivant": "[تمرّ|تمرّين] إلى المستوى الموالي",
+    "tu la maîtrises": "[تتمكّن|تتمكّنين] من الدّرس",
+    "Niveau {0} : on la revoit demain": "المستوى {0} : نراجعه غدًا",
+    "On relira le cours ensemble la prochaine fois 📖": "سنعيد قراءة الدّرس معًا في المرّة القادمة 📖",
+    "<b>{0} sur {1}</b>{2}": "<b>{0} من {1}</b>{2}",
+    ", tout juste 👏": "، كلّها صحيحة 👏",
+    ", réussi 👍": "، نجحت 👍",
+    ", puis tout corrigé 🔍": "، ثمّ أصلحتها كلّها 🔍",
+    ", puis {0} en cherchant 🔍": "، ثمّ {0} بعد البحث 🔍",
+    ", on s'entraîne encore 💪": "، نواصل التّدرّب 💪",
+    "Aujourd'hui": "اليوم",
+    "Le {0}": "يوم {0}",
+    "{0}séance n° {1}{2}{3}": "{0}الحصّة رقم {1}{2}{3}",
+    "Mon chemin": "طريقي",
+    "🗺️ Carte des missions": "🗺️ خريطة المهمّات",
+    "Mon entraînement ➜": "تدريبي ←",
+    "Séance terminée": "انتهت الحصّة",
+    "Mon dernier bilan": "آخر حصيلة لي",
+    "⏱ {0} min ·": "⏱ {0} دق ·",
+    "du {0}": "ليوم {0}",
+    "{0} erreur retrouvée": "{0#خطأ وجدته|خطآن وجدتهما|أخطاء وجدتها|خطأً وجدته}",
+    "{0} sur 3": "{0} من 3",
+    "Partie du jeu": "قسم اللّعبة",
+    "🗺️ Mes missions": "🗺️ مهمّاتي",
+    "je consolide ce que j'ai appris": "أدعم مكتسباتي",
+    "🏋️ Mon entraînement": "🏋️ تدريبي",
+    "Trimestre": "الثّلاثيّ",
+    "en ce moment": "الآن",
+    "Mon entraînement du {0}": "تدريبي في {0}",
+    "📅 <b>{0}</b> d'entraînement · 🏆 <b>{1}</b> notion{2} maîtrisée{3} sur {4}": "📅 <b>{0}</b> من التّدريب · 🏆 تمكّنت من <b>{1}</b> من {4} درسًا",
+    "Une petite séance par jour, environ 10 minutes, pour travailler les leçons du trimestre et devenir expert{0}.": "حصّة صغيرة كلّ يوم، حوالي 10 دقائق، لأتدرّب على دروس الثّلاثيّ وأصبح [خبيرًا|خبيرة].",
+    "▶ Reprendre ma séance": "◀ أواصل حصّتي",
+    "✅ Séance du jour faite. À demain !": "✅ أنجزت حصّة اليوم. إلى الغد!",
+    "Encore une séance": "حصّة أخرى",
+    "▶ Ma séance du jour": "◀ حصّتي اليوم",
+    "📋 Mon dernier bilan": "📋 آخر حصيلة لي",
+    "🔁 Ici, tu revois un trimestre déjà passé.": "🔁 هنا [تراجع|تراجعين] ثلاثيًّا مضى.",
+    "🚀 Ici, tu prends de l'avance.": "🚀 هنا [تسبق|تسبقين] البرنامج.",
+    "Mon chemin vers la maîtrise : <b>★</b> niveau 1 réussi · <b>★★</b> niveau 2 réussi · <b>★★★</b> notion maîtrisée": "طريقي إلى التّمكّن : <b>★</b> نجحت في المستوى 1 · <b>★★</b> نجحت في المستوى 2 · <b>★★★</b> تمكّنت من الدّرس",
+    "🔒 plus tard": "🔒 فيما بعد",
+    "← Mon entraînement": "→ تدريبي",
+    "▶ M'entraîner sur cette notion": "◀ أتدرّب على هذا الدّرس",
+    "Niveau {0} : <b>{1}</b>{2} · dernier résultat : {3} %": "المستوى {0} : <b>{1}</b>{2} · آخر نتيجة : {3} %",
+    "· 🏆 maîtrisée": "· 🏆 تمكّنت منه",
+    "✨ Pas encore commencée": "✨ لم أبدأ بعد",
+    "{0}, une notion": "{0}، درس واحد",
+    /* ecrans/exercice.js */
+    "🔍 <b>Chasse aux erreurs</b> : {0} dans cet exercice. Relis, trouve et répare !": "🔍 <b>البحث عن الأخطاء</b> : {0} في هذا التّمرين. [أعد القراءة وابحث وأصلح|أعيدي القراءة وابحثي وأصلحي]!",
+    "{0} erreur cachée": "{0#خطأ خفيّ واحد|خطآن خفيّان|أخطاء خفيّة|خطأً خفيًّا}",
+    "Écouter la consigne": "أستمع إلى التّعليمة",
+    "← Précédent": "→ السّابق",
+    "Valider ➜": "أتثبّت وأواصل ←",
+    "Terminer la séance 🏁": "أنهي الحصّة 🏁",
+    "Terminer la mission 🏁": "أنهي المهمّة 🏁",
+    "Fin de la chasse 🔍": "أنهي البحث 🔍",
+    "Appuie encore sur le bouton pour continuer quand même.": "[اضغط|اضغطي] على الزّرّ مرّة أخرى للمواصلة رغم ذلك.",
+    /* ecrans/lecon.js */
+    "Fermer la leçon": "أغلق الدّرس",
+    /* ecrans/lecture.js */
+    "{0} Lis-la à voix haute, doucement et en entier, avant de jouer.": "{0} [اقرأها|اقرئيها] بصوت مرتفع، بتأنٍّ وكاملةً، قبل اللّعب.",
+    "🎙️ Je lis à voix haute": "🎙️ أقرأ بصوت مرتفع",
+    "✅ J'ai fini de lire": "✅ أنهيت القراءة",
+    "🎙️ Je relis (2e essai)": "🎙️ أعيد القراءة (المحاولة الثّانية)",
+    "Jouer ➜": "ألعب ←",
+    "👍 Consigne lue !": "👍 قرأت التّعليمة!",
+    "✅ J'ai lu à voix haute": "✅ قرأت بصوت مرتفع",
+    "Je ne t'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute.": "لم أسمعك جيّدًا. [أعد|أعيدي] قراءة التّعليمة <b>كلّها</b>، بتأنٍّ وبصوت مرتفع.",
+    "D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : {0}": "حسنًا، يمكنك اللّعب. في المرّة القادمة، [اقرأ|اقرئي] التّعليمة كلّها بصوت مرتفع : {0}",
+    "Le micro n'est pas disponible. Lis la consigne à voix haute à un adulte, puis appuie sur le bouton.": "الميكروفون غير متوفّر. [اقرأ التّعليمة بصوت مرتفع لشخص كبير، ثمّ اضغط|اقرئي التّعليمة بصوت مرتفع لشخص كبير، ثمّ اضغطي] على الزّرّ.",
+    "Je t'écoute… Lis toute la consigne, puis appuie sur le bouton.": "أنا أستمع إليك… [اقرأ التّعليمة كلّها، ثمّ اضغط|اقرئي التّعليمة كلّها، ثمّ اضغطي] على الزّرّ.",
+    "{0} à lire. Quand tu es prêt{1}, appuie sur le bouton et lis.": "{0} للقراءة. عندما [تكون مستعدًّا، اضغط على الزّرّ واقرأ|تكونين مستعدّة، اضغطي على الزّرّ واقرئي].",
+    "Qu'est-ce qu'on te demande ?": "ما المطلوب منك؟",
+    "À toi de jouer ➜": "حان دورك ←",
+    "Voilà ce qu'on te demande. Relis l'énoncé avec cette idée en tête, puis à toi de jouer !": "هذا هو المطلوب. [أعد|أعيدي] قراءة نصّ المسألة وهذه الفكرة في ذهنك، ثمّ حان دورك!",
+    "✔ C'est bien ça ! Maintenant, calcule.": "✔ نعم، هذا هو المطلوب! الآن، [احسب|احسبي].",
+    "Non : ça, l'énoncé te le donne déjà. Relis et cherche ce qu'il faut <b>trouver</b>.": "لا : هذا معطى موجود في النّصّ. [أعد القراءة وابحث|أعيدي القراءة وابحثي] عمّا يجب أن <b>[تجده|تجديه]</b>.",
+    /* ecrans/lignes-resultat.js */
+    "vide</i>": "فارغ</i>",
+    "1er essai :": "المحاولة الأولى :",
+    "🔍 réparée {0}": "🔍 أصلحه [وحده|وحدها]",
+    /* ecrans/parent.js */
+    "👁 Voir": "👁 أرى",
+    "non gardées": "لم تُحفظ",
+    "⚙️ Zone parent": "⚙️ ركن الوليّ",
+    "📊 Vue d'ensemble": "📊 نظرة عامّة",
+    "{0} Pour chacun : les réponses justes du premier coup, puis après la chasse aux erreurs, et l'évolution mission par mission.": "{0} ولكلّ هدف : الإجابات الصّحيحة من المحاولة الأولى، ثمّ بعد البحث عن الأخطاء، والتّطوّر من مهمّة إلى أخرى.",
+    "L'état se calcule sur les deux dernières missions qui travaillent l'objectif. 🟢 réussi : au moins 85 % juste du premier coup, sans mission sous 60 % · 🟡 encore fragile : au moins 60 % · 🔴 à retravailler : moins de 60 %. Les tâches sur papier comptent quand vous avez coché leur vérification.": "تُحسب الحالة على آخر مهمّتين تتناولان الهدف. 🟢 تحقّق : 85 % على الأقلّ صحيحة من المحاولة الأولى، دون مهمّة تحت 60 % · 🟡 ما زال هشًّا : 60 % على الأقلّ · 🔴 يحتاج إلى دعم : أقلّ من 60 %. أعمال الكرّاس تُحسب عندما تضعون علامة على مراقبتها.",
+    "📂 Le travail de chaque mission": "📂 عمل كلّ مهمّة",
+    "Mission": "المهمّة",
+    "Réponses": "الإجابات",
+    "Étoiles": "النّجوم",
+    "Premier coup, par compétence": "من المحاولة الأولى، حسب الكفاية",
+    "Lecture": "القراءة",
+    "Consignes lues": "التّعليمات المقروءة",
+    "Questions comprises": "الأسئلة المفهومة",
+    "« 👁 Voir » : chaque exercice avec sa réponse, celle du premier essai et la bonne réponse. «&nbsp;Consignes lues&nbsp;» : lues assez longtemps au micro. «&nbsp;Passée&nbsp;» : deux essais trop courts, l'exercice s'est ouvert quand même. «&nbsp;Questions comprises&nbsp;» : bonne réponse à «&nbsp;Qu'est-ce qu'on te demande&nbsp;?&nbsp;» en deux essais au plus.": "«👁 أرى» : كلّ تمرين مع الإجابة، وإجابة المحاولة الأولى، والإجابة الصّحيحة. «التّعليمات المقروءة» : قُرئت مدّة كافية أمام الميكروفون. «تمّ تجاوزها» : محاولتان قصيرتان جدًّا، ثمّ فُتح التّمرين رغم ذلك. «الأسئلة المفهومة» : إجابة صحيحة عن «ما المطلوب منك؟» في محاولتين على الأكثر.",
+    "🗓️ Travail réalisé": "🗓️ العمل المنجز",
+    "Tout est enregistré sur cet appareil au fil de l'eau : une mission interrompue (appli fermée, retour à la carte) reprend là où elle s'était arrêtée. Le temps compte les minutes passées dans les missions (une pause de plus de 5 minutes n'est pas comptée).": "كلّ شيء يُسجَّل على هذا الجهاز أوّلًا بأوّل : المهمّة التي تتوقّف (إغلاق التّطبيق، الرّجوع إلى الخريطة) تتواصل من حيث توقّفت. يُحسب وقت العمل داخل المهمّات فقط (الرّاحة التي تفوق 5 دقائق لا تُحسب).",
+    "Comment ça marche": "كيف تعمل اللّعبة",
+    "Une mission par jour pendant les vacances, puis deux ou trois par semaine. Compter 15 à 20 minutes. Les rédactions, la dictée et la copie se font sur le cahier papier : l'écran sert aux exercices qui se corrigent seuls.": "مهمّة واحدة في اليوم أثناء العطلة، ثمّ مهمّتان أو ثلاث في الأسبوع. تدوم المهمّة من 15 إلى 20 دقيقة. الإنتاج الكتابيّ والإملاء والنّقل تُنجَز على الكرّاس : الشّاشة للتّمارين التي تُصلَح آليًّا.",
+    "À la fin d'une mission, le jeu annonce seulement le nombre d'erreurs par exercice. {0} part à leur recherche (chasse aux erreurs) ; chaque erreur retrouvée {1} rapporte une étoile bonus (2 au maximum par mission, pour qu'il ne soit jamais rentable de se tromper exprès). Puis la correction complète s'affiche, avec des notes pour vous.": "في نهاية المهمّة، تذكر اللّعبة عدد الأخطاء في كلّ تمرين فقط. ثمّ [ينطلق|تنطلق] {0} للبحث عنها ؛ وكلّ خطأ [يجده وحده|تجده وحدها] يعطي نجمة إضافيّة (2 على الأكثر في كلّ مهمّة، حتّى لا يصبح الخطأ المقصود مربحًا). بعد ذلك يظهر الإصلاح كاملًا، مع ملاحظات لكم.",
+    "Étoiles : 1 pour la mission terminée, 1 si 70 % est juste du premier coup, 1 si tout est réparé à la fin. Grades : {0}.": "النّجوم : 1 لإنهاء المهمّة، و1 إذا كانت 70 % من الإجابات صحيحة من المحاولة الأولى، و1 إذا أُصلح كلّ شيء في النّهاية. الرّتب : {0}.",
+    "🎙️ Lecture des consignes : avant chaque exercice, {0} lit la consigne à voix haute. Le micro mesure seulement qu'{1} parle assez longtemps pour la longueur du texte : <b>aucun son n'est enregistré ni conservé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, {2} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'{3} a compris ce qu'il faut trouver.": "🎙️ قراءة التّعليمات : قبل كلّ تمرين، [يقرأ|تقرأ] {0} التّعليمة بصوت مرتفع. الميكروفون يقيس فقط مدّة الكلام مقارنة بطول النّصّ : <b>لا يُسجَّل أيّ صوت ولا يُحفظ</b>، ولا شيء يغادر الجهاز. بعد محاولتين قصيرتين جدًّا، يُفتح التّمرين رغم ذلك، ويُسجَّل الأمر في جدول المهمّات. دون ميكروفون، [يقرأ|تقرأ] التّعليمة لشخص كبير. وفي المسائل، سؤال صغير «ما المطلوب منك؟» يتثبّت من فهم المطلوب.",
+    "Lecture chrono : lancez le chrono, comptez les mots lus correctement (le nombre gris en fin de ligne aide) et saisissez le score dans la zone parent de l'exercice.": "قراءة الدّقيقة : شغّلوا المؤقّت، وعُدّوا الكلمات المقروءة قراءة صحيحة (العدد الرّماديّ في آخر السّطر يساعدكم)، ثمّ اكتبوا النّتيجة في ركن الوليّ داخل التّمرين.",
+    "Effacer toute la progression": "محو كلّ التّقدّم",
+    "missions terminées": "مهمّات منجزة",
+    "exercices faits": "تمارين منجزة",
+    "jours de travail": "أيّام عمل",
+    "de travail": "من العمل",
+    "étoiles · {0}": "نجوم · {0}",
+    "meilleure lecture en 1 min": "أفضل قراءة في دقيقة",
+    "⏸ Mission {0} en cours : {1}.": "⏸ المهمّة {0} لم تنته بعد : {1}.",
+    "Mission{0} {1} : terminée{2} avant cette version du jeu, réponses non gardées. Elle{3} ne compte{4} pas dans les pourcentages ; étoiles, premier coup et lecture restent dans le tableau des missions.": "المهمّات {1} : أُنجزت قبل هذه النّسخة من اللّعبة، ولم تُحفظ إجاباتها. لذلك لا تدخل في النّسب المائويّة ؛ أمّا النّجوم والمحاولة الأولى والقراءة فتبقى في جدول المهمّات.",
+    "⏸ en cours": "⏸ في الطّريق",
+    "(réponses non gardées)": "(لم تُحفظ الإجابات)",
+    "({0} passée{1})": "(تمّ تجاوز {0})",
+    "({0} sans micro)": "({0} دون ميكروفون)",
+    "Effacer toutes les étoiles, missions, scores de lecture et tout le travail enregistré ?": "هل تريدون محو كلّ النّجوم والمهمّات ونتائج القراءة وكلّ العمل المسجّل؟",
+    "Progression effacée.": "مُحي التّقدّم.",
+    /* ecrans/porte-parent.js */
+    "Cette zone est réservée aux adultes : on y trouve les réponses, le suivi et les réglages.": "هذا الرّكن للكبار فقط : فيه الإجابات والمتابعة والإعدادات.",
+    "Pour entrer : <b>{0} × {1}</b> =": 'للدّخول : <b dir="ltr">{0} × {1}</b> =',
+    "résultat": "النّتيجة",
+    "Entrer": "أدخل",
+    "Ce n'est pas le bon résultat.": "ليست النّتيجة الصّحيحة.",
+    /* ecrans/profil.js */
+    "ami ou amie": "صديق أو صديقة",
+    "fille ou garçon": "بنت أو ولد",
+    "ami": "صديق",
+    "garçon": "ولد",
+    "amie": "صديقة",
+    "fille": "بنت",
+    "En arabe": "بالعربيّة",
+    "Ami {0}": "الصّديق {0}",
+    "Prénom de votre enfant": "اسم طفلكم (بالفرنسيّة)",
+    "Retirer {0}": "حذف {0}",
+    "cet ami": "هذا الصّديق",
+    "Aziz a acheté un ballon pour l'anniversaire d'Emna.": "Aziz a acheté un ballon pour l'anniversaire d'Emna.",
+    "👧🧒 Mon enfant et son monde": "👧🧒 طفلي وعالمه",
+    "Les questions mettent en scène votre enfant et ses amis. Seuls les prénoms changent : les nombres, les réponses et la difficulté restent les mêmes.": "تتحدّث الأسئلة عن طفلكم وأصدقائه. تتغيّر الأسماء فقط : الأعداد والإجابات والصّعوبة تبقى كما هي.",
+    "➕ Ajouter un ami": "➕ أضيف صديقًا",
+    "Ce qu'{0} aime": "ما [يحبّه|تحبّه]",
+    "Quand plusieurs questions se valent, celles-ci passent en premier.": "عندما تتساوى عدّة أسئلة، تمرّ هذه أوّلًا.",
+    "Ce que cela donne": "هكذا تصبح الأسئلة",
+    "Revenir aux prénoms du jeu": "الرّجوع إلى أسماء اللّعبة",
+    "Enregistrer": "تسجيل",
+    "🔒 Ces prénoms restent sur cet appareil : ils ne sont envoyés nulle part. Une séance déjà commencée garde ses prénoms jusqu'à la fin.": "🔒 تبقى هذه الأسماء على هذا الجهاز، ولا تُرسل إلى أيّ مكان. الحصّة التي بدأت تحتفظ بأسمائها إلى النّهاية.",
+    "Enregistré.": "تمّ التّسجيل.",
+    "Reprendre les prénoms du jeu ? Ceux que vous avez saisis seront effacés de cet appareil.": "هل نرجع إلى أسماء اللّعبة؟ الأسماء التي كتبتموها ستُمحى من هذا الجهاز.",
+    /* ecrans/rapport.js */
+    "lecture": "القراءة",
+    "📝 cahier": "📝 الكرّاس",
+    "{0} erreur": "{0#خطأ واحد|خطآن|أخطاء|خطأً}",
+    "✔ 0 erreur": "✔ لا أخطاء",
+    "Rapport de séance : aucune erreur, bravo ! 🎉": "تقرير الحصّة : لا يوجد أيّ خطأ، أحسنت! 🎉",
+    "Rapport de séance : il reste {0}. {1}": "تقرير الحصّة : بقي {0}. {1}",
+    "Rapport de mission : il reste {0}. {1} Chaque erreur retrouvée vaut une étoile bonus.": "تقرير المهمّة : بقي {0}. {1} كلّ خطأ [تجده|تجدينه] يساوي نجمة إضافيّة.",
+    "Rapport de séance": "تقرير الحصّة",
+    "Rapport de mission": "تقرير المهمّة",
+    "Voir la correction sans chercher": "أرى الإصلاح دون بحث",
+    "🔍 Chasser les erreurs": "🔍 أبحث عن الأخطاء",
+    "Voir la correction ➜": "أرى الإصلاح ←",
+    /* ecrans/recompense.js */
+    "Mission terminée": "أنهيت المهمّة",
+    "70 % juste du premier coup": "70 % صحيحة من المحاولة الأولى",
+    "Tout est réparé à la fin": "كلّ شيء مُصلَح في النّهاية",
+    "⭐ Total : <b>{0}</b> étoiles · Grade : <b>{1}</b>": "⭐ المجموع : <b>{0#نجمة واحدة|نجمتان|نجوم|نجمة}</b> · الرّتبة : <b>{1}</b>",
+    "{0} Temps de la mission : {1} min.": "{0} مدّة المهمّة : {1} دق.",
+    "🗺️ Retour à la carte": "🗺️ الرّجوع إلى الخريطة",
+    "{0} étoile bonus": "{0#نجمة إضافيّة|نجمتان إضافيّتان|نجوم إضافيّة|نجمة إضافيّة}",
+    "(2 étoiles bonus au maximum par mission)": "(نجمتان إضافيّتان على الأكثر في كلّ مهمّة)",
+    "🎙️ Consignes lues à voix haute : {0} sur {1}{2}": "🎙️ التّعليمات المقروءة بصوت مرتفع : {0} من {1}{2}",
+    "· 🤔 Questions comprises : {0} sur {1}": "· 🤔 الأسئلة المفهومة : {0} من {1}",
+    "🎖️ Nouveau grade : <b>{0}</b> !": "🎖️ رتبة جديدة : <b>{0}</b>!",
+    "Encore {0} ⭐ pour devenir {1}.": "بقي {0} ⭐ لتبلغ رتبة {1}.",
+    "Grade maximum : {0} 🏅": "أعلى رتبة : {0} 🏅",
+    "🏅 Mon diplôme": "🏅 شهادتي",
+    /* ecrans/reglages.js */
+    "Réglages": "الإعدادات",
+    /* ecrans/travail-fait.js */
+    "Pas encore de travail enregistré.": "لا يوجد عمل مسجّل بعد.",
+    "Jour": "اليوم",
+    "Exercices faits": "التّمارين المنجزة",
+    "Temps": "المدّة",
+    "Où en est-on": "أين وصلنا",
+    "🏋️ Entraînement": "🏋️ التّدريب",
+    "✅ séance terminée": "✅ انتهت الحصّة",
+    "⏸ commencée": "⏸ بدأت",
+    "✅ terminée{0}": "✅ انتهت{0}",
+    "⏸ en cours : {0}": "⏸ لم تنته بعد : {0}",
+    "commencée": "بدأت",
+    /* ecrans/travail.js */
+    "⏸ <b>Mission en cours</b> : {0}. Réponses provisoires : la mission n'est pas terminée.": "⏸ <b>المهمّة لم تنته بعد</b> : {0}. الإجابات وقتيّة.",
+    "✅ Terminée le <b>{0}</b> · ⭐ {1} · ⏱ {2} · erreurs restantes après la chasse : <b>{3}</b>": "✅ انتهت يوم <b>{0}</b> · ⭐ {1} · ⏱ {2} · الأخطاء الباقية بعد البحث : <b>{3}</b>",
+    "Premier coup, par compétence : {0}": "من المحاولة الأولى، حسب الكفاية : {0}",
+    "1re fois": "المرّة الأولى",
+    "Rejouée": "إعادة",
+    "⏸ En cours": "⏸ لم تنته بعد",
+    "Pas encore fait.": "لم يُنجَز بعد.",
+    "{0} pour l'instant": "{0} حتّى الآن",
+    "✔ tout juste pour l'instant": "✔ كلّها صحيحة حتّى الآن",
+    "✔ tout juste du premier coup": "✔ كلّها صحيحة من المحاولة الأولى",
+    "{0} au premier essai · {1}": "{0} في المحاولة الأولى · {1}",
+    "{0} restante{1}": "بقي {0}",
+    "toutes réparées": "أُصلحت كلّها",
+    "Score : <b>{0} mots</b> en 1 minute.": "النّتيجة : <b>{0#كلمة واحدة|كلمتان|كلمات|كلمة}</b> في دقيقة واحدة.",
+    "Score non saisi.": "لم تُسجَّل النّتيجة.",
+    "⏳ Pas indiqué comme fait.": "⏳ لم يُشَر إلى إنجازه.",
+    "Vérification du parent pas encore cochée.": "لم يضع الوليّ علامة المراقبة بعد.",
+    "👨 Pièges fréquents": "👨 صعوبات شائعة",
+    "Mission {0} · {1}": "المهمّة {0} · {1}",
+    "✔ juste · ✘ faux, avec la bonne réponse · « 1er essai » : sa réponse avant la chasse aux erreurs.": "✔ صحيح · ✘ خطأ، مع الإجابة الصّحيحة · «المحاولة الأولى» : الإجابة قبل البحث عن الأخطاء.",
+    "← Tableau de bord": "→ لوحة المتابعة",
+    /* entrainement/composition.js */
+    "⚪ pas commencée": "⚪ لم يبدأ بعد",
+    "🟢 en bonne voie": "🟢 في الطّريق الصّحيح",
+    "surtout de l'attention : {0} répare {1}": "مسألة انتباه أساسًا : [يصلح أخطاءه وحده|تصلح أخطاءها وحدها]",
+    "à réexpliquer": "يحتاج إلى شرح من جديد",
+    /* entrainement/seance.js */
+    "🌙 Bravo, tu as assez travaillé pour aujourd'hui ! À demain.": "🌙 أحسنت، عملت بما يكفي اليوم! إلى الغد.",
+    "Une séance est déjà commencée. L'abandonner et en commencer une autre ?": "توجد حصّة بدأت من قبل. هل [تتركها وتبدأ|تتركينها وتبدئين] حصّة أخرى؟",
+    "Aucune notion ouverte : un parent peut en ouvrir dans la zone parent.": "لا يوجد درس مفتوح : يمكن للوليّ أن يفتح دروسًا في ركن الوليّ.",
+    "Séance du {0}": "حصّة {0}",
+    /* etat/acces.js */
+    "🔒 Cette partie n'est pas encore ouverte. Demande à un parent de regarder la zone parent.": "🔒 هذا القسم غير مفتوح بعد. [اطلب|اطلبي] من وليّك أن ينظر في ركن الوليّ.",
+    /* etat/progression.js */
+    "correction à regarder": "بقي أن نرى الإصلاح",
+    "rapport de mission": "تقرير المهمّة",
+    "chasse aux erreurs ({0} sur {1})": "البحث عن الأخطاء ({0} من {1})",
+    "exercice {0} sur {1}": "التّمرين {0} من {1}",
+    /* exercices/choice.js */
+    "Il manque des réponses.": "تنقص بعض الإجابات.",
+    /* exercices/classify.js */
+    "Tout est rangé ✔": "كلّ شيء في مكانه ✔",
+    "Il reste des étiquettes à ranger.": "بقيت بطاقات لم تُصنَّف.",
+    /* exercices/number.js */
+    "réponse {0}": "الإجابة {0}",
+    /* exercices/order.js */
+    "↺ Recommencer": "↺ أعيد من البداية",
+    "Range tous les escargots.": "[رتّب|رتّبي] كلّ الحلزونات.",
+    /* exercices/paper.js */
+    "📝 Sur ton cahier papier": "📝 على كرّاسك",
+    "✅ J'ai fini sur mon cahier": "✅ أنهيت العمل على كرّاسي",
+    "👨 Vérification par le parent": "👨 مراقبة الوليّ",
+    "🔊 Phrase {0}": "🔊 الجملة {0}",
+    "Chaque phrase est lue deux fois plus lentement si tu appuies encore.": "إذا ضغطت مرّة أخرى، تُقرأ الجملة من جديد.",
+    "Pas de voix sur cet appareil : l'adulte lit les phrases (corrigé, à la fin de la mission).": "لا يوجد صوت على هذا الجهاز : يقرأ شخص كبير الجمل (الإصلاح في نهاية المهمّة).",
+    "As-tu terminé sur ton cahier ? Coche « J'ai fini sur mon cahier ».": "هل أنهيت العمل على كرّاسك؟ [ضع|ضعي] علامة أمام «أنهيت العمل على كرّاسي».",
+    /* exercices/reading.js */
+    "Texte {0} : <b>{1}</b>": "النّصّ {0} : <b>{1}</b>",
+    "({0} mots)": "({0#كلمة واحدة|كلمتان|كلمات|كلمة})",
+    "🏁 Record sur ce texte : <b>{0}</b>": "🏁 أفضل نتيجة في هذا النّصّ : <b>{0}</b>",
+    "▶ Démarrer le chrono (1 minute)": "◀ أشغّل المؤقّت (دقيقة واحدة)",
+    "Lis à voix haute. L'adulte compte les mots lus correctement : le nombre gris donne le total en fin de ligne.": "[اقرأ|اقرئي] بصوت مرتفع. يعدّ شخص كبير الكلمات المقروءة قراءة صحيحة : العدد الرّماديّ يعطي المجموع في آخر السّطر.",
+    "👨 Zone parent : mots lus correctement en 1 minute": "👨 ركن الوليّ : الكلمات المقروءة قراءة صحيحة في دقيقة",
+    "mots lus": "الكلمات المقروءة",
+    "Objectif : {0} maintenant, {1} en fin d'année.": "الهدف : {0} الآن، {1} في آخر السّنة.",
+    "📖 Lis à voix haute…": "📖 [اقرأ|اقرئي] بصوت مرتفع…",
+    "Stop": "قف",
+    "⏱ Stop ! Arrête-toi au mot où tu es.": "⏱ انتهى الوقت! [توقّف حيث أنت|توقّفي حيث أنت].",
+    /* exercices/repair.js */
+    "Remettre la phrase": "أعيد الجملة كما كانت",
+    /* exercices/select.js */
+    "Tu n'as encore rien choisi.": "لم [تختر|تختاري] شيئًا بعد.",
+    /* exercices/vertical.js */
+    "chiffre {0}": "الرّقم {0}",
+    "retenue": "الاحتفاظ",
+    "Petites cases jaunes <b>en bas</b> : tes retenues, sous le chiffre du bas (si tu veux)": "المربّعات الصّفراء الصّغيرة <b>في الأسفل</b> : للزّيادة، تحت الرّقم الأسفل (إن أردت)",
+    "Petites cases jaunes <b>en haut</b> : tes retenues (si tu veux)": "المربّعات الصّفراء الصّغيرة <b>في الأعلى</b> : للاحتفاظ (إن أردت)",
+    "🔍 Preuve : ta réponse + {0} doit redonner {1}": "🔍 أتثبّت : إجابتي + {0} يجب أن تعطي {1}",
+    "Petites cases jaunes <b>en haut</b> : les retenues de l'addition (si tu veux)": "المربّعات الصّفراء الصّغيرة <b>في الأعلى</b> : للاحتفاظ في الجمع (إن أردت)",
+    "Vérifier ma preuve": "أتثبّت من عمليّتي",
+    "✔ Preuve vérifiée.": "✔ تمّ التّثبّت.",
+    "Écris d'abord ta réponse.": "[اكتب|اكتبي] إجابتك أوّلًا.",
+    "Calcule d'abord l'addition de la preuve.": "[احسب|احسبي] عمليّة الجمع للتّثبّت أوّلًا.",
+    "✔ La preuve retombe sur {0} : ton calcul est vérifié !": "✔ الجمع يعطي {0} : حسابك صحيح!",
+    "⚠ Ta preuve donne {0}, pas {1}. Une erreur se cache dans la soustraction ou dans la preuve : cherche-la !": "⚠ الجمع يعطي {0} لا {1}. يوجد خطأ في الطّرح أو في الجمع : [ابحث|ابحثي] عنه!",
+    "Il manque des chiffres dans une opération.": "تنقص أرقام في إحدى العمليّات.",
+    "N'oublie pas la preuve ({0}) : appuie sur « Vérifier ma preuve ».": "لا [تنس|تنسي] التّثبّت ({0}) : [اضغط|اضغطي] على «أتثبّت من عمليّتي».",
+    /* interface/page.js */
+    "Version de travail": "نسخة عمل",
+    "janvier": "جانفي",
+    "février": "فيفري",
+    "mars": "مارس",
+    "avril": "أفريل",
+    "mai": "ماي",
+    "juin": "جوان",
+    "juillet": "جويلية",
+    "août": "أوت",
+    "septembre": "سبتمبر",
+    "octobre": "أكتوبر",
+    "novembre": "نوفمبر",
+    "décembre": "ديسمبر",
+    "Version du {0} {1} {2} ({3}){4}": "نسخة {0} {1} {2} ({3}){4}",
+    ", application {0}": "، التّطبيق {0}",
+    "✨ Une nouvelle version du jeu est prête.": "✨ نسخة جديدة من اللّعبة جاهزة.",
+    "Recharger": "إعادة التّحميل",
+    /* noyau/dates.js */
+    "< 1 min": "أقلّ من دقيقة",
+    "{0} min": "{0} دق",
+    /* noyau/personnalisation.js */
+    "Votre enfant": "طفلكم",
+    "{0} : le prénom en français manque.": "{0} : ينقص الاسم بالفرنسيّة.",
+    "{0} : « {1} » doit être un prénom en lettres françaises, 18 au plus.": "{0} : «{1}» يجب أن يكون اسمًا بحروف فرنسيّة، 18 حرفًا على الأكثر.",
+    "{0} : le prénom en arabe manque (les maths, l'arabe et l'éveil sont en arabe).": "{0} : ينقص الاسم بالعربيّة (الرّياضيّات والعربيّة والإيقاظ العلميّ بالعربيّة).",
+    "{0} : le prénom en arabe doit être écrit en lettres arabes.": "{0} : يجب أن يُكتب الاسم العربيّ بحروف عربيّة.",
+    "« {0} » est écrit deux fois : l'enfant ne saurait pas de qui on parle.": "«{0}» مكتوب مرّتين : لن يعرف الطّفل عمّن نتحدّث.",
+    "{0} amis au plus.": "{0} أصدقاء على الأكثر.",
+    /* pedagogie/competences.js */
+    "Maths": "الرّياضيّات",
+    "Arabe": "العربيّة",
+    "Éveil scientifique": "الإيقاظ العلميّ",
+    "Français": "الفرنسيّة",
+    "Anglais": "الإنقليزيّة",
+    "Méthode": "المنهجيّة",
+    "Nombres": "الأعداد",
+    "Calcul posé": "العمليّات العموديّة",
+    "Calcul mental": "الحساب الذّهنيّ",
+    "Problèmes": "المسائل",
+    "Mesures et monnaie": "القيس والنّقود",
+    "Heures et durées": "السّاعة والمدّة",
+    "Géométrie": "الهندسة",
+    "Logique": "المنطق",
+    "Grammaire": "التّراكيب",
+    "Conjugaison": "الصّرف",
+    "Orthographe": "الإملاء",
+    "Écriture": "الإنتاج الكتابيّ",
+    "Animaux et plantes": "الحيوانات والنّباتات",
+    "Corps et alimentation": "الجسم والتّغذية",
+    "Environnement": "المحيط",
+    "Matière et énergie": "المادّة والطّاقة",
+    "Temps§éveil": "الزّمن",
+    "Lecture à voix haute": "القراءة بصوت مرتفع",
+    "Compréhension": "فهم المقروء",
+    "Vocabulaire": "المعجم",
+    "Construire des phrases": "تركيب الجمل",
+    "Consignes et soin": "التّعليمات وحسن العرض",
+    "Compétence travaillée": "الكفاية المستهدفة",
+    "<i>niveau {0} sur 3</i>": "<i>المستوى {0} من 3</i>",
+    "🟢 réussi": "🟢 تحقّق",
+    "🟡 encore fragile": "🟡 ما زال هشًّا",
+    "🔴 à retravailler": "🔴 يحتاج إلى دعم",
+    "{0} retrouve seul{1} la plupart de ses erreurs : c'est surtout une question de relecture.": "[يجد وحده أغلب أخطائه|تجد وحدها أغلب أخطائها] : هي أساسًا مسألة مراجعة قبل التّسليم.",
+    "Erreurs peu réparées à la chasse : à réexpliquer ensemble, avec un exemple.": "لم يُصلَح إلّا القليل من الأخطاء : يحتاج الأمر إلى شرح معًا، مع مثال.",
+    "(à confirmer)": "(يحتاج إلى تأكيد)",
+    "↗ en progrès": "↗ في تقدّم",
+    "↘ en baisse": "↘ في تراجع",
+    "· {0}, {1} % après la chasse{2}": "· {0}، {1} % بعد البحث عن الأخطاء{2}",
+    "{0} réponse": "{0#إجابة واحدة|إجابتان|إجابات|إجابة}",
+    "🎯 Évaluation par compétence": "🎯 التّقييم حسب الكفاية",
+    "{0}. Chaque compétence est évaluée séparément : il n'y a pas de note globale. Touchez une ligne pour voir le détail.": "{0}. تُقيَّم كلّ كفاية على حدة : لا يوجد عدد جمليّ. المسوا سطرًا لرؤية التّفصيل.",
+    "Pourcentage : réponses justes du premier coup, sur les deux derniers passages de chaque savoir-faire. 🟢 réussi : 80 % ou plus, aucun savoir-faire sous 60 % · 🟡 encore fragile : 60 % ou plus · 🔴 à retravailler : moins de 60 %. « À confirmer » : moins de {0} réponses en tout. Les étoiles et les niveaux restent des récompenses de jeu, pas une évaluation.": "النّسبة المائويّة : الإجابات الصّحيحة من المحاولة الأولى، في آخر مرّتين لكلّ مهارة. 🟢 تحقّق : 80 % أو أكثر، دون مهارة تحت 60 % · 🟡 ما زال هشًّا : 60 % أو أكثر · 🔴 يحتاج إلى دعم : أقلّ من 60 %. «يحتاج إلى تأكيد» : أقلّ من {0} إجابات في الجملة. النّجوم والمستويات مكافآت في اللّعبة، وليست تقييمًا.",
+    "Missions et entraînement réunis": "المهمّات والتّدريب معًا",
+    "Toutes les missions réunies": "كلّ المهمّات معًا",
+    "🔧 <b>À travailler en premier :</b> {0}.<br>": "🔧 <b>ما نبدأ به :</b> {0}.<br>",
+    "Commencez par : {0}.": "ابدؤوا بـ : {0}.",
+    "💪 <b>Points forts :</b> {0}.": "💪 <b>نقاط القوّة :</b> {0}.",
+    "L'évaluation apparaîtra ici après la première mission ou la première séance, compétence par compétence.": "سيظهر التّقييم هنا بعد أوّل مهمّة أو أوّل حصّة، كفايةً بعد كفاية.",
+    /* pedagogie/encouragements.js */
+    "Tu avances, continue !": "أنت [تتقدّم، واصل|تتقدّمين، واصلي]!",
+    "Un de plus, garde ce rythme !": "تمرين آخر، [حافظ|حافظي] على هذا النّسق!",
+    "Bien, tu ne lâches rien !": "جيّد، أنت لا [تستسلم|تستسلمين]!",
+    "C'est fait, on passe au suivant !": "انتهى، نمرّ إلى الموالي!",
+    "Tu restes concentré{0}, c'est bien !": "ما زلت [منتبهًا|منتبهة]، هذا جيّد!",
+    "💪 <b>{0} sur {1}</b> · {2}": "💪 <b>{0} من {1}</b> · {2}",
+    "<b>{0} sur {1}</b> · On avance, tu pourras chercher ce qui manque à la fin.": "<b>{0} من {1}</b> · نتقدّم، ويمكنك أن [تبحث|تبحثي] عمّا ينقص في النّهاية.",
+    "📝 <b>Bravo, c'est fait !</b> Tu as travaillé sur ton cahier jusqu'au bout.": "📝 <b>أحسنت، انتهى العمل!</b> عملت على كرّاسك إلى النّهاية.",
+    "🎬 <b>Leçon terminée, bravo !</b> Sers-t'en tout de suite dans l'exercice.": "🎬 <b>انتهى الدّرس، أحسنت!</b> [استعمله|استعمليه] الآن في التّمرين.",
+    "🔍 Tu en as retrouvé une partie {0} : {1} réparée{2}. On regarde le reste ensemble juste après.": "🔍 وجدت جزءًا منها وحدك : أصلحت {1}. نرى الباقي معًا بعد قليل.",
+    "🔍 Réparé ! Relire et corriger, c'est comme ça qu'on apprend.": "🔍 أصلحته! هكذا نتعلّم : نعيد القراءة ونصلح.",
+    "tout seul": "وحدك",
+    "toute seule": "وحدك",
+    "🔍 Trouvé {0} ! Ta relecture a servi.": "🔍 وجدته وحدك! إعادة القراءة نفعتك.",
+    "👍 Tu as cherché, et ça compte. On regarde la solution ensemble juste après.": "👍 بحثت، وهذا مهمّ. نرى الحلّ معًا بعد قليل.",
+    "C'est bien, {0}, tu es allé{1} jusqu'au bout !": "جيّد يا {0}، واصلت إلى النّهاية!",
+    "Déjà réussi : {0}.": "نجحت في : {0}.",
+    "Tu t'es attaqué{0} à des exercices difficiles, et c'est comme ça qu'on progresse.": "واجهت تمارين صعبة، وهكذا نتقدّم.",
+    "Il manque encore un petit quelque chose : {0}. Cherche, tu peux le trouver {1} !": "ما زال ينقص شيء صغير : {0}. [ابحث، تستطيع أن تجده|ابحثي، تستطيعين أن تجديه] وحدك!",
+    "Bravo, {0} !": "أحسنت يا {0}!",
+    "Tout est juste du premier coup : {0}.": "كلّها صحيحة من المحاولة الأولى : {0}.",
+    "Un grand bravo, {0} !": "أحسنت كثيرًا يا {0}!",
+    "Tu as réussi : {0}.": "نجحت في : {0}.",
+    "Mission menée jusqu'au bout.": "واصلت المهمّة إلى النّهاية.",
+    "Pour la prochaine fois : {0}.": "للمرّة القادمة : {0}.",
+    "Bravo pour ton effort, {0} !": "أحسنت على مجهودك يا {0}!",
+    "Tu es allé{0} jusqu'au bout, même quand c'était difficile.": "واصلت إلى النّهاية، حتّى عندما كان الأمر صعبًا.",
+    "On va continuer à travailler ensemble : {0}.": "سنواصل العمل معًا على : {0}.",
+    "🔍 Et tu as retrouvé des erreurs {0} : garde ce réflexe.": "🔍 ووجدت أخطاءً وحدك : [حافظ|حافظي] على هذه العادة.",
+    "On reprend bientôt, tranquillement : {0}.": "نعود قريبًا، وبهدوء، إلى : {0}.",
+    "Tu maîtrises maintenant : {0}. Tu l'as réussi plusieurs fois, à tous les niveaux.": "أنت الآن [متمكّن|متمكّنة] من : {0}. نجحت فيه عدّة مرّات، وفي كلّ المستويات.",
+    "Bravo, {0}, tu montes de niveau !": "أحسنت يا {0}، صعدت إلى مستوى جديد!",
+    "Nouveau niveau pour : {0}.": "مستوى جديد في : {0}.",
+    "Belle séance, {0} !": "حصّة جميلة يا {0}!",
+    "C'était difficile, et tu es allé{0} jusqu'au bout.": "كان الأمر صعبًا، وواصلت إلى النّهاية.",
+    "Il manque encore un petit quelque chose : {0}. On le revoit bientôt, avec le cours si tu en as besoin.": "ما زال ينقص شيء صغير : {0}. نراجعه قريبًا، مع الدّرس إن احتجت إليه.",
+    /* pedagogie/erreurs-langues.js */
+    "Retrouver la réponse dans le texte": "إيجاد الجواب في النّصّ",
+    "Ne donnez pas la réponse : demandez « où est-ce écrit ? » et faites-lui poser le doigt sur la phrase.": "لا تعطوا الجواب : اسألوا «أين هو مكتوب؟» واطلبوا وضع الإصبع على الجملة.",
+    "Comprendre ce que le texte ne dit pas": "فهم ما لا يقوله النّصّ مباشرة",
+    "Demandez : qu'est-ce qui te fait dire ça ? Une réponse vaut si un mot du texte la soutient.": "اسألوا : ما الذي جعلك تقول هذا؟ الجواب مقبول إذا كانت في النّصّ كلمة تدعمه.",
+    "Choisir un titre": "اختيار عنوان",
+    "Faites-lui raconter l'histoire en une phrase : le titre est tout près.": "اطلبوا رواية الحكاية في جملة واحدة : العنوان قريب منها.",
+    "Terminaison d'un autre pronom": "نهاية الفعل مع ضمير آخر (بالفرنسيّة)",
+    "Faites-lui conjuguer le verbe à voix haute avec tous les pronoms, en écrivant la fin de chacun.": "اطلبوا تصريف الفعل بصوت مرتفع مع كلّ الضّمائر، وكتابة نهاية كلّ واحد.",
+    "Verbe laissé à l'infinitif": "فعل بقي في صيغة infinitif",
+    "Rappelez que l'infinitif est le nom du verbe : dans la phrase, il change avec le pronom.": "ذكّروا بأنّ infinitif هو اسم الفعل : في الجملة، يتغيّر مع الضّمير.",
+    "Fin du verbe": "نهاية الفعل (بالفرنسيّة)",
+    "Le début du verbe est bon. Affichez les six terminaisons du temps travaillé près du bureau.": "بداية الفعل صحيحة. علّقوا النّهايات السّتّ للزّمن المدروس قرب المكتب.",
+    "Verbes spéciaux avec « vous »": "أفعال خاصّة مع « vous »",
+    "Trois verbes seulement : vous êtes, vous faites, vous dites. À chanter ensemble.": "ثلاثة أفعال فقط : vous êtes, vous faites, vous dites. تُحفظ مثل أغنية.",
+    "Passé composé écrit en un seul mot": "Passé composé مكتوب في كلمة واحدة",
+    "Faites-lui compter : au passé composé, il y a toujours deux mots (j'ai mangé).": "اطلبوا العدّ : في passé composé توجد دائمًا كلمتان (j'ai mangé).",
+    "Participe passé": "Participe passé",
+    "Le truc : remplacer par « vendre » ou « vendu ». J'ai vendu, donc mangé avec -é.": "الحيلة : نعوّض بـ « vendre » أو « vendu ». نقول J'ai vendu، إذن نكتب mangé بـ é.",
+    "Petits mots qui se ressemblent (a/à, et/est, son/sont, on/ont)": "كلمات صغيرة متشابهة (a/à, et/est, son/sont, on/ont)",
+    "Un seul geste à chaque fois : essayer le mot magique (avait, était, étaient, avaient, mon, il) dans la phrase.": "حركة واحدة كلّ مرّة : نجرّب الكلمة السّحريّة (avait, était, étaient, avaient, mon, il) في الجملة.",
+    "Point, point d'interrogation, point d'exclamation": "النّقطة وعلامة الاستفهام وعلامة التّعجّب",
+    "Lisez la phrase à voix haute avec le ton : la voix monte pour une question.": "اقرؤوا الجملة بصوت مرتفع وبالنّبرة : الصّوت يرتفع في السّؤال.",
+    "Majuscule au début, point à la fin": "حرف كبير في البداية ونقطة في النّهاية",
+    "Après chaque phrase écrite, @il vérifie deux endroits seulement : le début et la fin.": "بعد كلّ جملة مكتوبة، نتثبّت من مكانين فقط : البداية والنّهاية.",
+    "Ordre des mots dans la phrase": "ترتيب الكلمات في الجملة",
+    "Faites-lui lire la phrase tout haut : l'oreille repère ce qui cloche.": "اطلبوا قراءة الجملة بصوت مرتفع : الأذن تكتشف ما لا يستقيم.",
+    "Trouver le verbe": "إيجاد الفعل (بالفرنسيّة)",
+    "Le jeu du temps : hier, aujourd'hui, demain. Le mot qui change est le verbe.": "لعبة الزّمن : hier, aujourd'hui, demain. الكلمة التي تتغيّر هي الفعل.",
+    "Trouver l'infinitif": "إيجاد infinitif",
+    "Demandez : « il va… ? » La réponse est l'infinitif.": "اسألوا : « il va… ? » الجواب هو infinitif.",
+    "Trouver le sujet": "إيجاد الفاعل (بالفرنسيّة)",
+    "Posez toujours la même question : qui est-ce qui… ? La réponse est le sujet.": "اطرحوا دائمًا نفس السّؤال : qui est-ce qui… ? الجواب هو الفاعل.",
+    "Remplacer par il, elle, ils, elles": "التّعويض بـ il, elle, ils, elles",
+    "Deux questions à poser : fille ou garçon ? un seul ou plusieurs ? Un garçon dans le groupe, et c'est « ils ».": "سؤالان : مذكّر أم مؤنّث؟ واحد أم أكثر؟ إذا كان في المجموعة ولد واحد نكتب « ils ».",
+    "Accord du verbe avec son sujet": "مطابقة الفعل للفاعل (بالفرنسيّة)",
+    "Faites-lui remplacer le sujet par un pronom avant d'écrire la fin du verbe.": "اطلبوا تعويض الفاعل بضمير قبل كتابة نهاية الفعل.",
+    "Nom commun ou nom propre": "Nom commun أو nom propre",
+    "Le nom propre est le nom unique de quelqu'un ou d'un lieu : il garde sa majuscule partout.": "Nom propre هو الاسم الخاصّ بشخص أو مكان : يحتفظ بالحرف الكبير دائمًا.",
+    "Choix du déterminant": "اختيار déterminant",
+    "Faites-lui dire le nom avec un ou une, puis se demander : un seul ou plusieurs ?": "اطلبوا قول الاسم مع un أو une، ثمّ السّؤال : واحد أم أكثر؟",
+    "Nom, verbe ou déterminant": "اسم أو فعل أو déterminant",
+    "Trois tests rapides : « une ___ » pour le nom, « il est en train de ___ » pour le verbe, « ___ chat(s) » pour le déterminant.": "ثلاثة اختبارات سريعة : « une ___ » للاسم، « il est en train de ___ » للفعل، « ___ chat(s) » لـ déterminant.",
+    "Ordre alphabétique": "التّرتيب الأبجديّ",
+    "Même première lettre ? On compare la deuxième, puis la troisième, en récitant l'alphabet.": "نفس الحرف الأوّل؟ نقارن الثّاني ثمّ الثّالث، ونحن نردّد الأبجديّة.",
+    "Chercher un mot dans le dictionnaire": "البحث عن كلمة في القاموس",
+    "Le dictionnaire range un verbe à l'infinitif et un nom ou un adjectif au masculin singulier.": "القاموس يرتّب الفعل في infinitif، والاسم والصّفة في المذكّر المفرد.",
+    "Accord au féminin ou au masculin": "المطابقة في المذكّر والمؤنّث (بالفرنسيّة)",
+    "Faites-lui trouver d'abord le nom, le « capitaine » : c'est lui qui décide.": "اطلبوا إيجاد الاسم أوّلًا، فهو « القائد » : هو الذي يقرّر.",
+    "Accord au pluriel": "المطابقة في الجمع (بالفرنسيّة)",
+    "Faites-lui surligner le petit mot qui annonce le nombre : des, les, mes, deux.": "اطلبوا تسطير الكلمة الصّغيرة التي تدلّ على العدد : des, les, mes, deux.",
+    "Pluriels en -aux et -eaux": "الجمع بـ aux- و eaux-",
+    "Deux familles à retenir : un cheval, des chevaux ; un gâteau, des gâteaux.": "عائلتان للحفظ : un cheval, des chevaux ؛ un gâteau, des gâteaux.",
+    "Mots de la même famille": "كلمات من نفس العائلة",
+    "Deux conditions à la fois : un morceau commun et une idée commune.": "شرطان معًا : جزء مشترك وفكرة مشتركة.",
+    "Trouver l'intrus d'une famille de mots": "إيجاد الدّخيل في عائلة كلمات",
+    "Demandez pour chaque mot : est-ce qu'il parle de la même chose ?": "اسألوا عن كلّ كلمة : هل تتحدّث عن نفس الشّيء؟",
+    "Lettre muette à la fin d'un mot": "حرف صامت في آخر الكلمة",
+    "Le truc : chercher un mot de la famille où la lettre s'entend.": "الحيلة : نبحث عن كلمة من نفس العائلة نسمع فيها هذا الحرف.",
+    "Synonyme ou contraire": "المرادف أو الضّدّ",
+    "Faites-lui redire la consigne avant de répondre : même sens, ou sens opposé ?": "اطلبوا إعادة التّعليمة قبل الإجابة : نفس المعنى أم المعنى المعاكس؟",
+    "Début du mot : in-, im-, dé-, re-": "بداية الكلمة : in-, im-, dé-, re-",
+    "Fabriquez des mots en jouant : dé-coller, re-coller, im-possible. Lesquels existent ?": "اصنعوا كلمات على سبيل اللّعب : dé-coller, re-coller, im-possible. أيّها موجود؟",
+    "Reconnaître passé, présent, futur": "التّعرّف على الماضي والحاضر والمستقبل (بالفرنسيّة)",
+    "Associez un geste à chaque temps : derrière moi, ici, devant moi.": "اربطوا كلّ زمن بحركة : ورائي، هنا، أمامي.",
+    "Où ? Quand ? Quoi ?": "أين؟ متى؟ ماذا؟ (بالفرنسيّة)",
+    "Posez la question juste après le verbe : il mange quoi ? il dort où ? il part quand ?": "اطرحوا السّؤال بعد الفعل مباشرة : il mange quoi ? il dort où ? il part quand ?",
+    "Mot confondu avec un autre": "الخلط بين كلمتين (بالإنقليزيّة)",
+    "Deux cartes à retourner, le mot et le dessin : on ne garde que les deux mots confondus, une minute par jour.": "بطاقتان للقلب، الكلمة والصّورة : نحتفظ بالكلمتين المتشابهتين فقط، دقيقة في اليوم.",
+    "« {0} », c'est « {1} ». Ici, on veut **{2}**.": "«{0}» تعني « {1} ». المطلوب هنا **{2}**.",
+    "Presque le bon mot, orthographe": "الكلمة تقريبًا، مشكلة في الإملاء (بالإنقليزيّة)",
+    "Le mot est connu. Il l'épelle en le regardant, puis sans le regarder.": "الكلمة معروفة. نتهجّاها ونحن ننظر إليها، ثمّ دون النّظر إليها.",
+    "J'y suis presque ! J'épelle le mot : {0}.": "اقتربت! أتهجّى الكلمة : {0}.",
+    "Majuscule oubliée": "حرف كبير منسيّ (بالإنقليزيّة)",
+    "En anglais : majuscule aux mois, aux jours, et au mot « I ».": "في الإنقليزيّة : حرف كبير للأشهر والأيّام وللكلمة « I ».",
+    "En anglais, les mois et les jours prennent une majuscule : **{0}**.": "في الإنقليزيّة، تبدأ الأشهر والأيّام بحرف كبير : **{0}**.",
+    "Majuscule, espaces et point dans une phrase": "الحرف الكبير والفراغات والنّقطة في الجملة (بالإنقليزيّة)",
+    "@Il relit en touchant chaque mot : un espace entre deux mots, une majuscule au début, un point à la fin.": "نعيد القراءة ونحن نلمس كلّ كلمة : فراغ بين كلّ كلمتين، حرف كبير في البداية، ونقطة في النّهاية.",
+    "Je sépare les mots avec des espaces, je mets une majuscule au début, et la ponctuation à la fin : {0}": "أفصل بين الكلمات بفراغات، وأضع حرفًا كبيرًا في البداية وعلامة في النّهاية : {0}",
+    "am, is ou are": "am أو is أو are",
+    "À réciter comme une comptine : I am, you are, he is, she is, it is, we are, they are.": "تُردَّد مثل أنشودة : I am, you are, he is, she is, it is, we are, they are.",
+    "Je récite : I **am**, you **are**, he, she, it **is**, we **are**, they **are**.": "أردّد : I **am**، you **are**، he, she, it **is**، we **are**، they **are**.",
+    "have got ou has got": "have got أو has got",
+    "Une seule règle : has avec he, she, it (ou un prénom).": "قاعدة واحدة : has مع he, she, it (أو اسم شخص).",
+    "**Has** avec he, she, it ou un prénom. **Have** avec I, you, we, they.": "**Has** مع he, she, it أو اسم شخص. **Have** مع I, you, we, they.",
+    "do, does, don't, doesn't": "do, does, don't, doesn't",
+    "Does va avec he et she ; do avec tous les autres.": "Does مع he و she ؛ و do مع الباقي.",
+    "Avec I, you, we, they : **do**, **don't**. Avec he, she ou un prénom : **does**, **doesn't**. Ici : **{0}**.": "مع I, you, we, they : **do**، **don't**. مع he, she أو اسم شخص : **does**، **doesn't**. هنا : **{0}**.",
+    "Le -s de he et she": "حرف s مع he و she",
+    "Faites-lui dire « he, she, it : un s » avant d'écrire le verbe.": "اطلبوا قول « he, she, it : s » قبل كتابة الفعل.",
+    "Avec he, she ou un prénom, le verbe prend un **s** : **{0}**.": "مع he, she أو اسم شخص، يأخذ الفعل حرف **s** : **{0}**.",
+    "Avec I, you, we, they, le verbe ne prend pas de s : **{0}**.": "مع I, you, we, they، لا يأخذ الفعل حرف s : **{0}**.",
+    "Le présent en -ing": "الحاضر بـ ing-",
+    "Pour « en train de », il faut deux morceaux : am, is ou are, puis le verbe avec -ing.": "للحديث عمّا يحدث الآن، نحتاج إلى جزأين : am أو is أو are، ثمّ الفعل مع ing-.",
+    "« En train de » demande deux morceaux : am, is ou are, **et** le verbe en **-ing** : **{0}**.": "ما يحدث الآن يحتاج إلى جزأين : am أو is أو are، **ثمّ** الفعل مع **ing-** : **{0}**.",
+    "Écrire un verbe en -ing": "كتابة فعل بـ ing-",
+    "Deux cas à retenir : run double son n (running), dance perd son e (dancing).": "حالتان للحفظ : run يضاعف حرف n (running)، و dance يفقد حرف e (dancing).",
+    "Le e de « {0} » s'en va avant -ing : **{1}**.": "حرف e في « {0} » يختفي قبل ing- : **{1}**.",
+    "La dernière lettre de « {0} » se double avant -ing : **{1}**.": "الحرف الأخير في « {0} » يتضاعف قبل ing- : **{1}**.",
+    "Le verbe après can": "الفعل بعد can",
+    "Après can, le verbe reste tout nu : pas de s, pas de -ing.": "بعد can يبقى الفعل كما هو : لا s ولا ing-.",
+    "Après **can**, le verbe ne change jamais : pas de s, pas de -ing. **{0}**.": "بعد **can**، لا يتغيّر الفعل أبدًا : لا s ولا ing-. **{0}**.",
+    "can ou can't": "can أو can't",
+    "Faites-lui répondre par le geste : pouce levé, can ; pouce baissé, can't.": "اطلبوا الإجابة بالحركة : إبهام إلى الأعلى can، وإبهام إلى الأسفل can't.",
+    "**Can** : il peut le faire. **Can't** : il ne peut pas. Je relis la phrase : est-ce vrai ?": "**Can** : يستطيع. **Can't** : لا يستطيع. أعيد قراءة الجملة : هل هذا صحيح؟",
+    "a ou an": "a أو an",
+    "On écoute le début du mot suivant : une voyelle, et on dit an.": "نسمع بداية الكلمة الموالية : إذا كانت حركة نقول an.",
+    "Le mot qui suit commence par une voyelle (a, e, i, o, u) : **an**.": "الكلمة الموالية تبدأ بحركة (a, e, i, o, u) : **an**.",
+    "Le mot qui suit commence par une consonne : **a**.": "الكلمة الموالية لا تبدأ بحركة : **a**.",
+    "Place de la couleur": "مكان اللّون (بالإنقليزيّة)",
+    "En anglais, la couleur vient avant la chose : a red ball.": "في الإنقليزيّة، يأتي اللّون قبل الشّيء : a red ball.",
+    "D'abord **a**, puis la couleur, puis le nom : **{0}**.": "أوّلًا **a**، ثمّ اللّون، ثمّ الاسم : **{0}**.",
+    "Garçon ou fille : he, his, she, her": "ولد أو بنت : he, his, she, her",
+    "Reprenez avec des photos de famille : he pour lui, she pour elle.": "أعيدوا التّمرين مع صور العائلة : he له، she لها.",
+    "Pour un garçon ou un homme : **he, he's, his**. Pour une fille ou une femme : **she, she's, her**.": "للولد أو الرّجل : **he, he's, his**. للبنت أو المرأة : **she, she's, her**.",
+    "There is ou there are": "There is أو there are",
+    "@Il compte avant de parler : un seul, there is ; plusieurs, there are.": "نعدّ قبل أن نتكلّم : واحد there is، وأكثر there are.",
+    "Je compte : un seul, **there is** (there's). Plusieurs, **there are**.": "أعدّ : واحد، **there is** (there's). أكثر من واحد، **there are**.",
+    "in, on, under": "in, on, under",
+    "Avec une boîte et un jouet : dans, sur, sous. @Il place, vous dites, puis on échange.": "بعلبة ولعبة : داخل، فوق، تحت. الطّفل يضع وأنتم تقولون، ثمّ تتبادلون الأدوار.",
+    "**In** : dans. **On** : sur. **Under** : sous. J'ai mis « {0} », je relis la phrase : il faut **{1}**.": "**In** : داخل. **On** : فوق. **Under** : تحت. وضعت « {0} »، أعيد قراءة الجملة : المطلوب **{1}**.",
+    "at pour l'heure, on pour le jour": "at للسّاعة، on لليوم",
+    "Deux exemples suffisent : at eight o'clock, on Saturday.": "مثالان يكفيان : at eight o'clock, on Saturday.",
+    "**At** avec une heure (at nine o'clock), **on** avec un jour (on Saturday).": "**At** مع السّاعة (at nine o'clock)، **on** مع اليوم (on Saturday).",
+    "It's ou They're": "It's أو They're",
+    "Montrez un stylo, puis trois : it's a pen, they're pens.": "أظهروا قلمًا، ثمّ ثلاثة : it's a pen, they're pens.",
+    "Une seule chose : **It's a** pen. Plusieurs choses : **They're** pens, avec un s et sans « a ».": "شيء واحد : **It's a** pen. عدّة أشياء : **They're** pens، مع حرف s ودون « a ».",
+    "Réponse courte": "الجواب القصير (بالإنقليزيّة)",
+    "La réponse reprend le premier mot de la question.": "الجواب يستعمل الكلمة الأولى من السّؤال.",
+    "La réponse courte reprend le premier mot de la question : **{0}** you…? Yes, I **{1}**. No, I **{2}**.": "الجواب القصير يستعمل الكلمة الأولى من السّؤال : **{0}** you…? Yes, I **{1}**. No, I **{2}**.",
+    "Yes, it is ou No, it isn't": "Yes, it is أو No, it isn't",
+    "Oui va avec is, non va avec isn't : faites-lui hocher la tête en répondant.": "نعم مع is، ولا مع isn't : اطلبوا تحريك الرّأس مع الجواب.",
+    "Je réponds **yes** : la phrase reste positive, Yes, it **is**.": "أجيب بـ **yes** : تبقى الجملة مثبتة، Yes, it **is**.",
+    "Je réponds **no** : il faut la négation, No, it **isn't**.": "أجيب بـ **no** : نحتاج إلى النّفي، No, it **isn't**.",
+    "Faites-lui conjuguer à voix haute avec chaque pronom, en montrant la personne du doigt : moi, toi, lui, elle, nous.": "اطلبوا التّصريف بصوت مرتفع مع كلّ ضمير، مع الإشارة بالإصبع إلى الشّخص : أنا، أنت، هو، هي، نحن.",
+    "Retrouver le pronom d'après la fin du verbe": "معرفة الضّمير من نهاية الفعل",
+    "Couvrez le début du verbe : la fin suffit pour savoir qui agit.": "غطّوا بداية الفعل : النّهاية تكفي لمعرفة من قام بالعمل.",
+    "À qui est-ce ? Fin du nom": "لمن هذا؟ نهاية الاسم",
+    "Jouez avec les objets de la maison : mon livre, ton livre, son livre, en montrant la personne.": "العبوا بأشياء المنزل : كتابي، كتابك، كتابه، مع الإشارة إلى الشّخص.",
+    "Changer tous les mots de la phrase, pas seulement le verbe": "تغيير كلّ كلمات الجملة، لا الفعل فقط",
+    "@Il met un point sous chaque mot qui parle de la personne : le verbe, et aussi le nom.": "نضع نقطة تحت كلّ كلمة تتحدّث عن الشّخص : الفعل، والاسم أيضًا.",
+    "Phrase complète ou incomplète": "جملة تامّة أو ناقصة",
+    "Lisez la phrase et arrêtez-vous : attend-on encore quelque chose ?": "اقرؤوا الجملة وتوقّفوا : هل ما زلنا ننتظر شيئًا؟",
+    "Mot qui ne va pas dans la phrase": "كلمة لا تناسب الجملة",
+    "Faites-lui relire toute la phrase à voix haute avec le mot choisi.": "اطلبوا إعادة قراءة الجملة كلّها بصوت مرتفع مع الكلمة المختارة.",
+    "Phrase verbale ou nominale": "جملة فعليّة أو اسميّة",
+    "Une seule chose à regarder : le premier mot. Verbe, ou nom ?": "شيء واحد ننظر إليه : الكلمة الأولى. فعل أم اسم؟",
+    "Transformer phrase verbale et nominale": "تحويل الجملة الفعليّة والجملة الاسميّة",
+    "On échange la place du nom et du verbe, et on garde l'accord fille ou garçon.": "نبدّل مكان الاسم والفعل، ونحافظ على المطابقة في المذكّر والمؤنّث.",
+    "ة séparée ou ـة attachée": "ة منفصلة أو ـة متّصلة",
+    "Une petite liste à connaître : après د ذ ر ز و ا, rien ne s'attache.": "قائمة قصيرة للحفظ : بعد د ذ ر ز و ا، لا يتّصل شيء.",
+    "ت ou ة en fin de mot": "ت أو ة في آخر الكلمة",
+    "Le truc : s'arrêter sur le mot. Si on entend « h », c'est ة ; si on entend « t », c'est ت.": "الحيلة : نقف على الكلمة. إذا سمعنا « ه » فهي ة ؛ وإذا سمعنا « ت » فهي ت.",
+    "Voyelle longue": "حرف المدّ",
+    "Étirez le mot en le disant : ba-a-ab. Ce qu'on étire s'écrit avec ا, و ou ي ; ce qui est court ne s'écrit pas.": "مدّوا الكلمة عند نطقها : با ا اب. ما نمدّه يُكتب بـ ا أو و أو ي ؛ وما هو قصير لا يُكتب.",
+    "Quelle voyelle longue ?": "أيّ حرف مدّ؟",
+    "Trois gestes : bouche ouverte (آ), bouche ronde (أو), sourire (إي).": "ثلاث حركات : فم مفتوح (آ)، فم مستدير (أو)، ابتسامة (إي).",
+    "Verbe, sujet ou complément": "الفعل أو الفاعل أو المفعول به",
+    "Toujours les deux mêmes questions : qui l'a fait ? sur quoi ?": "دائمًا نفس السّؤالين : من قام بالعمل؟ على ماذا وقع؟",
+    "Masculin, féminin, duel ou pluriel (هذا، الذي…)": "المذكّر والمؤنّث والمثنّى والجمع (هذا، الذي…)",
+    "Avec des objets et des photos : un, deux, plusieurs ; garçon, fille.": "بأشياء وصور : واحد، اثنان، أكثر ؛ ولد، بنت.",
+    "Lettre qu'on entend et qu'on n'écrit pas": "حرف نسمعه ولا نكتبه",
+    "Quelques mots à photographier avec les yeux : هذا، هذه، ذلك، هكذا، لكن، هؤلاء. Un par jour sur une ardoise.": "بعض الكلمات تُحفظ بالعين : هذا، هذه، ذلك، هكذا، لكن، هؤلاء. كلمة كلّ يوم على اللّوحة.",
+    "Mot à connaître par cœur": "كلمة تُحفظ عن ظهر قلب",
+    "Regarder, cacher, écrire, vérifier : une minute par mot.": "ننظر، نخفي، نكتب، نتثبّت : دقيقة لكلّ كلمة.",
+    "Un lâm ou deux (الذي، اللّذان)": "لام واحدة أو لامان (الذي، اللّذان)",
+    "الذي، التي، الذين : un seul lâm. Le duel et اللّاتي en ont deux.": "الذي، التي، الذين : لام واحدة. المثنّى واللّاتي بلامين.",
+    "Avant, après, pendant": "قبل، بعد، أثناء",
+    "Mimez les deux actions : laquelle en premier ? Puis on choisit le mot.": "مثّلوا العملين : أيّهما أوّلًا؟ ثمّ نختار الكلمة.",
+    "Trouver le sujet ou l'information de la phrase nominale": "إيجاد المبتدإ أو الخبر",
+    "Deux questions : de quoi je parle ? qu'est-ce que j'en dis ?": "سؤالان : عمّن أتحدّث؟ ماذا أقول عنه؟",
+    "Accord de l'information avec le sujet": "مطابقة الخبر للمبتدإ",
+    "Faites-lui compter et regarder : un, deux ou plusieurs ? garçon ou fille ?": "اطلبوا العدّ والنّظر : واحد أم اثنان أم أكثر؟ مذكّر أم مؤنّث؟",
+    "Voyelles finales de la phrase nominale": "الحركات في آخر المبتدإ والخبر",
+    "Sans rien devant, le sujet et l'information portent tous les deux la damma.": "إذا لم يسبقهما شيء، يحمل المبتدأ والخبر الضّمّة معًا.",
+    "Voyelles finales après كان": "الحركات بعد كان",
+    "Après كان, c'est la fin de la phrase qui change (fatha). Le début garde sa damma.": "بعد كان، آخر الجملة هو الذي يتغيّر (الفتحة). والأوّل يحتفظ بالضّمّة.",
+    "Voyelles finales après إنّ": "الحركات بعد إنّ",
+    "Après إنّ, c'est l'inverse de كان : le début change (fatha), la fin garde sa damma.": "بعد إنّ نجد عكس كان : الأوّل يتغيّر (الفتحة)، والأخير يحتفظ بالضّمّة.",
+    "Voyelle finale du sujet et du complément": "الحركة في آخر الفاعل والمفعول به",
+    "Celui qui agit porte la damma, ce qui reçoit l'action porte la fatha.": "من قام بالعمل يحمل الضّمّة، ومن وقع عليه العمل يحمل الفتحة.",
+    "كان ou إنّ": "كان أو إنّ",
+    "Regardez la fin des mots : fatha sur le premier, c'est إنّ ; fatha sur le dernier, c'est كان.": "انظروا إلى أواخر الكلمات : الفتحة على الأولى، فهي إنّ ؛ والفتحة على الأخيرة، فهي كان.",
+    "كان ou كانت": "كان أو كانت",
+    "Garçon ou fille ? Le petit tâ s'ajoute pour le féminin.": "مذكّر أم مؤنّث؟ التّاء الصّغيرة تُضاف للمؤنّث.",
+    "Sens de إنّ، كأنّ، لعلّ، لكنّ": "معاني إنّ، كأنّ، لعلّ، لكنّ",
+    "Un exemple court pour chacun : كأنّ compare, لعلّ espère, إنّ insiste.": "مثال قصير لكلّ واحدة : كأنّ للتّشبيه، لعلّ للرّجاء، إنّ للتّأكيد.",
+    "Interdire : لا + verbe": "النّهي : لا + الفعل",
+    "On part de la forme en « ta- » et on enlève le ن de la fin : تلعبون, لا تلعبوا.": "ننطلق من الصّيغة التي تبدأ بـ «تـ» ونحذف النّون الأخيرة : تلعبون، لا تلعبوا.",
+    "Affirmer, nier, demander": "الإثبات والنّفي والاستفهام",
+    "Trois indices : un mot de question et ؟ ; un mot de négation لا، لم، ما ; sinon on affirme.": "ثلاث علامات : أداة استفهام و؟ ؛ أداة نفي لا، لم، ما ؛ وإلّا فالجملة مثبتة.",
+    "Choisir le mot de la question": "اختيار أداة الاستفهام",
+    "Partez de la réponse : un lieu, c'est أين ; un moment, متى ; un nombre, كم.": "انطلقوا من الجواب : المكان أين ؛ الزّمان متى ؛ العدد كم.",
+    "Choisir لا، لم ou لن": "اختيار لا أو لم أو لن",
+    "لا pour maintenant, لم pour hier, لن pour demain. Un geste pour chaque temps aide beaucoup.": "لا للآن، لم للأمس، لن للغد. حركة لكلّ زمن تساعد كثيرًا.",
+    "لـ devant الـ": "لـ قبل الـ",
+    "لـ et الـ se rencontrent : le alif disparaît, il reste للـ.": "لـ و الـ تلتقيان : تختفي الألف، وتبقى للـ.",
+    "Hamza au début du verbe": "الهمزة في أوّل الفعل",
+    "On met « و » devant : si le « a » disparaît (واستمع), pas de hamza ; s'il s'entend encore (وأكل), hamza.": "نضع «و» قبل الفعل : إذا اختفت الهمزة في النّطق (واستمع) لا نكتبها ؛ وإذا بقيت (وأكل) نكتبها.",
+    /* pedagogie/erreurs-maths.js */
+    "Nombre de crans entre deux unités": "عدد الدّرجات بين وحدتين",
+    "Faites-lui dire la suite des unités en montrant les marches (m, dm, cm) : une marche, c'est × 10 ; deux marches, × 100.": "اطلبوا ذكر الوحدات بالتّرتيب مع الإشارة إلى الدّرجات (م، دسم، صم) : درجة واحدة تعني × 10 ؛ ودرجتان × 100.",
+    "Moitié d'une unité": "نصف وحدة",
+    "Montrez-le sur un mètre ruban : le mètre entier, puis plié en deux. Combien de centimètres ?": "أظهروا ذلك على شريط القيس : المتر كاملًا، ثمّ مطويًّا على اثنين. كم صنتمترًا؟",
+    "Unités différentes additionnées": "جمع وحدات مختلفة",
+    "Avant tout calcul, @il écrit la même unité partout. On n'ajoute pas des mètres et des centimètres, comme on n'ajoute pas des dinars et des millimes.": "قبل كلّ حساب، نكتب نفس الوحدة في كلّ مكان. لا نجمع الأمتار مع الصّنتمترات، كما لا نجمع الدّنانير مع الملّيمات.",
+    "Une partie de la mesure oubliée": "جزء من القيس منسيّ",
+    "Faites-lui barrer chaque nombre de la question une fois qu'il l'a utilisé : @il voit ce qui reste.": "اطلبوا شطب كلّ عدد من السّؤال بعد استعماله : هكذا نرى ما بقي.",
+    "Dinar et millimes": "الدّينار والملّيمات",
+    "Jouez à la marchande : 1 dinar, c'est 10 pièces de 100 millimes, donc 1 000 millimes. Faites-lui compter les zéros.": "العبوا لعبة البائع : 1 دينار هو 10 قطع من فئة 100 ملّيم، أي 1 000 ملّيم. اطلبوا عدّ الأصفار.",
+    "Le moins de pièces possible": "أقلّ عدد ممكن من القطع",
+    "Avec de vraies pièces : @il commence toujours par la plus grande qui ne dépasse pas le prix.": "بقطع حقيقيّة : نبدأ دائمًا بأكبر قطعة لا تتجاوز الثّمن.",
+    "Compter les pièces au lieu de leur valeur": "عدّ القطع بدل قيمتها",
+    "Faites-lui écrire la valeur sous chaque groupe de pièces avant d'additionner.": "اطلبوا كتابة القيمة تحت كلّ مجموعة من القطع قبل الجمع.",
+    "Réponse à une autre question du problème": "جواب عن سؤال آخر في المسألة",
+    "Avant de calculer, faites-lui redire la question avec ses mots : qu'est-ce qu'on cherche ici ?": "قبل الحساب، اطلبوا إعادة السّؤال بكلمات الطّفل : عمّ نبحث هنا؟",
+    "Bon raisonnement, avec un nombre à reprendre avant": "تفكير سليم مع عدد يجب إصلاحه من قبل",
+    "Le raisonnement est bon ! Seule l'étape d'avant est à recalculer. Dites-le lui, c'est important.": "التّفكير سليم! المرحلة السّابقة وحدها تحتاج إلى حساب جديد. قولوا ذلك للطّفل، فهذا مهمّ.",
+    "Choix de l'opération dans un problème": "اختيار العمليّة في المسألة",
+    "Faites-lui jouer la scène avec des objets : est-ce qu'on ajoute, est-ce qu'on enlève, est-ce qu'on répète le même nombre ?": "مثّلوا المشهد بأشياء : هل نضيف؟ هل ننقص؟ هل نكرّر نفس العدد؟",
+    "Un nombre de l'énoncé donné comme réponse": "عدد من النّصّ أُعطي كجواب",
+    "Faites-lui surligner ce qu'on sait dans une couleur, et ce qu'on cherche dans une autre.": "اطلبوا تسطير المعطيات بلون، وما نبحث عنه بلون آخر.",
+    "Lettre et chiffre échangés sur le quadrillage": "تبادل الحرف والرّقم على الشّبكة",
+    "Répétez l'ordre avec le geste : d'abord je glisse le doigt en bas pour la lettre, ensuite je monte pour le chiffre.": "كرّروا التّرتيب مع الحركة : أوّلًا أحرّك إصبعي في الأسفل للحرف، ثمّ أصعد للرّقم.",
+    "Nœud voisin sur le quadrillage": "عقدة مجاورة على الشّبكة",
+    "Faites-lui suivre la ligne du doigt, du point jusqu'au bord, sans changer de ligne.": "اطلبوا تتبّع الخطّ بالإصبع، من النّقطة إلى الحافّة، دون تغيير الخطّ.",
+    "Sens des flèches": "اتّجاه الأسهم",
+    "Faites-lui dire chaque flèche à voix haute en bougeant le doigt : à droite, en haut.": "اطلبوا قول كلّ سهم بصوت مرتفع مع تحريك الإصبع : إلى اليمين، إلى الأعلى.",
+    "Point de départ donné comme arrivée": "نقطة الانطلاق أُعطيت كنقطة وصول",
+    "Posez un pion sur le point et déplacez-le vraiment : où est-il à la fin ?": "ضعوا قطعة على النّقطة وحرّكوها فعلًا : أين وصلت في النّهاية؟",
+    "Compter les points au lieu des pas": "عدّ النّقاط بدل الخطوات",
+    "Faites-lui poser le doigt sur le départ sans rien dire, puis compter à chaque pas.": "اطلبوا وضع الإصبع على نقطة الانطلاق في صمت، ثمّ العدّ مع كلّ خطوة.",
+    "Chemin décrit à l'envers": "مسلك وُصف بالعكس",
+    "Faites-lui toujours montrer d'abord le départ (le rond), puis l'arrivée (le carré).": "اطلبوا دائمًا إظهار الانطلاق أوّلًا (الدّائرة)، ثمّ الوصول (المربّع).",
+    "Ordre des flèches d'un chemin": "ترتيب أسهم المسلك",
+    "@Il décrit le chemin pas à pas, en cochant chaque flèche.": "نصف المسلك خطوة خطوة، ونضع علامة على كلّ سهم.",
+    "Chemins de même longueur": "المسالك المتكافئة",
+    "Deux chemins peuvent avoir des formes différentes et la même longueur : on compte les pas.": "قد يختلف شكل مسلكين ويكون لهما نفس الطّول : نعدّ الخطوات.",
+    "Compter les côtés d'une figure": "عدّ أضلاع الشّكل",
+    "Faites-lui poser un doigt sur le premier côté, et ne plus le bouger pendant qu'il compte avec l'autre main.": "اطلبوا وضع إصبع على الضّلع الأوّل دون تحريكه، والعدّ باليد الأخرى.",
+    "Nom d'une figure selon ses côtés": "اسم الشّكل حسب أضلاعه",
+    "Le nom contient le nombre : خماسيّ vient de خمسة, سداسيّ de ستّة. Un doigt par côté.": "الاسم يحمل العدد : خماسيّ من خمسة، وسداسيّ من ستّة. إصبع لكلّ ضلع.",
+    "Droit, aigu ou obtus": "قائمة أو حادّة أو منفرجة",
+    "Avec le coin d'une feuille : plus fermé que le coin, c'est aigu ; plus ouvert, c'est obtus.": "بركن ورقة : إذا كانت الزّاوية أضيق من الرّكن فهي حادّة، وإذا كانت أوسع فهي منفرجة.",
+    "Carré ou rectangle": "المربّع أو المستطيل",
+    "Faites-lui comparer deux côtés qui se touchent : même longueur, c'est un carré.": "اطلبوا مقارنة ضلعين متجاورين : إذا كان لهما نفس الطّول فهو مربّع.",
+    "Côtés égaux du carré et du rectangle": "الأضلاع المتقايسة في المربّع والمستطيل",
+    "Pliez une feuille en deux : les côtés qui se font face tombent l'un sur l'autre.": "اطووا ورقة على اثنين : الضّلعان المتقابلان يقعان أحدهما فوق الآخر.",
+    "Demi-tour au lieu du tour complet": "نصف الدّورة بدل الدّورة الكاملة",
+    "Faites-lui suivre le bord du doigt jusqu'à revenir au départ : combien de côtés touchés ? Quatre.": "اطلبوا تتبّع الحافّة بالإصبع إلى أن نعود إلى نقطة الانطلاق : كم ضلعًا لمسنا؟ أربعة.",
+    "Un côté oublié ou compté en trop": "ضلع منسيّ أو معدود مرّتين",
+    "@Il coche chaque côté sur le dessin au moment où il l'ajoute.": "نضع علامة على كلّ ضلع في الرّسم عند إضافته.",
+    "Côtés multipliés entre eux": "ضرب الأضلاع بعضها في بعض",
+    "Le périmètre est une longueur, comme une ficelle posée sur le bord : on additionne les côtés.": "المحيط طول، مثل خيط موضوع على الحافّة : نجمع الأضلاع.",
+    "Ajouter au lieu de répéter le côté": "الإضافة بدل تكرار الضّلع",
+    "Faites-lui écrire l'addition complète une fois : 6 + 6 + 6 + 6, puis 4 fois 6.": "اطلبوا كتابة الجمع كاملًا مرّة واحدة : 6 + 6 + 6 + 6، ثمّ 4 مرّات 6.",
+    "Du périmètre au côté": "من المحيط إلى الضّلع",
+    "Remontez le chemin : le tour fait 24, il y a 4 côtés égaux, donc combien pour un seul ?": "ارجعوا إلى الوراء : الدّورة 24، والأضلاع المتقايسة 4، إذن كم طول الضّلع الواحد؟",
+    "Du périmètre à la largeur": "من المحيط إلى العرض",
+    "En deux temps : la moitié du tour, c'est une longueur et une largeur ensemble.": "على مرحلتين : نصف الدّورة هو الطّول والعرض معًا.",
+    "Côté qui manque dans un triangle": "ضلع ناقص في مثلّث",
+    "@Il additionne les deux côtés connus, puis cherche ce qui manque pour arriver au périmètre.": "نجمع الضّلعين المعروفين، ثمّ نبحث عمّا ينقص لبلوغ المحيط.",
+    "Nombre de tours oublié": "عدد الدّورات منسيّ",
+    "Faites-lui surligner « deux tours » dans la question.": "اطلبوا تسطير «دورتان» في السّؤال.",
+    "Ouverture oubliée dans une clôture": "فتحة منسيّة في السّياج",
+    "Dessinez le jardin avec sa porte : là, pas de clôture.": "ارسموا الحديقة وبابها : هناك لا يوجد سياج.",
+    "Jours, semaines, mois : les nombres à connaître": "الأيّام والأسابيع والأشهر : أعداد للحفظ",
+    "Un calendrier accroché dans la cuisine suffit : 7 jours, 12 mois, et on compte les semaines ensemble.": "روزنامة معلّقة في المطبخ تكفي : 7 أيّام، 12 شهرًا، ونعدّ الأسابيع معًا.",
+    "Suite des jours et des mois": "تتابع الأيّام والأشهر",
+    "Récitez la suite en marchant, un pas par jour ou par mois, en partant de n'importe lequel.": "ردّدوا السّلسلة وأنتم تمشون، خطوة لكلّ يوم أو شهر، انطلاقًا من أيّ واحد.",
+    "Petite et grande aiguilles échangées": "تبادل العقرب الصّغير والعقرب الكبير",
+    "La petite aiguille dit l'heure, la grande dit les minutes : faites-la lui montrer avant de lire.": "العقرب الصّغير للسّاعة، والكبير للدّقائق : اطلبوا الإشارة إلى كلّ واحد قبل القراءة.",
+    "Heure voisine lue sur la petite aiguille": "قراءة السّاعة المجاورة على العقرب الصّغير",
+    "Entre 5 et 6, on est encore à 5 heures : l'heure ne change qu'en arrivant sur le 6.": "بين 5 و 6 ما زلنا في السّاعة 5 : تتغيّر السّاعة فقط عند بلوغ 6.",
+    "Heure juste : petite aiguille mal lue": "ساعة تامّة : العقرب الصّغير قُرئ خطأً",
+    "Faites-lui suivre la petite aiguille du doigt jusqu'au chiffre.": "اطلبوا تتبّع العقرب الصّغير بالإصبع إلى الرّقم.",
+    "Minutes mal lues sur la grande aiguille": "الدّقائق على العقرب الكبير قُرئت خطأً",
+    "Comptez de 5 en 5 à partir du 12, en suivant les chiffres.": "عُدّوا خمسة خمسة انطلاقًا من 12، مع تتبّع الأرقام.",
+    /* pedagogie/erreurs.js */
+    "Retenue oubliée dans l'addition": "احتفاظ منسيّ في الجمع",
+    "Demandez-lui d'écrire la retenue dans la case jaune avant de passer à la colonne suivante, et de la barrer quand {0} l'a ajoutée.": "اطلبوا كتابة الاحتفاظ في المربّع الأصفر قبل المرور إلى المنزلة الموالية، وشطبه بعد إضافته.",
+    "Somme entière écrite dans une seule colonne": "المجموع كاملًا في منزلة واحدة",
+    "Rappelez la règle : un seul chiffre par case. Avec 15, on écrit 5 et on garde 1 dizaine pour la colonne suivante.": "ذكّروا بالقاعدة : رقم واحد في كلّ منزلة. مع 15 نكتب 5 ونحتفظ بعشرة واحدة للمنزلة الموالية.",
+    "Retenue ajoutée sans raison": "احتفاظ أُضيف دون سبب",
+    "Faites-lui dire la somme de la colonne : moins de 10, pas de retenue.": "اطلبوا قول مجموع المنزلة : أقلّ من 10، لا احتفاظ.",
+    "Nombres mal alignés": "أعداد غير متحاذية",
+    "Faites-lui poser l'opération sur du papier quadrillé, en commençant par écrire les unités sous les unités.": "اطلبوا وضع العمليّة على ورق مربّعات، ابتداءً بكتابة الآحاد تحت الآحاد.",
+    "Signe de l'opération mal lu": "علامة العمليّة لم تُقرأ جيّدًا",
+    "Avant de calculer, {0} entoure le signe et dit à voix haute le nom de l'opération.": "قبل الحساب، نحيط العلامة بدائرة ونقول اسم العمليّة بصوت مرتفع.",
+    "Soustraction retournée (le petit chiffre enlevé du grand)": "طرح معكوس (الرّقم الأصغر من الأكبر)",
+    "C'est l'erreur la plus courante. Reprenez la règle : quand le chiffre du haut est plus petit, on ajoute dix en haut et 1 en bas dans la colonne suivante. La leçon animée de la soustraction la montre pas à pas.": "هذا أكثر الأخطاء شيوعًا. أعيدوا القاعدة : عندما يكون الرّقم الأعلى أصغر، نضيف عشرة في الأعلى و1 في الأسفل في المنزلة الموالية. الدّرس المصوّر حول الطّرح يوضّحها خطوة خطوة.",
+    "Zéro en haut dans une soustraction": "صفر في الأعلى في عمليّة الطّرح",
+    "Travaillez deux ou trois soustractions avec des zéros (3 000 − 1 245) : 0 devient 10, et on ajoute 1 en bas à chaque fois.": "أنجزوا عمليّتي طرح أو ثلاثًا فيها أصفار (3 000 − 1 245) : يصبح 0 عشرة، ونضيف 1 في الأسفل كلّ مرّة.",
+    "Retenue oubliée dans la soustraction": "زيادة منسيّة في الطّرح",
+    "Dès que {0} ajoute dix en haut, {1} écrit tout de suite le 1 dans la case jaune du bas, avant même de soustraire.": "بعد إضافة عشرة في الأعلى، نكتب فورًا 1 في المربّع الأصفر في الأسفل، قبل أن نطرح.",
+    "Retenue ajoutée sans raison dans la soustraction": "زيادة أُضيفت دون سبب في الطّرح",
+    "Faites-lui comparer les deux chiffres avant chaque colonne : si celui du haut suffit, rien à ajouter.": "اطلبوا مقارنة الرّقمين قبل كلّ منزلة : إذا كان الرّقم الأعلى كافيًا، لا نضيف شيئًا.",
+    "Retenue oubliée dans la multiplication": "احتفاظ منسيّ في الضّرب",
+    "Même geste que pour l'addition : la retenue s'écrit en petit en haut, et se barre une fois ajoutée.": "نفس الحركة كما في الجمع : يُكتب الاحتفاظ صغيرًا في الأعلى، ويُشطب بعد إضافته.",
+    "Retenue ajoutée avant de multiplier": "احتفاظ أُضيف قبل الضّرب",
+    "Faites-lui dire l'ordre à chaque colonne : « je multiplie, puis j'ajoute la retenue ».": "اطلبوا ذكر التّرتيب في كلّ منزلة : «أضرب، ثمّ أضيف الاحتفاظ».",
+    "Un chiffre recopié au lieu d'être multiplié": "رقم نُقل بدل أن يُضرب",
+    "Demandez-lui de tracer une flèche du multiplicateur vers chaque chiffre du nombre du haut : {0} voit s'il en manque une.": "اطلبوا رسم سهم من العدد المضروب فيه إلى كلّ رقم من العدد الأعلى : هكذا يظهر السّهم النّاقص.",
+    "Multiplier zéro": "الضّرب في صفر",
+    "Parlez en paquets : 4 boîtes avec 0 bonbon, combien de bonbons ? Zéro.": "تحدّثوا عن العلب : 4 علب في كلّ واحدة 0 حلوى، كم قطعة حلوى؟ صفر.",
+    "Résultat voisin dans la table": "نتيجة مجاورة في جدول الضّرب",
+    "La table est presque sue. Deux minutes par jour sur les produits manqués suffisent, en partant d'un résultat que {0} connaît.": "الجدول شبه محفوظ. دقيقتان في اليوم على الجُذاءات المنسيّة تكفيان، انطلاقًا من نتيجة معروفة.",
+    "Nombre de zéros": "عدد الأصفار",
+    "Faites-lui compter les zéros avant d'écrire : × 10, un zéro ; × 100, deux ; × 1 000, trois.": "اطلبوا عدّ الأصفار قبل الكتابة : × 10 صفر واحد ؛ × 100 صفران ؛ × 1 000 ثلاثة.",
+    "Astuce du +9 ou du −9 à moitié faite": "حيلة +9 أو −9 لم تكتمل",
+    "Avec des pièces : pour donner 9, je donne 10 et on me rend 1.": "بالقطع النّقديّة : لأعطي 9، أعطي 10 ويُرجعون لي 1.",
+    "Dizaine ou centaine de trop dans un complément": "عشرة أو مائة زائدة في المكمّل",
+    "Faites-lui avancer par étapes sur une droite : 750, puis 800, puis 1 000. Et vérifier en additionnant.": "تقدّموا على مراحل على المستقيم : 750، ثمّ 800، ثمّ 1 000. وتثبّتوا بالجمع.",
+    "Nombre manquant trouvé avec la mauvaise opération": "عدد ناقص وُجد بعمليّة غير مناسبة",
+    "Faites-lui remettre sa réponse à la place du trou et relire l'égalité : {0} verra seul{1} si elle tombe juste.": "اطلبوا وضع الإجابة مكان الفراغ وإعادة قراءة المساواة : سيظهر حالًا إن كانت صحيحة.",
+    "Petit écart de calcul": "فرق صغير في الحساب",
+    "La méthode est comprise. Il reste à recompter tranquillement, ou à vérifier par l'opération inverse.": "الطّريقة مفهومة. بقي أن نعيد الحساب بهدوء، أو نتثبّت بالعمليّة العكسيّة.",
+    "Zéro oublié ou mal placé dans un nombre": "صفر منسيّ أو في غير مكانه في العدد",
+    "Dessinez un tableau milliers, centaines, dizaines, unités : une colonne vide se remplit avec un 0.": "ارسموا جدول المنازل (آلاف، مئات، عشرات، آحاد) : المنزلة الفارغة نملؤها بـ 0.",
+    "Nombre écrit comme on l'entend": "عدد مكتوب كما نسمعه",
+    "« Trois mille cinquante » s'écrit 3 050, pas 3 000 50. Le tableau des colonnes aide : un seul chiffre par case.": "«ثلاثة آلاف وخمسون» تُكتب 3 050، لا 3 000 50. جدول المنازل يساعد : رقم واحد في كلّ منزلة.",
+    "Bons chiffres, dans un autre ordre": "الأرقام صحيحة، لكن في ترتيب آخر",
+    "Faites-lui relire le nombre à voix haute après l'avoir écrit, en montrant chaque colonne.": "اطلبوا إعادة قراءة العدد بصوت مرتفع بعد كتابته، مع الإشارة إلى كلّ منزلة.",
+    "Chiffre, nombre ou valeur d'une colonne": "الرّقم أو العدد أو قيمة المنزلة",
+    "Dans 3 529 : le chiffre des centaines est 5, sa valeur est 500, et il y a 35 centaines en tout (des paquets de cent). Reprenez avec un nombre de la maison.": "في 3 529 : رقم المئات هو 5، وقيمته 500، وعدد المئات في الجملة 35. أعيدوا التّمرين مع عدد من المنزل.",
+    "Colonne confondue avec une autre": "الخلط بين منزلة وأخرى",
+    "Faites-lui nommer les colonnes en partant de la droite, en posant le doigt sur chaque chiffre.": "اطلبوا تسمية المنازل ابتداءً من اليمين، مع وضع الإصبع على كلّ رقم.",
+    "Passage à la centaine ou au millier voisin": "المرور إلى المائة أو الألف المجاور",
+    "Comptez ensemble à voix haute autour du passage : 3 998, 3 999, 4 000, 4 001, dans les deux sens.": "عُدّوا معًا بصوت مرتفع حول المرور : 3 998، 3 999، 4 000، 4 001، تصاعديًّا وتنازليًّا.",
+    "Former le plus grand nombre": "تكوين أكبر عدد",
+    "Avec des étiquettes de chiffres : le plus grand chiffre va dans la colonne qui vaut le plus, à gauche.": "ببطاقات أرقام : أكبر رقم يوضع في المنزلة الأكبر قيمة، على اليسار.",
+    "Signes < et > échangés": "تبادل العلامتين < و >",
+    "Faites-lui lire la comparaison à voix haute, de gauche à droite : « 4 205 est plus petit que 4 250 ».": "اطلبوا قراءة المقارنة بصوت مرتفع، من اليسار إلى اليمين : «4 205 أصغر من 4 250».",
+    "Égalité non vue, ou vue trop vite": "مساواة لم تُلاحَظ، أو لوحظت بسرعة",
+    "Demandez-lui de calculer les deux côtés avant de choisir le signe.": "اطلبوا حساب الجهتين قبل اختيار العلامة.",
+    "Nombre de fois mal compté": "عدد المرّات لم يُعدّ جيّدًا",
+    "Faites-lui pointer chaque nombre en comptant : 6 + 6 + 6 + 6, c'est 4 fois 6 (il y a pourtant 3 signes +).": "اطلبوا الإشارة إلى كلّ عدد عند العدّ : 6 + 6 + 6 + 6 هي 4 مرّات 6 (رغم وجود 3 علامات +).",
+    "Addition répétée non reliée à la multiplication": "جمع متكرّر لم يُربط بالضّرب",
+    "Avec des objets : 4 assiettes de 6 dattes. « 4 fois 6 » compte des assiettes et des dattes, alors que 4 + 6 les mélange.": "بأشياء : 4 صحون في كلّ واحد 6 تمرات. «4 مرّات 6» تعدّ صحونًا وتمرًا، أمّا 4 + 6 فتخلط بينهما.",
+    "Point du cours à revoir": "نقطة من الدّرس تحتاج إلى مراجعة",
+    "Relisez ensemble la fiche de cours : la phrase à retenir y est.": "أعيدوا معًا قراءة ملخّص الدّرس : الجملة المطلوبة موجودة فيه.",
+    "calcul": "الحساب",
+    "maths": "الرّياضيّات",
+    "arabe": "العربيّة",
+    "français": "الفرنسيّة",
+    "anglais": "الإنقليزيّة",
+    "cours": "الدّروس",
+    "🔎 Ce que montrent ses réponses": "🔎 ماذا تقول إجاباته؟",
+    "Ce qui revient le plus souvent, toutes matières, au premier essai, ces 30 derniers jours :": "ما يتكرّر أكثر، في كلّ الموادّ، من المحاولة الأولى، خلال آخر 30 يومًا :",
+    "{0} fois, la dernière le {1}": "{0#مرّة واحدة|مرّتان|مرّات|مرّة}، آخرها يوم {1}",
+    "Rien ne se répète pour le moment : pas de difficulté installée.": "لا شيء يتكرّر الآن : لا توجد صعوبة مستقرّة.",
+    "Rien à signaler pour le moment. Les explications apparaissent ici après quelques exercices.": "لا شيء يُذكر الآن. تظهر التّفسيرات هنا بعد بعض التّمارين.",
+    "Vu aussi, à surveiller seulement : {0}.": "لوحظ أيضًا، للمتابعة فقط : {0}.",
+    "{0} à reprendre sur la période, dont {1} avec une explication. C'est l'explication la plus probable, pas une certitude : demandez-lui de vous raconter comment {2} a fait.": "{0} تحتاج إلى إصلاح في هذه الفترة، منها {1} مع تفسير. هو التّفسير الأقرب، لا يقين فيه : اطلبوا من الطّفل أن يحكي كيف فعل.",
+    /* pedagogie/objectifs.js */
+    "connaissance": "معرفة",
+    "technique à automatiser": "تقنية تحتاج إلى ترسيخ",
+    "attention": "انتباه",
+    "lecture de consigne": "قراءة التّعليمة",
+    "fluence": "طلاقة القراءة",
+    "raisonnement": "تفكير",
+    "🎙️ Consignes lues à voix haute : {0} sur {1}.": "🎙️ التّعليمات المقروءة بصوت مرتفع : {0} من {1}.",
+    "🤔 « Qu'est-ce qu'on te demande ? » : {0} bonne{1} réponse{2} sur {3}.": "🤔 «ما المطلوب منك؟» : {0} إجابة صحيحة من {3}.",
+    "{0}🎬 Leçon animée suivie {1} fois, la dernière le {2}. Questions justes du premier coup : {3}.": "{0}🎬 الدّرس المصوّر : تمّت متابعته {1#مرّة واحدة|مرّتين|مرّات|مرّة}، آخرها يوم {2}. الأسئلة الصّحيحة من المحاولة الأولى : {3}.",
+    "{0} sur {1}": "{0} من {1}",
+    ", puis": "، ثمّ",
+    "⚪ pas encore mesuré": "⚪ لم يُقَس بعد",
+    "🟢 objectif de fin d'année atteint": "🟢 بلغ هدف آخر السّنة",
+    "🟢 objectif du moment atteint": "🟢 بلغ هدف هذه الفترة",
+    "{0} à poursuivre : dernier score {1} mots": "{0} نواصل : آخر نتيجة {1#كلمة واحدة|كلمتان|كلمات|كلمة}",
+    "⚪ travaillé, réponses non gardées": "⚪ أُنجز، ولم تُحفظ الإجابات",
+    "⚪ pas encore travaillé": "⚪ لم يُنجَز بعد",
+    "(peu de réponses)": "(إجابات قليلة)",
+    "M{0} : {1} mots": "م{0} : {1#كلمة واحدة|كلمتان|كلمات|كلمة}",
+    "Premier coup": "من المحاولة الأولى",
+    "Après la chasse": "بعد البحث عن الأخطاء",
+    "M{0} : {1} %": "م{0} : {1} %",
+    "Missions {0} · {1}": "المهمّات {0} · {1}",
+    "<b>Bilan :</b> 🟢 {0} réussi{1} · 🟡 {2} encore fragile{3} · 🔴 {4} à retravailler · ⚪ {5} pas encore mesuré{6}, sur {7} objectifs.": "<b>الحصيلة :</b> 🟢 {0} تحقّق · 🟡 {2} ما زال هشًّا · 🔴 {4} يحتاج إلى دعم · ⚪ {5} لم يُقَس بعد، من {7} أهداف.",
+    /* principal.js */
+    "Oups, un petit souci technique. Si quelque chose ne répond plus, recharge la page : ta progression est gardée.": "عذرًا، حدث مشكل تقنيّ صغير. إذا لم يعد شيء يستجيب، [أعد|أعيدي] تحميل الصّفحة : تقدّمك محفوظ.",
+    /* seance/barre.js */
+    "⏱ {0} min": "⏱ {0} دق",
+    "Mission {0} ·": "المهمّة {0} ·",
+    "⏱ {0} minutes déjà ! Termine cette mission, puis fais une pause.": "⏱ مرّت {0} دقيقة! [أنه هذه المهمّة ثمّ خذ|أنهي هذه المهمّة ثمّ خذي] راحة.",
+    /* seance/sauvegarde-continue.js */
+    "💾 Séance sauvegardée : tu pourras la reprendre dans « Mon entraînement ».": "💾 الحصّة محفوظة : يمكنك أن [تواصلها|تواصليها] من «تدريبي».",
+    "💾 Mission sauvegardée : tu pourras la reprendre depuis la carte.": "💾 المهمّة محفوظة : يمكنك أن [تواصلها|تواصليها] من الخريطة.",
+    /* noyau/parametres.js */
+    "Langue de l'application": "لغة التّطبيق",
+    "🌐 Langue des menus, des boutons et de cette zone": "🌐 لغة القوائم والأزرار وهذا الرّكن",
+    "Avant et pendant un exercice": "قبل التّمرين وأثناءه",
+    "🎙️ Lire chaque consigne à voix haute avant de jouer (micro)": "🎙️ قراءة كلّ تعليمة بصوت مرتفع قبل اللّعب (ميكروفون)",
+    "🤔 Dans un problème, demander d'abord « Qu'est-ce qu'on te demande ? »": "🤔 في المسائل، طرح سؤال «ما المطلوب منك؟» أوّلًا",
+    "Temps d'écran": "وقت الشّاشة",
+    "Une seule nouvelle mission par jour (limite le temps d'écran)": "مهمّة جديدة واحدة في اليوم (للحدّ من وقت الشّاشة)",
+    "Séances d'entraînement par jour, au plus": "عدد حصص التّدريب في اليوم، على الأكثر",
+    "⏱ Proposer une pause au bout de": "⏱ اقتراح راحة بعد",
+    "10 minutes": "10 دقائق",
+    "15 minutes": "15 دقيقة",
+    "20 minutes": "20 دقيقة",
+    "jamais": "أبدًا",
+    "Ambiance": "الأجواء",
+    "Sons du jeu : applaudissements, nouvelle mission ouverte, fin du chronomètre": "أصوات اللّعبة : التّصفيق، انفتاح مهمّة جديدة، نهاية المؤقّت",
+    "🎆 Fêtes animées : feu d'artifice, applaudissements, petits mots pendant les exercices (sans cela, les messages d'encouragement restent, sans animation)": "🎆 احتفالات متحرّكة : ألعاب ناريّة، تصفيق، كلمات قصيرة أثناء التّمارين (دونها تبقى رسائل التّشجيع، بلا حركة)",
+    /* noyau/gouts.js */
+    "⚽ Sport": "⚽ الرّياضة",
+    "🐾 Animaux": "🐾 الحيوانات",
+    "🚀 Espace": "🚀 الفضاء",
+    "📚 Histoires et livres": "📚 القصص والكتب",
+    "🎨 Dessin": "🎨 الرّسم",
+    "🧁 Cuisine": "🧁 الطّبخ",
+    "🌻 Nature et jardin": "🌻 الطّبيعة والحديقة",
+    "🎵 Musique": "🎵 الموسيقى",
+    "📺 Dessins animés et mangas": "📺 الرّسوم المتحرّكة والمانغا",
+    "🏰 Contes et déguisements": "🏰 الحكايات والتّنكّر"
+  };
 
   // moteur-missions/src/pack/config.js
   var params = new URLSearchParams(location.search);
@@ -41,8 +997,12 @@
   var isPunct = (t) => /^[.!?,;:]$/.test(t);
   var joinTokens = (tokens) => normText(tokens.join(" "));
   var deepCopy = (x) => JSON.parse(JSON.stringify(x == null ? null : x));
-  var plural = (n, s, p) => n + " " + (n > 1 ? p || s + "s" : s);
   var dirOf = (ex, it) => it && it.ltr ? "ltr" : it && it.dir || (ex.rtl ? "rtl" : "ltr");
+  var cote = (ex) => ex.rtl ? "rtl" : "ltr";
+  var enArabe = (t) => /\p{Script=Arabic}/u.test(String(t || "").replace(/<[^>]+>|\([^)]*\)/g, ""));
+  var sensDe = (ex, t, it) => it && it.ltr ? "ltr" : enArabe(t) ? "rtl" : it && it.dir || cote(ex);
+  var enSens = (html2, d, c) => d === c ? html2 : `<span class="q-sens" ${sens(d)}>${html2}</span>`;
+  var richSens = (ex, t) => enSens(rich(t), sensDe(ex, t), cote(ex));
   var sens = (d) => d === "rtl" ? 'dir="rtl" lang="ar"' : 'dir="ltr" lang="fr"';
   var NB = "(?:\\{\\d+\\}|\\d{1,3}(?:[   ]\\d{3})+(?!\\d)|\\d+|__)";
   var CALCUL = new RegExp(`(?:×\\s*)?${NB}(?:\\s*[-+−×=<>]\\s*${NB})+|×\\s*${NB}|(?<=\\s)[<>](?=\\s)`, "g");
@@ -105,12 +1065,29 @@
     porte: [6, 9, 6, 9]
   }, D.THEME || {});
   var KEY = TH.cle;
+  var ROLES = D.DISTRIBUTION || [];
   var KIND = { maths: "🧮", fr: "✏️", en: "🔤", ar: "✍️", ev: "🔬", defi: "🔍", flu: "📖" };
   var LECONS = D.LECONS || {};
   var OBJ = D.OBJECTIFS || [];
+  var LANGUES_PACK = window.AGENT_LANGUES || {};
+
+  // moteur-missions/src/pack/notions.js
+  var COMPETENCES_NOTIONS = window.AGENT_COMPETENCES || {};
+  var TRIS = (window.AGENT_TRIMESTRES || []).slice().sort((a, b) => a.id < b.id ? -1 : 1);
+  var NOTIONS = [];
+  TRIS.forEach((tri) => tri.MATIERES.forEach((mat, r) => {
+    mat.rang = r;
+    mat.notions.forEach((n, k) => NOTIONS.push(Object.assign(n, { tri, mat, rang: k })));
+  }));
+  var parId = (id) => NOTIONS.find((n) => n.id === id);
+  var NOM_NIV = TH.niveaux || ["", "Découverte", "En progrès", "Expert"];
+  var triId = (id) => TRIS.find((t) => t.id === id);
+  var nomNotion = (n) => (COMPETENCES_NOTIONS[n.id] || [])[1] || n.titre;
+  var ENTR = TRIS.length > 0;
 
   // moteur-missions/src/noyau/parametres.js
   var PARAMETRES = [
+    { id: "langue", groupe: "Langue de l'application", type: "choix", defaut: "fr", libelle: "🌐 Langue des menus, des boutons et de cette zone", choix: LANGUES.map(([code3, nom2]) => [code3, nom2]) },
     { id: "voix", groupe: "Avant et pendant un exercice", type: "oui-non", defaut: true, libelle: "🎙️ Lire chaque consigne à voix haute avant de jouer (micro)" },
     { id: "comprehension", groupe: "Avant et pendant un exercice", type: "oui-non", defaut: true, libelle: "🤔 Dans un problème, demander d'abord « Qu'est-ce qu'on te demande ? »" },
     { id: "unParJour", groupe: "Temps d'écran", type: "oui-non", defaut: false, libelle: "Une seule nouvelle mission par jour (limite le temps d'écran)" },
@@ -119,10 +1096,10 @@
     { id: "son", groupe: "Ambiance", type: "oui-non", defaut: true, libelle: "Sons du jeu : applaudissements, nouvelle mission ouverte, fin du chronomètre" },
     { id: "fetes", groupe: "Ambiance", type: "oui-non", defaut: true, libelle: "🎆 Fêtes animées : feu d'artifice, applaudissements, petits mots pendant les exercices (sans cela, les messages d'encouragement restent, sans animation)" }
   ];
-  var parId = Object.fromEntries(PARAMETRES.map((p) => [p.id, p]));
+  var parId2 = Object.fromEntries(PARAMETRES.map((p) => [p.id, p]));
   var parametre = (id) => {
-    if (!parId[id]) throw new Error("paramètre inconnu : " + id);
-    return parId[id];
+    if (!parId2[id]) throw new Error("paramètre inconnu : " + id);
+    return parId2[id];
   };
   var valide = (id, v) => {
     const p = parametre(id);
@@ -135,6 +1112,132 @@
       if (!valide(p.id, r[p.id])) r[p.id] = p.defaut;
     });
     return r;
+  }
+
+  // moteur-missions/src/noyau/gouts.js
+  var GOUTS = [
+    { id: "sport", nom: "⚽ Sport", mots: /football|ballon|match|gardien|équipe|stade|\bball\b|كرة|كرات|مباراة|ملعب|لاعب|يجري/i },
+    { id: "animaux", nom: "🐾 Animaux", mots: /\bchats?\b|chien|oiseau|tortue|lion|poisson|cheval|lapin|\b(cat|dog|bird|fish|rabbit)s?\b|قطّ|كلب|سمك|حيوان|عصفور|سلحفاة|أرنب/i },
+    { id: "espace", nom: "🚀 Espace", mots: /fusée|étoile|planète|\blune\b|astronaute|\b(moon|stars?|rocket)\b|صاروخ|نجوم|نجمة|القمر|كوكب|فضاء/i },
+    { id: "lecture", nom: "📚 Histoires et livres", mots: /\blivres?\b|histoire|bibliothèque|\bbooks?\b|كتاب|كتب|قصّة|قصص|مكتبة|مجلّ/i },
+    { id: "dessin", nom: "🎨 Dessin", mots: /dessin|peint|peinture|couleur|crayon|\bdraw|يرسم|ترسم|رسم|ألوان|أقلام/i },
+    { id: "cuisine", nom: "🧁 Cuisine", mots: /gâteau|cuisin|recette|\bpain\b|boulanger|\bcake\b|كعك|طبخ|يطبخ|حلوى|مطعم|عصير|عصائر/i },
+    { id: "nature", nom: "🌻 Nature et jardin", mots: /jardin|fleur|\barbres?\b|forêt|plage|\b(tree|flower|garden)s?\b|زهرة|زهور|شجر|حديقة|نبتة|غابة/i },
+    { id: "musique", nom: "🎵 Musique", mots: /musique|chans|chant|\b(music|song|sing)|موسيقى|أغنية|يغنّي|تغنّي|دفّ|صفّارة|صفّارات/i },
+    { id: "anime", nom: "📺 Dessins animés et mangas", mots: /dessins? animés?|manga|ninja|\bcartoon|رسوم متحرّكة|الرّسوم المتحرّكة|القصص المصوّرة|تنّين/i },
+    { id: "contes", nom: "🏰 Contes et déguisements", mots: /château|princesse|\broi\b|\breine\b|magi|\b(king|queen|castle)\b|قصر|أميرة|تاج|تيجان|قناع|أقنعة|دمية/i }
+  ];
+  var plait = (question, gouts2) => question.theme ? gouts2.includes(question.theme) : GOUTS.some((g) => gouts2.includes(g.id) && g.mots.test(JSON.stringify(question)));
+
+  // moteur-missions/src/noyau/personnalisation.js
+  var AMIS_MAX = 8;
+  var LETTRES_FR = /^\p{Script=Latin}+(?:[ -]\p{Script=Latin}+){0,2}$/u;
+  var LETTRES_AR = /^[\u0621-\u064A][\u0621-\u0652]*(?: [\u0621-\u064A][\u0621-\u0652]*){0,2}$/;
+  var propre = (t) => String(t == null ? "" : t).normalize("NFC").replace(/\s+/g, " ").trim();
+  var sansAccent = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  var sansSigne = (t) => t.replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").replace(/ى$/, "ا");
+  var memePersonne = (a, b) => !!(a.fr && b.fr && sansAccent(a.fr) === sansAccent(b.fr)) || !!(a.ar && b.ar && sansSigne(a.ar) === sansSigne(b.ar));
+  var personne = (p) => {
+    const fr = propre(p && p.fr);
+    return { fr: fr && fr[0].toUpperCase() + fr.slice(1), ar: propre(p && p.ar), genre: p && p.genre === "f" ? "f" : "m" };
+  };
+  function defautsProfil(brut) {
+    const P = [], tous = [{ ...brut.prenom || {}, genre: brut.genre }, ...brut.amis || []].map(personne);
+    tous.forEach((p, i) => {
+      const qui = i ? T`Ami ${i}` : T("Votre enfant");
+      if (!p.fr) P.push(T`${qui} : le prénom en français manque.`);
+      else if (!LETTRES_FR.test(p.fr) || p.fr.length > 18) P.push(T`${qui} : « ${p.fr} » doit être un prénom en lettres françaises, 18 au plus.`);
+      if (!p.ar) P.push(T`${qui} : le prénom en arabe manque (les maths, l'arabe et l'éveil sont en arabe).`);
+      else if (!LETTRES_AR.test(p.ar) || p.ar.length > 24) P.push(T`${qui} : le prénom en arabe doit être écrit en lettres arabes.`);
+      if (tous.slice(0, i).some((q) => memePersonne(p, q))) P.push(T`« ${p.fr || p.ar} » est écrit deux fois : l'enfant ne saurait pas de qui on parle.`);
+    });
+    if (tous.length > AMIS_MAX + 1) P.push(T`${AMIS_MAX} amis au plus.`);
+    return P;
+  }
+  function normaliserProfil(brut) {
+    if (!brut || typeof brut !== "object" || !Array.isArray(brut.amis || []) || defautsProfil(brut).length) return null;
+    const { fr, ar, genre: genre2 } = personne({ ...brut.prenom, genre: brut.genre });
+    return { prenom: { fr, ar }, genre: genre2, amis: (brut.amis || []).map(personne), gouts: (Array.isArray(brut.gouts) ? brut.gouts : []).filter((g) => GOUTS.some((x) => x.id === g)) };
+  }
+  var echap = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  var AR = "\\u0620-\\u0652\\u0670";
+  var voyelle = (nom2) => /^[aeiouœæ]/.test(sansAccent(nom2));
+  function remplacer(texte2, table2) {
+    let t = texte2;
+    const vers = (nom2, l) => table2.find((x) => x.de[l].toLowerCase() === nom2.toLowerCase()).vers[l], L = (l) => table2.map((x) => echap(x.de[l])).join("|");
+    if (!table2.length || typeof t !== "string") return t;
+    if (/[a-z]/i.test(t)) {
+      t = t.replace(new RegExp(`(?<=[a-z])(${L("fr").toLowerCase()})(?![a-z])`, "g"), (n) => vers(n, "fr").toLowerCase().replace(/[ -]/g, ""));
+      t = t.replace(new RegExp(`(?<!\\p{L})(?:(d|qu|lorsqu|puisqu)(?:['’]|e([ \\n])))?(${L("fr")})(?!\\p{L})`, "giu"), (tout, lien, blanc, nom2) => {
+        const v = vers(nom2, "fr"), n = nom2 === nom2.toLowerCase() ? v.toLowerCase() : v;
+        if (!lien) return n;
+        return voyelle(v) ? (blanc === "\n" ? "\n" : "") + lien + "'" + n : lien + "e" + (blanc || " ") + n;
+      });
+    }
+    if (/[\u0620-\u064A]/.test(t)) t = t.replace(new RegExp(`(?<![${AR}])([وف]?)([بلك]?)(${L("ar")})(?![${AR}])`, "gu"), (tout, et, lien, nom2) => {
+      const v = vers(nom2, "ar");
+      return et + (lien === "ل" && v.startsWith("ال") ? "لل" + v.slice(2) : lien + v);
+    });
+    return t;
+  }
+  var PAS_DU_TEXTE = /* @__PURE__ */ new Set(["id", "guide", "type", "kind", "notion", "lecon", "texte", "mode", "fig"]);
+  function habiller(x, table2, cle) {
+    if (!table2.length || x == null) return x;
+    if (typeof x === "string") return PAS_DU_TEXTE.has(cle) ? x : remplacer(x, table2);
+    if (Array.isArray(x)) return x.map((y) => habiller(y, table2, cle));
+    if (typeof x !== "object" || x instanceof RegExp) return x;
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [cle === "err" ? remplacer(k, table2) : k, habiller(v, table2, k)]));
+  }
+  var empreinteTexte = (t) => {
+    let h = 2166136261;
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return h >>> 0;
+  };
+  var present = (role, l, texte2) => !!role[l] && new RegExp(l === "fr" ? `(?<!\\p{L})${echap(role.fr)}(?!\\p{L})|[a-z]${role.fr.toLowerCase()}(?![a-z])` : `(?<![${AR}])[وف]?[بلك]?${echap(role.ar)}(?![\\u0620-\\u064A])`, "iu").test(texte2);
+  var compte = (re, t) => (t.match(re) || []).length;
+  var fige = (role, texte2) => ["fr", "ar"].some((l) => role[l] && compte(new RegExp(echap(role[l]), "giu"), texte2) > compte(new RegExp(l === "fr" ? `(?<!\\p{L})${echap(role.fr)}(?!\\p{L})|(?<=[a-z])${echap(role.fr.toLowerCase())}(?![a-z])` : `(?<![${AR}])[وف]?[بلك]?${echap(role.ar)}(?![${AR}])`, "giu"), texte2));
+  function distribuer(profil, roles, texte2, { graine = null, tous = false } = {}) {
+    if (!profil || !roles.length) return [];
+    const vus = roles.filter((r) => tous || present(r, "fr", texte2) || present(r, "ar", texte2));
+    const fixes = vus.filter((r) => fige(r, texte2)), libres = vus.filter((r) => !fixes.includes(r));
+    if (!libres.length) return [];
+    const joue = (p) => !fixes.some((r) => memePersonne(r, p));
+    const heros2 = { ...profil.prenom, genre: profil.genre }, table2 = [], donner = (r, p) => {
+      table2.push({ de: r, vers: p });
+      libres.splice(libres.indexOf(r), 1);
+    };
+    if (joue(heros2)) {
+      const r = libres.find((x) => x.heros && x.genre === heros2.genre) || (graine === null || graine % 2 === 0 ? libres.find((x) => x.genre === heros2.genre) : null);
+      if (r) donner(r, heros2);
+    }
+    ["m", "f"].forEach((g) => {
+      const amis = profil.amis.filter((p) => p.genre === g && joue(p)), d = graine === null || !amis.length ? 0 : (graine >>> 1) % amis.length;
+      amis.slice(d).concat(amis.slice(0, d)).forEach((p) => {
+        const r = libres.find((x) => x.genre === g);
+        if (r) donner(r, p);
+      });
+    });
+    const pris = (p) => table2.some((x) => memePersonne(x.vers, p)) || fixes.some((r) => memePersonne(r, p));
+    libres.slice().forEach((r) => {
+      const n = [r, ...roles.filter((x) => x.genre === r.genre)].find((x) => !pris(x) && (x === r || !libres.includes(x) || pris(r)));
+      if (n) donner(r, { fr: n.fr, ar: n.ar });
+    });
+    return table2.filter((x) => x.de.fr !== x.vers.fr || x.de.ar !== x.vers.ar);
+  }
+  function habillerExercice(ex, profil, roles) {
+    if (!profil) return ex;
+    const t = JSON.stringify(ex);
+    return habiller(ex, distribuer(profil, roles, t, { graine: empreinteTexte(t) }));
+  }
+  var mots = (t) => t.split(/[\s']+/).filter((x) => /[\p{L}\d]/u.test(x)).length;
+  function habillerLecture(texte2, table2) {
+    if (!table2.length) return texte2;
+    const neuves = remplacer(texte2.lignes.map((l) => l[0]).join("\n"), table2).split("\n");
+    let ecart2 = 0;
+    return { ...habiller(texte2, table2), lignes: texte2.lignes.map((l, i) => {
+      ecart2 += mots(neuves[i]) - mots(l[0]);
+      return [neuves[i], l[1] + ecart2, ...l.slice(2)];
+    }) };
   }
 
   // moteur-missions/src/etat/stockage.js
@@ -170,10 +1273,11 @@
   }
 
   // moteur-missions/src/etat/sauvegarde.js
-  var fresh = () => ({ v: 1, missions: {}, fluence: {}, settings: defauts(), encours: null, journal: [], travail: {}, lecons: {}, entr: {} });
+  var fresh = () => ({ v: 1, missions: {}, fluence: {}, settings: defauts(), encours: null, journal: [], travail: {}, lecons: {}, entr: {}, profil: null });
   function chargerEtat(raw) {
     const s = Object.assign(fresh(), JSON.parse(raw));
     s.settings = normaliser(s.settings);
+    s.profil = normaliserProfil(s.profil);
     ["missions", "fluence", "travail", "lecons", "entr"].forEach((k) => {
       if (!s[k] || typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {};
     });
@@ -192,6 +1296,180 @@
   }
   if (DEMO && params.get("fetes") === "non") S.settings.fetes = false;
   var poserS = (v) => S = v;
+
+  // moteur-missions/src/etat/reglages.js
+  var reglage = (id) => {
+    const v = S.settings[id];
+    return valide(id, v) ? v : parametre(id).defaut;
+  };
+  function regler(id, v) {
+    if (!valide(id, v)) return false;
+    S.settings[id] = v;
+    save();
+    return true;
+  }
+
+  // moteur-missions/src/etat/langue.js
+  var MOTEUR = { ar: ar_default };
+  var voulue = DEMO && params.get("langue") || reglage("langue");
+  var code2 = LANGUES.some((l) => l[0] === voulue) ? voulue : "fr";
+  var heros = ROLES.find((r) => r.heros) || {};
+  if (code2 !== "fr") {
+    poserLangue(code2, Object.assign({}, MOTEUR[code2], LANGUES_PACK[code2]), S.profil ? S.profil.genre : TH.genreFixe || heros.genre);
+    const poser = (o, ...L) => L.forEach((k) => {
+      if (o && typeof o[k] === "string") o[k] = traduireTexte(o[k]);
+    });
+    const garder = ["cle", "il", "e", "seul", "genreFixe", "guideRapport", "avatar", "carteDeco", "cahier", "fluence", "porte"];
+    Object.keys(TH).filter((k) => !garder.includes(k)).forEach((k) => {
+      if (typeof TH[k] === "string") TH[k] = k === "prenom" ? heros[code2] || TH[k] : traduireTexte(TH[k]);
+      else if (Array.isArray(TH[k])) TH[k].forEach((x, i) => {
+        TH[k][i] = traduireTexte(x);
+      });
+      else if (k === "prio") poser(TH.prio, ...Object.keys(TH.prio));
+    });
+    D.REGLES.forEach((r, i) => {
+      D.REGLES[i] = traduireTexte(r);
+    });
+    D.GRADES.forEach((g) => poser(g, "nom"));
+    Object.values(D.EQUIPE).forEach((e) => poser(e, "nom", "role"));
+    (D.OBJECTIFS || []).forEach((o) => poser(o, "domaine", "titre", "routine"));
+    const ANGLAIS = /(?:\*\*)?[A-Za-z](?:[^\p{Script=Arabic}:،؛·]*(?:[A-Za-z0-9!?*…']|(?<=[A-Za-z0-9…])\.))?/gu;
+    const dire = (x) => {
+      const y = traduireTexte(x, true);
+      return y === x || !/\p{Script=Arabic}/u.test(y) ? y : y.replace(ANGLAIS, (m) => `⁦${m}⁩`);
+    };
+    const anglais = (x) => {
+      if (Array.isArray(x)) {
+        x.forEach((y, i) => {
+          if (typeof y === "string") x[i] = dire(y);
+          else anglais(y);
+        });
+        return;
+      }
+      if (!x || typeof x !== "object" || x instanceof RegExp) return;
+      Object.keys(x).forEach((k) => {
+        if (["a", "opts", "id", "type", "kind", "mode", "err", "tri", "mat"].includes(k)) return;
+        if (k === "gen") {
+          const f = x.gen;
+          x.gen = (...a) => {
+            const y = f(...a);
+            anglais(y);
+            return y;
+          };
+          return;
+        }
+        if (typeof x[k] !== "string") {
+          anglais(x[k]);
+          return;
+        }
+        x[k] = dire(x[k]);
+      });
+    };
+    MISSIONS.forEach((m) => {
+      poser(m, "titre", "briefing");
+      poser(m.gadget, "nom");
+      m.exercices.forEach((ex) => {
+        if (ex.kind === "en") anglais(ex);
+        else poser(ex, "note");
+      });
+    });
+    const savoir = (O) => Object.values(O || {}).forEach((v) => {
+      v[1] = traduireTexte(v[1]);
+    });
+    savoir((D.COMPETENCES || {}).obj);
+    savoir((D.COMPETENCES || {}).ex);
+    savoir(COMPETENCES_NOTIONS);
+    TRIS.forEach((tri) => {
+      poser(tri, "trimestre");
+      tri.MATIERES.forEach((m) => poser(m, "nom"));
+    });
+    NOTIONS.forEach((n) => {
+      poser(n, "src");
+      if (n.mat.id === "anglais") anglais(n);
+    });
+  }
+  document.documentElement.lang = code2;
+  document.documentElement.dir = sensAppli();
+  document.title = traduireTexte(document.title);
+  document.querySelectorAll("#hdr [title]").forEach((b) => {
+    b.title = traduireTexte(b.title);
+  });
+  document.querySelectorAll("#hdr .brand span").forEach((b) => {
+    b.textContent = traduireTexte(b.textContent);
+  });
+
+  // moteur-missions/src/etat/profil.js
+  if (DEMO && params.has("profil")) {
+    try {
+      S.profil = normaliserProfil(JSON.parse(params.get("profil")));
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  var gouts = () => S.profil ? S.profil.gouts : [];
+  var pourEnfant = (x) => habillerExercice(x, S.profil, ROLES);
+  var BRUT = deepCopy({ MISSIONS, TEXTES: D.TEXTES, EQUIPE: D.EQUIPE });
+  var DES_MISSIONS = ROLES.filter((r) => r.missions !== false);
+  var HEROS = ROLES.filter((r) => r.heros);
+  var tableDe = (p) => distribuer(p, DES_MISSIONS, JSON.stringify(BRUT), { tous: true });
+  var aLui = (p) => p ? HEROS.map((r) => ({ de: r, vers: p.prenom })) : [];
+  var adresse = (t) => remplacer(t, aLui(S.profil));
+  if (S.profil) {
+    const table2 = tableDe(S.profil), lui = aLui(S.profil), accueil = lui.concat(table2.filter((x) => !HEROS.includes(x.de)));
+    MISSIONS.forEach((m, i) => Object.assign(m, habiller(m, table2), { briefing: remplacer(BRUT.MISSIONS[i].briefing, accueil) }));
+    Object.keys(D.TEXTES).forEach((k) => {
+      D.TEXTES[k] = habillerLecture(D.TEXTES[k], table2);
+    });
+    Object.values(D.EQUIPE).forEach((e) => {
+      e.nom = remplacer(e.nom, table2);
+    });
+    Object.assign(TH, habiller(TH, lui), { cle: TH.cle, prenom: S.profil.prenom[langue()] }, S.profil.genre === "f" ? { il: "elle", e: "e", toutSeul: T("toute seule"), seul: "seule" } : { il: "il", e: "", toutSeul: T("tout seul"), seul: "seul" });
+  }
+  function traduire2(reponses, i, avant, apres) {
+    const paires = /* @__PURE__ */ new Map(), voir = (x) => {
+      if (typeof x === "string") [x, ...tokenize(x)].forEach((t) => {
+        const a = remplacer(t, avant), b = remplacer(t, apres);
+        if (a !== b) paires.set(a, b);
+      });
+      else if (x && typeof x === "object") Object.values(x).forEach(voir);
+    };
+    voir(BRUT.MISSIONS[i].exercices);
+    const suivre = (x) => typeof x === "string" ? paires.has(x) ? paires.get(x) : x : Array.isArray(x) ? x.map(suivre) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, suivre(v)])) : x;
+    return suivre(reponses);
+  }
+  function enregistrerProfil(brut) {
+    const P = brut ? defautsProfil(brut) : [];
+    if (P.length) return P;
+    const neuf = brut && normaliserProfil(brut), avant = tableDe(S.profil), apres = tableDe(neuf);
+    MISSIONS.forEach((m, i) => {
+      ((S.travail || {})[m.id] || []).forEach((e) => {
+        ["a1", "a2"].forEach((k) => {
+          if (e && e[k]) e[k] = traduire2(e[k], i, avant, apres);
+        });
+      });
+      if (S.encours && S.encours.id === m.id) ["answers", "firstAnswers"].forEach((k) => {
+        if (S.encours[k]) S.encours[k] = traduire2(S.encours[k], i, avant, apres);
+      });
+    });
+    S.profil = neuf || null;
+    save();
+    return [];
+  }
+  var profilAffiche = () => S.profil || { prenom: { fr: (HEROS[0] || {}).fr || "", ar: (HEROS[0] || {}).ar || "" }, genre: (HEROS[0] || {}).genre || "m", amis: DES_MISSIONS.filter((r) => !r.heros).map(({ fr, ar, genre: genre2 }) => ({ fr, ar, genre: genre2 })), gouts: [] };
+
+  // moteur-missions/src/etat/courant.js
+  var cleanup = [];
+  var run = null;
+  var routeCourante = null;
+  var leconOuverte = null;
+  var collectCourant = null;
+  var parentOuvert = false;
+  var poserCleanup = (v) => cleanup = v;
+  var poserRun = (v) => run = v;
+  var poserRouteCourante = (v) => routeCourante = v;
+  var poserLeconOuverte = (v) => leconOuverte = v;
+  var poserCollectCourant = (v) => collectCourant = v;
+  var poserParentOuvert = (v) => parentOuvert = v;
 
   // moteur-missions/src/etat/progression.js
   var mState = (id) => S.missions[id] || {};
@@ -231,10 +1509,10 @@
     return e;
   }
   function etapeEnCours(e) {
-    if (e.ecran === "correction") return "correction à regarder";
-    if (e.ecran === "report") return "rapport de mission";
-    if (e.phase === "hunt") return `chasse aux erreurs (${e.hp + 1} sur ${e.hunt.length})`;
-    return `exercice ${Math.min(e.ex + 1, e.nEx)} sur ${e.nEx}`;
+    if (e.ecran === "correction") return T("correction à regarder");
+    if (e.ecran === "report") return T("rapport de mission");
+    if (e.phase === "hunt") return T`chasse aux erreurs (${e.hp + 1} sur ${e.hunt.length})`;
+    return T`exercice ${Math.min(e.ex + 1, e.nEx)} sur ${e.nEx}`;
   }
   var essaisDe = (m) => ((S.travail || {})[m.id] || []).filter((e) => e && e.nEx === m.exercices.length);
 
@@ -261,7 +1539,7 @@
   };
   var duree = (ms) => {
     const mn = Math.round((ms || 0) / 6e4);
-    return mn < 1 ? "< 1 min" : mn + " min";
+    return mn < 1 ? T("< 1 min") : T`${mn} min`;
   };
   var jour = (d, n) => {
     const [a, m, j] = d.split("-").map(Number), x = new Date(Date.UTC(a, m - 1, j + n));
@@ -272,19 +1550,7 @@
   var droits = DEMO && params.has("droits") ? { ...TOUT_OUVERT, contenus: params.get("droits").split(",") } : TOUT_OUVERT;
   var poserDroits = (d) => droits = d || TOUT_OUVERT;
   var refuse = (contenu) => refus(droits, contenu, today());
-  var MOT_REFUS = "🔒 Cette partie n'est pas encore ouverte. Demande à un parent de regarder la zone parent.";
-
-  // moteur-missions/src/etat/reglages.js
-  var reglage = (id) => {
-    const v = S.settings[id];
-    return valide(id, v) ? v : parametre(id).defaut;
-  };
-  function regler(id, v) {
-    if (!valide(id, v)) return false;
-    S.settings[id] = v;
-    save();
-    return true;
-  }
+  var MOT_REFUS = T("🔒 Cette partie n'est pas encore ouverte. Demande à un parent de regarder la zone parent.");
 
   // moteur-missions/src/interface/ecrans.js
   var ecrans = {};
@@ -325,7 +1591,13 @@
 
   // moteur-missions/src/interface/page.js
   var app = document.getElementById("app");
-  function screen(html2, cls) {
+  function fleches(el) {
+    if ((el.closest("[dir]") || el).dir === sensAppli()) return;
+    (el.matches(".btn") ? [el] : el.querySelectorAll(".btn")).forEach((b) => {
+      b.innerHTML = b.innerHTML.replace(/[←→➜▶◀]/g, '<span class="retournee">$&</span>');
+    });
+  }
+  function screen(html2, cls, sensEcran = sensAppli()) {
     poserCollectCourant(null);
     cleanup.forEach((f) => {
       try {
@@ -340,7 +1612,8 @@
       } catch (e) {
       }
     }
-    app.innerHTML = `<section class="screen ${cls || ""}">${html2}</section>`;
+    app.innerHTML = `<section class="screen ${cls || ""}" dir="${sensEcran}">${html2}</section>`;
+    fleches(app.firstElementChild);
     annoncerMaj();
     window.scrollTo(0, 0);
     updateHeader();
@@ -348,9 +1621,9 @@
   }
   function versionJeu() {
     const v = window.VERSION_JEU || {};
-    if (!v.date) return "Version de travail";
-    const [a, m, j] = v.date.split("-"), mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1];
-    return `Version du ${+j} ${mois} ${a} (${esc(v.empreinte)})${v.apk ? `, application ${esc(v.apk)}` : ""}`;
+    if (!v.date) return T("Version de travail");
+    const [a, m, j] = v.date.split("-"), mois = [T("janvier"), T("février"), T("mars"), T("avril"), T("mai"), T("juin"), T("juillet"), T("août"), T("septembre"), T("octobre"), T("novembre"), T("décembre")][m - 1];
+    return T`Version du ${+j} ${mois} ${a} (${esc(v.empreinte)})${v.apk ? T`, application ${esc(v.apk)}` : ""}`;
   }
   function annoncerMaj() {
     const la = document.querySelector(".maj");
@@ -362,7 +1635,7 @@
     const d = document.createElement("div");
     d.className = "maj";
     d.setAttribute("role", "status");
-    d.innerHTML = '<span>✨ Une nouvelle version du jeu est prête.</span><button type="button" class="btn primary">Recharger</button>';
+    d.innerHTML = T('<span>✨ Une nouvelle version du jeu est prête.</span><button type="button" class="btn primary">Recharger</button>');
     d.querySelector("button").onclick = () => location.reload();
     document.body.appendChild(d);
   }
@@ -419,8 +1692,8 @@
       return null;
     }
   };
-  function routeDepart(adresse, vu, maintenant) {
-    if (adresse) return adresse;
+  function routeDepart(adresse2, vu, maintenant) {
+    if (adresse2) return adresse2;
     if (!vu || vu.r.startsWith("parent")) return "carte";
     return maintenant - vu.t < RETOUR_MAX ? vu.r : vu.r.startsWith("entrainement") ? "entrainement" : "carte";
   }
@@ -529,14 +1802,15 @@
   var number = {
     render(ex, ans, root) {
       root.innerHTML = ex.items.map((it, i) => {
-        const inp = `<input class="in-num" data-i="${i}" inputmode="numeric" autocomplete="off" value="${esc(ans && ans[i] || "")}" aria-label="réponse ${i + 1}">`;
+        const inp = T`<input class="in-num" data-i="${i}" inputmode="numeric" autocomplete="off" value="${esc(ans && ans[i] || "")}" aria-label="réponse ${i + 1}">`;
         let q = rich(it.q);
         q = q.includes("__") ? q.replace("__", inp) : `${q} ${inp}`;
-        return `<div class="item" ${sens(dirOf(ex, it))}>${it.fig || ""}${q}${it.suffix ? ` <span class="suffix">${esc(it.suffix)}</span>` : ""}</div>`;
+        if (it.suffix) q += ` <span class="suffix">${esc(it.suffix)}</span>`;
+        return `<div class="item" ${sens(cote(ex))}>${it.fig || ""}${enSens(q, sensDe(ex, it.q, it), cote(ex))}</div>`;
       }).join("");
       return () => ex.items.map((it, i) => root.querySelector(`[data-i="${i}"]`).value.trim());
     },
-    empty: (ex, ans) => ans.some((v) => !v) ? "Il manque des réponses." : null
+    empty: (ex, ans) => ans.some((v) => !v) ? T("Il manque des réponses.") : null
   };
 
   // moteur-missions/src/exercices/choice.js
@@ -549,7 +1823,7 @@
         const slot = `<span class="slot${st[i] != null ? " filled" : ""}" data-slot="${i}">${st[i] != null ? esc(st[i]) : "…"}</span>`;
         q = q.includes("…") ? q.replace("…", slot) : q;
         const opts = it.opts.map((o) => `<button type="button" class="opt${st[i] === o ? " on" : ""}" data-i="${i}" data-v="${esc(o)}">${esc(label(o))}</button>`).join("");
-        return `<div class="item choice" ${sens(dirOf(ex, it))}>${it.fig || ""}<div class="q">${q}</div><div class="opts${it.opts.some((o) => o.length > 18) ? " long" : ""}">${opts}</div></div>`;
+        return `<div class="item choice" ${sens(cote(ex))}>${it.fig || ""}<div class="q">${enSens(q, sensDe(ex, it.q, it), cote(ex))}</div><div class="opts${it.opts.some((o) => o.length > 18) ? " long" : ""}">${opts}</div></div>`;
       }).join("");
       root.onclick = (e) => {
         const b = e.target.closest(".opt");
@@ -568,21 +1842,21 @@
       };
       return () => ex.items.map((it, i) => st[i] == null ? null : st[i]);
     },
-    empty: (ex, ans) => ans.some((v) => v == null) ? "Il manque des réponses." : null
+    empty: (ex, ans) => ans.some((v) => v == null) ? T("Il manque des réponses.") : null
   };
 
   // moteur-missions/src/exercices/text.js
   var text = {
     render(ex, ans, root) {
       root.innerHTML = ex.items.map((it, i) => {
-        const inp = `<input class="in-text${it.court ? " court" : ""}" data-i="${i}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(ans && ans[i] || "")}" aria-label="réponse ${i + 1}">`;
+        const inp = T`<input class="in-text${it.court ? " court" : ""}" data-i="${i}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(ans && ans[i] || "")}" aria-label="réponse ${i + 1}">`;
         let q = rich(it.q);
         q = q.includes("__") ? q.replace("__", inp) : `${q} ${inp}`;
-        return `<div class="item" ${sens(dirOf(ex, it))}>${q}</div>`;
+        return `<div class="item" ${sens(cote(ex))}>${enSens(q, sensDe(ex, it.q, it), cote(ex))}</div>`;
       }).join("");
       return () => ex.items.map((it, i) => root.querySelector(`[data-i="${i}"]`).value);
     },
-    empty: (ex, ans) => ans.some((v) => !String(v).trim()) ? "Il manque des réponses." : null
+    empty: (ex, ans) => ans.some((v) => !String(v).trim()) ? T("Il manque des réponses.") : null
   };
 
   // moteur-missions/src/exercices/vertical.js
@@ -593,12 +1867,12 @@
   }
   var digitCells = (v, n, cls) => padDigits(v, n).map((d) => `<span class="${cls}">${d}</span>`).join("");
   function digitInputs(i, row, v, n) {
-    return padDigits(v, n).map((d, c) => `<input class="vd" data-i="${i}" data-row="${row}" data-c="${c}" inputmode="numeric" maxlength="2" value="${d}" aria-label="chiffre ${c + 1}">`).join("");
+    return padDigits(v, n).map((d, c) => T`<input class="vd" data-i="${i}" data-row="${row}" data-c="${c}" inputmode="numeric" maxlength="2" value="${d}" aria-label="chiffre ${c + 1}">`).join("");
   }
-  var carryRow = (i, row, n) => "<span></span>" + Array.from({ length: n }, (_, c) => `<input class="vc${row === "cs" ? " low" : ""}" data-i="${i}" data-row="${row}" data-c="${c}" inputmode="numeric" maxlength="2" aria-label="retenue">`).join("");
+  var carryRow = (i, row, n) => "<span></span>" + Array.from({ length: n }, (_, c) => T`<input class="vc${row === "cs" ? " low" : ""}" data-i="${i}" data-row="${row}" data-c="${c}" inputmode="numeric" maxlength="2" aria-label="retenue">`).join("");
   function vCard(it, i, st) {
     const n = nCols(it), sub2 = it.op === "-", sign = signe(it);
-    const hint = sub2 ? "Petites cases jaunes <b>en bas</b> : tes retenues, sous le chiffre du bas (si tu veux)" : "Petites cases jaunes <b>en haut</b> : tes retenues (si tu veux)";
+    const hint = sub2 ? T("Petites cases jaunes <b>en bas</b> : tes retenues, sous le chiffre du bas (si tu veux)") : T("Petites cases jaunes <b>en haut</b> : tes retenues (si tu veux)");
     let html2 = `<div class="vcard" dir="ltr"><div class="vtitle">${fmt(it.a)} ${sign} ${fmt(it.b)}</div><div class="vhint">${hint}</div>
       <div class="vop" style="--cols:${n + 1}">
         ${sub2 ? "" : carryRow(i, "ca", n)}
@@ -609,7 +1883,7 @@
         <span></span>${digitInputs(i, "r", st.r, n)}
       </div>`;
     if (sub2) {
-      html2 += `<div class="proof"><div class="ptitle">🔍 Preuve : ta réponse + ${fmt(it.b)} doit redonner ${fmt(it.a)}</div>
+      html2 += T`<div class="proof"><div class="ptitle">🔍 Preuve : ta réponse + ${fmt(it.b)} doit redonner ${fmt(it.a)}</div>
         <div class="vhint">Petites cases jaunes <b>en haut</b> : les retenues de l'addition (si tu veux)</div>
         <div class="vop" style="--cols:${n + 1}">
           ${carryRow(i, "cp", n)}
@@ -619,7 +1893,7 @@
           <span></span>${digitInputs(i, "p", st.p, n)}
         </div>
         <button type="button" class="btn small btn-proof" data-i="${i}">Vérifier ma preuve</button>
-        <div class="pmsg${st.proofOk ? " ok" : ""}" data-i="${i}">${st.proofOk ? "✔ Preuve vérifiée." : ""}</div></div>`;
+        <div class="pmsg${st.proofOk ? " ok" : ""}" data-i="${i}">${st.proofOk ? T("✔ Preuve vérifiée.") : ""}</div></div>`;
     }
     return html2 + "</div>";
   }
@@ -673,20 +1947,20 @@
         if (!b) return;
         const i = +b.dataset.i, it = ex.items[i];
         if (!st[i].r) {
-          proofMsg(i, "Écris d'abord ta réponse.", "warn");
+          proofMsg(i, T("Écris d'abord ta réponse."), "warn");
           return;
         }
         const p = parseNum(st[i].p);
         if (p == null) {
-          proofMsg(i, "Calcule d'abord l'addition de la preuve.", "warn");
+          proofMsg(i, T("Calcule d'abord l'addition de la preuve."), "warn");
           return;
         }
         if (p === it.a) {
           st[i].proofOk = true;
-          proofMsg(i, `✔ La preuve retombe sur ${fmt(it.a)} : ton calcul est vérifié !`, "ok");
+          proofMsg(i, T`✔ La preuve retombe sur ${fmt(it.a)} : ton calcul est vérifié !`, "ok");
         } else {
           st[i].proofOk = false;
-          proofMsg(i, `⚠ Ta preuve donne ${fmt(p)}, pas ${fmt(it.a)}. Une erreur se cache dans la soustraction ou dans la preuve : cherche-la !`, "warn");
+          proofMsg(i, T`⚠ Ta preuve donne ${fmt(p)}, pas ${fmt(it.a)}. Une erreur se cache dans la soustraction ou dans la preuve : cherche-la !`, "warn");
         }
       });
       setTimeout(() => {
@@ -696,8 +1970,8 @@
       return () => st.map((x) => ({ r: x.r, p: x.p, proofOk: x.proofOk }));
     },
     empty(ex, ans) {
-      if (ans.some((x) => !x.r)) return "Il manque des chiffres dans une opération.";
-      if (ex.items.some((it, i) => it.op === "-" && ans[i].proofOk === null)) return `N'oublie pas la preuve (${TH.reglePreuve}) : appuie sur « Vérifier ma preuve ».`;
+      if (ans.some((x) => !x.r)) return T("Il manque des chiffres dans une opération.");
+      if (ex.items.some((it, i) => it.op === "-" && ans[i].proofOk === null)) return T`N'oublie pas la preuve (${TH.reglePreuve}) : appuie sur « Vérifier ma preuve ».`;
       return null;
     }
   };
@@ -716,7 +1990,7 @@
       };
       return () => st.slice();
     },
-    empty: (ex, ans) => ans.some(Boolean) ? null : "Tu n'as encore rien choisi."
+    empty: (ex, ans) => ans.some(Boolean) ? null : T("Tu n'as encore rien choisi.")
   };
 
   // moteur-missions/src/exercices/classify.js
@@ -727,7 +2001,7 @@
       const chip = (k) => `<button type="button" class="chip${sel === k ? " sel" : ""}" data-k="${k}">${esc(ex.items[k].w)}</button>`;
       function draw() {
         const pool = ex.items.map((it, k) => st[k] == null ? chip(k) : "").join("");
-        root.innerHTML = `<div class="pool">${pool || '<span class="muted">Tout est rangé ✔</span>'}</div>
+        root.innerHTML = `<div class="pool">${pool || T('<span class="muted">Tout est rangé ✔</span>')}</div>
           <div class="cols">${ex.cats.map((c, ci) => `<div class="col${sel != null ? " target" : ""}" data-c="${ci}"><div class="col-h">${esc(c)}</div><div class="col-b">${ex.items.map((it, k) => st[k] === ci ? chip(k) : "").join("")}</div></div>`).join("")}</div>`;
       }
       root.onclick = (e) => {
@@ -751,7 +2025,7 @@
       draw();
       return () => st.slice();
     },
-    empty: (ex, ans) => ans.some((v) => v == null) ? "Il reste des étiquettes à ranger." : null
+    empty: (ex, ans) => ans.some((v) => v == null) ? T("Il reste des étiquettes à ranger.") : null
   };
 
   // moteur-missions/src/exercices/order.js
@@ -759,7 +2033,7 @@
     render(ex, ans, root) {
       const st = ans ? ans.slice() : [];
       function draw() {
-        root.innerHTML = `<div class="chips">${ex.items.map((w, k) => {
+        root.innerHTML = T`<div class="chips">${ex.items.map((w, k) => {
           const r = st.indexOf(k);
           return `<button type="button" class="chip${r >= 0 ? " on" : ""}" data-k="${k}">${r >= 0 ? `<span class="rank">${r + 1}</span>` : ""}${ex.puce || "🐌"} ${esc(w)}</button>`;
         }).join("")}</div>
@@ -782,7 +2056,7 @@
       draw();
       return () => st.slice();
     },
-    empty: (ex, ans) => ans.length < ex.items.length ? ex.vide || "Range tous les escargots." : null
+    empty: (ex, ans) => ans.length < ex.items.length ? ex.vide || T("Range tous les escargots.") : null
   };
 
   // moteur-missions/src/exercices/repair.js
@@ -792,7 +2066,7 @@
       const st = ex.items.map((it, i) => ans && ans[i] ? ans[i].slice() : orig[i].slice());
       let editing = null;
       function draw() {
-        root.innerHTML = ex.items.map((it, i) => `<div class="item repair"><span class="rnum">${i + 1}.</span><span class="sent">${st[i].map((t, j) => {
+        root.innerHTML = ex.items.map((it, i) => T`<div class="item repair"><span class="rnum">${i + 1}.</span><span class="sent">${st[i].map((t, j) => {
           if (isPunct(t)) return `<span class="punct">${esc(t)}</span>`;
           if (editing && editing[0] === i && editing[1] === j) return `<input class="tok-in" value="${esc(t)}" data-i="${i}" data-j="${j}" autocomplete="off" autocapitalize="off" spellcheck="false" size="${Math.max(4, t.length + 2)}">`;
           return `<button type="button" class="tok${t !== orig[i][j] ? " edited" : ""}" data-i="${i}" data-j="${j}">${esc(t)}</button>`;
@@ -888,8 +2162,8 @@
       const total = txt.lignes[txt.lignes.length - 1][1];
       const rec = textRecord(ex.texte);
       let words = ans && ans.words != null ? ans.words : S.fluence[mid] || null;
-      root.innerHTML = `<div class="flu-top"><div>Texte ${ex.texte} : <b>${esc(txt.titre)}</b> <span class="muted">(${total} mots)</span></div>
-          <div class="rec">🏁 Record sur ce texte : <b>${rec ? rec + " mots" : "pas encore"}</b></div></div>
+      root.innerHTML = T`<div class="flu-top"><div>Texte ${ex.texte} : <b>${esc(txt.titre)}</b> <span class="muted">(${total} mots)</span></div>
+          <div class="rec">🏁 Record sur ce texte : <b>${rec ? plural(rec, "mot") : T("pas encore")}</b></div></div>
         <div class="chrono-row"><div class="chrono"><svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="44"/><circle class="ring" cx="50" cy="50" r="44"/></svg><span class="chrono-t">60</span></div>
           <div><button type="button" class="btn primary" data-go-chrono="1">▶ Démarrer le chrono (1 minute)</button>
           <p class="muted small">Lis à voix haute. L'adulte compte les mots lus correctement : le nombre gris donne le total en fin de ligne.</p></div></div>
@@ -906,7 +2180,7 @@
         if (timer) return;
         const btn = e.currentTarget;
         btn.disabled = true;
-        btn.textContent = "📖 Lis à voix haute…";
+        btn.textContent = T("📖 Lis à voix haute…");
         root.querySelector(".flu-text").classList.add("live");
         const t0 = Date.now();
         timer = setInterval(() => {
@@ -917,8 +2191,8 @@
             clearInterval(timer);
             timer = null;
             SFX.end();
-            lab.textContent = "Stop";
-            btn.textContent = "⏱ Stop ! Arrête-toi au mot où tu es.";
+            lab.textContent = T("Stop");
+            btn.textContent = T("⏱ Stop ! Arrête-toi au mot où tu es.");
             root.querySelector(".flu-text").classList.remove("live");
             const pb = root.querySelector("[data-pbox]");
             pb.classList.add("flash");
@@ -988,11 +2262,8 @@
   var actif2 = () => reglage("fetes");
   var tour = Math.floor(Math.random() * 7);
   var varier = (L) => L[tour++ % L.length];
-  var liste = (L) => {
-    const x = [...new Set(L)].slice(0, 3).map((t) => `<b>${esc(t)}</b>`);
-    return x.length < 2 ? x.join("") : x.slice(0, -1).join(", ") + " et " + x[x.length - 1];
-  };
-  var EN_ROUTE = [`Tu avances, continue !`, `Un de plus, garde ce rythme !`, `Bien, tu ne lâches rien !`, `C'est fait, on passe au suivant !`, `Tu restes concentré${TH.e}, c'est bien !`];
+  var liste = (L) => enumerer([...new Set(L)].slice(0, 3).map((t) => `<b>${esc(t)}</b>`));
+  var EN_ROUTE = [T`Tu avances, continue !`, T`Un de plus, garde ce rythme !`, T`Bien, tu ne lâches rien !`, T`C'est fait, on passe au suivant !`, T`Tu restes concentré${TH.e}, c'est bien !`];
   var claps = null;
   function applaudir() {
     const ac = audio();
@@ -1082,17 +2353,17 @@
     })(t0);
   }
   var GENRES = { trophee: "🏆", bravo: "👏", bien: "🌟", pouce: "👍" };
-  var bandeau = (genre, titre, lignes) => `<div class="fete fete-${genre}${actif2() ? "" : " calme"}" role="status"><div class="fete-ico" aria-hidden="true">${GENRES[genre]}</div>
+  var bandeau = (genre2, titre, lignes) => `<div class="fete fete-${genre2}${actif2() ? "" : " calme"}" role="status"><div class="fete-ico" aria-hidden="true">${GENRES[genre2]}</div>
     <div class="fete-t"><div class="fete-titre">${esc(titre)}</div>${lignes.filter(Boolean).map((l) => `<p>${l}</p>`).join("")}</div></div>`;
-  function jouer(genre) {
+  function jouer(genre2) {
     if (!actif2()) return;
-    if (genre === "trophee") {
+    if (genre2 === "trophee") {
       applaudir();
       feu(6);
-    } else if (genre === "bravo") {
+    } else if (genre2 === "bravo") {
       applaudir();
       feu(4);
-    } else if (genre === "bien") {
+    } else if (genre2 === "bien") {
       SFX.star();
       confetti(70);
     } else SFX.pouce();
@@ -1107,27 +2378,27 @@
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 1900);
   }
-  var exerciceFait = (no, total, complet) => petit(complet ? `💪 <b>${no} sur ${total}</b> · ${varier(EN_ROUTE)}` : `<b>${no} sur ${total}</b> · On avance, tu pourras chercher ce qui manque à la fin.`);
+  var exerciceFait = (no, total, complet) => petit(complet ? T`💪 <b>${no} sur ${total}</b> · ${varier(EN_ROUTE)}` : T`<b>${no} sur ${total}</b> · On avance, tu pourras chercher ce qui manque à la fin.`);
   var cahierFait = () => {
-    petit("📝 <b>Bravo, c'est fait !</b> Tu as travaillé sur ton cahier jusqu'au bout.");
+    petit(T("📝 <b>Bravo, c'est fait !</b> Tu as travaillé sur ton cahier jusqu'au bout."));
     jouer("bien");
   };
   var leconFaite = () => {
-    petit("🎬 <b>Leçon terminée, bravo !</b> Sers-t'en tout de suite dans l'exercice.");
+    petit(T("🎬 <b>Leçon terminée, bravo !</b> Sers-t'en tout de suite dans l'exercice."));
     jouer("bien");
   };
-  var chasseFaite = (repare, reste) => petit(repare && reste ? `🔍 Tu en as retrouvé une partie ${TH.toutSeul} : ${repare} réparée${repare > 1 ? "s" : ""}. On regarde le reste ensemble juste après.` : repare ? varier([`🔍 Réparé ! Relire et corriger, c'est comme ça qu'on apprend.`, `🔍 Trouvé ${TH.toutSeul} ! Ta relecture a servi.`]) : `👍 Tu as cherché, et ça compte. On regarde la solution ensemble juste après.`);
-  var rapport = (R) => R.fragiles.length ? { genre: "pouce", titre: `C'est bien, ${TH.prenom}, tu es allé${TH.e} jusqu'au bout !`, lignes: [R.reussis.length ? `Déjà réussi : ${liste(R.reussis)}.` : "Tu t'es attaqué" + TH.e + " à des exercices difficiles, et c'est comme ça qu'on progresse.", `Il manque encore un petit quelque chose : ${liste(R.fragiles)}. Cherche, tu peux le trouver ${TH.toutSeul} !`] } : { genre: "bravo", titre: `Bravo, ${TH.prenom} !`, lignes: [`Tout est juste du premier coup : ${liste(R.reussis)}.`] };
+  var chasseFaite = (repare, reste) => petit(repare && reste ? T`🔍 Tu en as retrouvé une partie ${TH.toutSeul} : ${repare} réparée${repare > 1 ? "s" : ""}. On regarde le reste ensemble juste après.` : repare ? varier([T`🔍 Réparé ! Relire et corriger, c'est comme ça qu'on apprend.`, T`🔍 Trouvé ${TH.toutSeul} ! Ta relecture a servi.`]) : T`👍 Tu as cherché, et ça compte. On regarde la solution ensemble juste après.`);
+  var rapport = (R) => R.fragiles.length ? { genre: "pouce", titre: T`C'est bien, ${TH.prenom}, tu es allé${TH.e} jusqu'au bout !`, lignes: [R.reussis.length ? T`Déjà réussi : ${liste(R.reussis)}.` : T`Tu t'es attaqué${TH.e} à des exercices difficiles, et c'est comme ça qu'on progresse.`, T`Il manque encore un petit quelque chose : ${liste(R.fragiles)}. Cherche, tu peux le trouver ${TH.toutSeul} !`] } : { genre: "bravo", titre: T`Bravo, ${TH.prenom} !`, lignes: [T`Tout est juste du premier coup : ${liste(R.reussis)}.`] };
   function mission(R) {
-    if (R.pct >= 0.7 || !R.fragiles.length) return { genre: R.tout ? "trophee" : "bravo", titre: `${R.tout ? "Un grand bravo" : "Bravo"}, ${TH.prenom} !`, lignes: [R.reussis.length ? `Tu as réussi : ${liste(R.reussis)}.` : "Mission menée jusqu'au bout.", R.fragiles.length ? `Pour la prochaine fois : ${liste(R.fragiles)}.` : ""] };
-    return { genre: "pouce", titre: `Bravo pour ton effort, ${TH.prenom} !`, lignes: [R.reussis.length ? `Déjà réussi : ${liste(R.reussis)}.` : "Tu es allé" + TH.e + " jusqu'au bout, même quand c'était difficile.", `On va continuer à travailler ensemble : ${liste(R.fragiles)}.`, R.repare ? "🔍 Et tu as retrouvé des erreurs " + TH.toutSeul + " : garde ce réflexe." : ""] };
+    if (R.pct >= 0.7 || !R.fragiles.length) return { genre: R.tout ? "trophee" : "bravo", titre: R.tout ? T`Un grand bravo, ${TH.prenom} !` : T`Bravo, ${TH.prenom} !`, lignes: [R.reussis.length ? T`Tu as réussi : ${liste(R.reussis)}.` : T("Mission menée jusqu'au bout."), R.fragiles.length ? T`Pour la prochaine fois : ${liste(R.fragiles)}.` : ""] };
+    return { genre: "pouce", titre: T`Bravo pour ton effort, ${TH.prenom} !`, lignes: [R.reussis.length ? T`Déjà réussi : ${liste(R.reussis)}.` : T`Tu es allé${TH.e} jusqu'au bout, même quand c'était difficile.`, T`On va continuer à travailler ensemble : ${liste(R.fragiles)}.`, R.repare ? T`🔍 Et tu as retrouvé des erreurs ${TH.toutSeul} : garde ce réflexe.` : ""] };
   }
   function seance(R) {
-    const reste = R.fragiles.length ? `On reprend bientôt, tranquillement : ${liste(R.fragiles)}.` : "";
-    if (R.acquis.length) return { genre: "trophee", titre: `Un grand bravo, ${TH.prenom} !`, lignes: [`Tu maîtrises maintenant : ${liste(R.acquis)}. Tu l'as réussi plusieurs fois, à tous les niveaux.`, reste] };
-    if (R.montes.length) return { genre: "bravo", titre: `Bravo, ${TH.prenom}, tu montes de niveau !`, lignes: [`Nouveau niveau pour : ${liste(R.montes)}.`, reste] };
-    if (R.reussis.length >= R.fragiles.length) return { genre: "bien", titre: `Belle séance, ${TH.prenom} !`, lignes: [`Tu as réussi : ${liste(R.reussis)}.`, reste] };
-    return { genre: "pouce", titre: `Bravo pour ton effort, ${TH.prenom} !`, lignes: [R.reussis.length ? `Déjà réussi : ${liste(R.reussis)}.` : "C'était difficile, et tu es allé" + TH.e + " jusqu'au bout.", `Il manque encore un petit quelque chose : ${liste(R.fragiles)}. On le revoit bientôt, avec le cours si tu en as besoin.`] };
+    const reste = R.fragiles.length ? T`On reprend bientôt, tranquillement : ${liste(R.fragiles)}.` : "";
+    if (R.acquis.length) return { genre: "trophee", titre: T`Un grand bravo, ${TH.prenom} !`, lignes: [T`Tu maîtrises maintenant : ${liste(R.acquis)}. Tu l'as réussi plusieurs fois, à tous les niveaux.`, reste] };
+    if (R.montes.length) return { genre: "bravo", titre: T`Bravo, ${TH.prenom}, tu montes de niveau !`, lignes: [T`Nouveau niveau pour : ${liste(R.montes)}.`, reste] };
+    if (R.reussis.length >= R.fragiles.length) return { genre: "bien", titre: T`Belle séance, ${TH.prenom} !`, lignes: [T`Tu as réussi : ${liste(R.reussis)}.`, reste] };
+    return { genre: "pouce", titre: T`Bravo pour ton effort, ${TH.prenom} !`, lignes: [R.reussis.length ? T`Déjà réussi : ${liste(R.reussis)}.` : T`C'était difficile, et tu es allé${TH.e} jusqu'au bout.`, T`Il manque encore un petit quelque chose : ${liste(R.fragiles)}. On le revoit bientôt, avec le cours si tu en as besoin.`] };
   }
   var html = (x) => bandeau(x.genre, x.titre, x.lignes);
   var ENC = { petit, exerciceFait, cahierFait, leconFaite, chasseFaite, rapport, mission, seance, html, jouer, applaudir };
@@ -1138,11 +2409,11 @@
       const st = Object.assign({ done: false, checks: [] }, ans);
       const dir = ex.rtl ? "rtl" : "ltr";
       const voix = ex.dictee && canSpeak("fr");
-      root.innerHTML = `<div class="paper-badge">📝 Sur ton cahier papier</div>
+      root.innerHTML = T`<div class="paper-badge">📝 Sur ton cahier papier</div>
         <div ${sens(dir)}>${ex.taches.map((t) => `<p>${rich(t)}</p>`).join("")}</div>
         ${ex.banque ? `<div class="chips">${ex.banque.map((w) => `<span class="chip bank">${esc(w)}</span>`).join("")}</div>` : ""}
-        ${ex.dictee ? `<div class="dictee">${voix ? ex.dictee.map((p, k) => `<button type="button" class="btn small" data-dict="${k}">🔊 Phrase ${k + 1}</button>`).join("") : ""}
-          <p class="muted small">${voix ? "Chaque phrase est lue deux fois plus lentement si tu appuies encore." : "Pas de voix sur cet appareil : l'adulte lit les phrases (corrigé, à la fin de la mission)."}</p></div>` : ""}
+        ${ex.dictee ? `<div class="dictee">${voix ? ex.dictee.map((p, k) => T`<button type="button" class="btn small" data-dict="${k}">🔊 Phrase ${k + 1}</button>`).join("") : ""}
+          <p class="muted small">${voix ? T("Chaque phrase est lue deux fois plus lentement si tu appuies encore.") : T("Pas de voix sur cet appareil : l'adulte lit les phrases (corrigé, à la fin de la mission).")}</p></div>` : ""}
         <label class="done-toggle${st.done ? " on" : ""}"><input type="checkbox" data-done="1"${st.done ? " checked" : ""}> ✅ J'ai fini sur mon cahier</label>
         <details class="parent"${st.checks.some(Boolean) ? " open" : ""}><summary>👨 Vérification par le parent</summary>
           <div ${sens(dir)}>${ex.checklist.map((c, k) => `<label class="chk"><input type="checkbox" data-chk="${k}"${st.checks[k] ? " checked" : ""}> ${esc(c)}</label>`).join("")}</div></details>`;
@@ -1168,12 +2439,12 @@
       });
       return () => ({ done: st.done, checks: st.checks.slice() });
     },
-    empty: (ex, ans) => ans.done ? null : "As-tu terminé sur ton cahier ? Coche « J'ai fini sur mon cahier »."
+    empty: (ex, ans) => ans.done ? null : T("As-tu terminé sur ton cahier ? Coche « J'ai fini sur mon cahier ».")
   };
 
   // moteur-missions/src/exercices/index.js
   var VUES = { number, choice, text, vertical, select, classify, order, repair, reading, paper };
-  var T = Object.fromEntries(Object.entries(VUES).map(([type, vue2]) => [type, { ...CORRECTION[type], ...vue2 }]));
+  var TYPES = Object.fromEntries(Object.entries(VUES).map(([type, vue2]) => [type, { ...CORRECTION[type], ...vue2 }]));
 
   // moteur-missions/src/seance/journal.js
   function journalLigne(mid) {
@@ -1217,7 +2488,7 @@
     ecrans.exercice();
   }
   var routeRun = () => route(run.entr ? "entrainement/seance" : `mission/${run.m.id}/jeu`);
-  var gradeAll = (answers) => run.m.exercices.map((ex, k) => GRADED(ex.type) ? T[ex.type].grade(ex, answers[k]) : null);
+  var gradeAll = (answers) => run.m.exercices.map((ex, k) => GRADED(ex.type) ? TYPES[ex.type].grade(ex, answers[k]) : null);
   function endPlay() {
     run.first = gradeAll(run.answers);
     run.firstAnswers = deepCopy(run.answers);
@@ -1227,7 +2498,7 @@
     run.final = gradeAll(run.answers);
     ecrans.correction();
   }
-  var nomRun = (m) => m.entr ? esc(m.titre) : `Mission ${m.id}`;
+  var nomRun = (m) => m.entr ? esc(m.titre) : T`Mission ${m.id}`;
 
   // moteur-missions/src/ecrans/briefing.js
   function showBriefing(i) {
@@ -1242,17 +2513,17 @@
     }
     route(`mission/${m.id}`);
     const kinds = m.exercices.map((ex) => `<span class="kchip k-${ex.kind}" title="${esc(plain(ex.titre))}">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span>`).join("");
-    const el = screen(`
+    const el = screen(T`
       <div class="mission-banner"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">Mission ${m.id}</div><h1>${esc(m.titre)}</h1></div></div>
       <div class="briefing">
         <div class="guide"><div class="guide-av">${g.emoji}</div><div class="guide-name">${g.nom}<br><span class="muted small">${g.role}</span></div></div>
         <div class="bubble" aria-live="polite"><span class="typed"></span><span class="caret">▍</span></div>
       </div>
       <div class="card prog"><b>Au programme :</b> <span class="kchips">${kinds}</span>
-        <p class="muted small">Environ 15 à 20 minutes. Les tâches 📝 se font sur le cahier papier.${ms.done ? ` Déjà réussie : ${"★".repeat(ms.stars || 0)}. Tu peux la rejouer pour améliorer ton score.` : ""}</p></div>
+        <p class="muted small">Environ 15 à 20 minutes. Les tâches 📝 se font sur le cahier papier.${ms.done ? T` Déjà réussie : ${"★".repeat(ms.stars || 0)}. Tu peux la rejouer pour améliorer ton score.` : ""}</p></div>
       ${i === 0 ? `<div class="card regles"><h3>${TH.reglesTitre}</h3>${D.REGLES.map((r) => `<p>${rich(r)}</p>`).join("")}</div>` : ""}
-      ${ec && ec.idx === i ? `<div class="card reprise">💾 Mission commencée : ${etapeEnCours(ec)}. Ton travail est sauvegardé.</div>` : ""}
-      <div class="actions"><button class="btn ghost" data-back="1">🗺️ Carte</button>${ec && ec.idx === i ? '<button class="btn ghost" data-start="1">↺ Recommencer à zéro</button><button class="btn primary big" data-reprendre="1">▶ Reprendre</button>' : `<button class="btn primary big" data-start="1">${TH.accepter}</button>`}</div>`, "brief-screen");
+      ${ec && ec.idx === i ? T`<div class="card reprise">💾 Mission commencée : ${etapeEnCours(ec)}. Ton travail est sauvegardé.</div>` : ""}
+      <div class="actions"><button class="btn ghost" data-back="1">🗺️ Carte</button>${ec && ec.idx === i ? T('<button class="btn ghost" data-start="1">↺ Recommencer à zéro</button><button class="btn primary big" data-reprendre="1">▶ Reprendre</button>') : `<button class="btn primary big" data-start="1">${TH.accepter}</button>`}</div>`, "brief-screen");
     const typed = el.querySelector(".typed");
     const txt = m.briefing;
     if (REDUCED || DEMO) typed.textContent = txt;
@@ -1269,7 +2540,7 @@
     if (rp) rp.onclick = reprendre;
     el.querySelector("[data-start]").onclick = () => {
       if (ec && !DEMO) {
-        const msg = ec.idx === i ? `Recommencer la mission ${m.id} à zéro ? Le travail déjà fait dans cette mission sera effacé.` : `La mission ${MISSIONS[ec.idx].id} est en cours (${etapeEnCours(ec)}). La laisser de côté et commencer celle-ci ? Le travail de la mission ${MISSIONS[ec.idx].id} sera effacé.`;
+        const msg = ec.idx === i ? T`Recommencer la mission ${m.id} à zéro ? Le travail déjà fait dans cette mission sera effacé.` : T`La mission ${MISSIONS[ec.idx].id} est en cours (${etapeEnCours(ec)}). La laisser de côté et commencer celle-ci ? Le travail de la mission ${MISSIONS[ec.idx].id} sera effacé.`;
         if (!window.confirm(msg)) return;
       }
       startMission(i);
@@ -1287,12 +2558,12 @@
   }
   function travailTable(max) {
     const J = (S.journal || []).slice().reverse().slice(0, max), ec = enCours();
-    if (!J.length) return '<p class="muted">Pas encore de travail enregistré.</p>';
-    return `<table class="ptable journal"><tr><th>Jour</th><th>Mission</th><th>Exercices faits</th><th>Temps</th><th>Où en est-on</th></tr>${J.map((l) => {
+    if (!J.length) return T('<p class="muted">Pas encore de travail enregistré.</p>');
+    return T`<table class="ptable journal"><tr><th>Jour</th><th>Mission</th><th>Exercices faits</th><th>Temps</th><th>Où en est-on</th></tr>${J.map((l) => {
       const m = MISSIONS.find((x) => x.id === l.m) || { id: l.m, lieu: "", titre: "" };
-      if (l.m === "E") return `<tr><td>${dateCourte(l.d)}</td><td>🏋️ Entraînement</td><td>${l.exos || 0}</td><td>${duree(l.ms)}</td><td>${l.fini ? "✅ séance terminée" : "⏸ commencée"}</td></tr>`;
-      const statut = l.fini ? `✅ terminée${l.etoiles ? ` · ⭐ ${l.etoiles}` : ""}` : ec && ec.id === l.m && l.d === (S.journal.filter((x) => x.m === l.m).slice(-1)[0] || {}).d ? `⏸ en cours : ${etapeEnCours(ec)}` : "commencée";
-      return `<tr><td>${dateCourte(l.d)}</td><td>${m.lieu} ${m.id}. ${esc(m.titre)}</td><td>${l.exos || 0} / ${m.exercices ? m.exercices.length : "?"}</td><td>${duree(l.ms)}</td><td>${statut}</td></tr>`;
+      if (l.m === "E") return T`<tr><td>${dateCourte(l.d)}</td><td>🏋️ Entraînement</td><td>${l.exos || 0}</td><td>${duree(l.ms)}</td><td>${l.fini ? T("✅ séance terminée") : T("⏸ commencée")}</td></tr>`;
+      const statut = l.fini ? T`✅ terminée${l.etoiles ? ` · ⭐ ${l.etoiles}` : ""}` : ec && ec.id === l.m && l.d === (S.journal.filter((x) => x.m === l.m).slice(-1)[0] || {}).d ? T`⏸ en cours : ${etapeEnCours(ec)}` : T("commencée");
+      return `<tr><td>${dateCourte(l.d)}</td><td>${m.lieu} ${m.id}. ${esc(m.titre)}</td><td><span dir="ltr">${l.exos || 0} / ${m.exercices ? m.exercices.length : "?"}</span></td><td>${duree(l.ms)}</td><td>${statut}</td></tr>`;
     }).join("")}</table>`;
   }
 
@@ -1325,7 +2596,7 @@
     }
     sauverEnSortant();
     poserRun(null);
-    toast(entr ? "💾 Séance sauvegardée : tu pourras la reprendre dans « Mon entraînement »." : "💾 Mission sauvegardée : tu pourras la reprendre depuis la carte.", "info");
+    toast(entr ? T("💾 Séance sauvegardée : tu pourras la reprendre dans « Mon entraînement ».") : T("💾 Mission sauvegardée : tu pourras la reprendre depuis la carte."), "info");
     return true;
   }
   function saveRun() {
@@ -1393,14 +2664,14 @@
   function fluenceChart() {
     const W = 640, H = 240, x0 = 40, y0 = 210, maxV = 130, bw = 40;
     const y = (v) => y0 - v / maxV * 180;
-    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mots lus en une minute par mission">`;
+    let s = T`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mots lus en une minute par mission">`;
     TH.fluence.forEach((v, k) => {
       s += `<line class="goal" x1="${x0}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}"/><text class="goal-t" x="${W - 12}" y="${y(v) - 4}" text-anchor="end">${k ? "🏆" : "🎯"} ${v}</text>`;
     });
     MISSIONS.forEach((m, i) => {
       const v = S.fluence[m.id], x = x0 + 10 + i * 58;
       if (v) s += `<rect class="barv" x="${x}" y="${y(v)}" width="${bw}" height="${y0 - y(v)}" rx="6"/><text class="val" x="${x + bw / 2}" y="${y(v) - 6}" text-anchor="middle">${v}</text>`;
-      s += `<text class="lab" x="${x + bw / 2}" y="${y0 + 18}" text-anchor="middle">M${m.id}</text>`;
+      s += T`<text class="lab" x="${x + bw / 2}" y="${y0 + 18}" text-anchor="middle">M${m.id}</text>`;
     });
     return s + `<line class="axis" x1="${x0}" x2="${W - 10}" y1="${y0}" y2="${y0}"/></svg>`;
   }
@@ -1409,13 +2680,13 @@
     poserParentOuvert(false);
     route("carnet");
     const ng = nextGrade();
-    screen(`<h1>${TH.carnet}</h1>
-      <div class="card"><div class="carnet-grade"><span class="badge-big">${TH.avatar}</span><div><b>${grade().nom}</b><br>⭐ ${totalStars()} étoiles${ng ? ` · prochain grade : ${ng.nom} (${ng.min} ⭐)` : ""}</div></div>
+    screen(T`<h1>${TH.carnet}</h1>
+      <div class="card"><div class="carnet-grade"><span class="badge-big">${TH.avatar}</span><div><b>${grade().nom}</b><br>⭐ ${totalStars()} étoiles${ng ? T` · prochain grade : ${ng.nom} (${ng.min} ⭐)` : ""}</div></div>
         <div class="bar"><span style="width:${Math.min(100, Math.round(100 * totalStars() / 30))}%"></span></div></div>
-      <div class="card"><h3>${TH.gadgets}</h3><div class="gadgets">${MISSIONS.map((m) => mState(m.id).done ? `<div class="gslot on"><span>${m.gadget.emoji}</span><small>${esc(m.gadget.nom)}</small></div>` : `<div class="gslot"><span>❔</span><small>Mission ${m.id}</small></div>`).join("")}</div></div>
-      <div class="card"><h3>🗓️ Mon travail</h3>${((r) => r.vide ? '<p class="muted">Ton travail apparaîtra ici dès ta première mission.</p>' : `<p class="travail-resume">📅 <b>${plural(r.jours, "jour")}</b> de travail · ✏️ <b>${plural(r.exos, "exercice")}</b> faits · 🏁 <b>${r.finies}</b> mission${r.finies > 1 ? "s" : ""} sur 10 · ⏱ ${duree(r.ms)}</p>`)(travailResume())}
+      <div class="card"><h3>${TH.gadgets}</h3><div class="gadgets">${MISSIONS.map((m) => mState(m.id).done ? `<div class="gslot on"><span>${m.gadget.emoji}</span><small>${esc(m.gadget.nom)}</small></div>` : T`<div class="gslot"><span>❔</span><small>Mission ${m.id}</small></div>`).join("")}</div></div>
+      <div class="card"><h3>🗓️ Mon travail</h3>${((r) => r.vide ? T('<p class="muted">Ton travail apparaîtra ici dès ta première mission.</p>') : T`<p class="travail-resume">📅 <b>${plural(r.jours, "jour")}</b> de travail · ✏️ <b>${plural(r.exos, "exercice")}</b> faits · 🏁 <b>${r.finies}</b> mission${r.finies > 1 ? "s" : ""} sur 10 · ⏱ ${duree(r.ms)}</p>`)(travailResume())}
         ${travailTable(7)}</div>
-      <div class="card"><h3>📈 Mon record de lecture (mots lus en 1 minute)</h3>${fluenceChart()}<p class="muted small">Meilleur score : ${bestFluence() ? bestFluence() + " mots" : "pas encore"}.</p></div>
+      <div class="card"><h3>📈 Mon record de lecture (mots lus en 1 minute)</h3>${fluenceChart()}<p class="muted small">Meilleur score : ${bestFluence() ? plural(bestFluence(), "mot") : T("pas encore")}.</p></div>
       <div class="card regles"><h3>${TH.reglesCarnet}</h3>${D.REGLES.map((r) => `<p>${rich(r)}</p>`).join("")}</div>
       <div class="actions"><button class="btn primary" data-map="1">🗺️ Carte</button></div>`, "carnet-screen").querySelector("[data-map]").onclick = () => ecrans.carte();
   }
@@ -1447,7 +2718,7 @@
     o.setAttribute("role", "dialog");
     o.setAttribute("aria-modal", "true");
     o.setAttribute("aria-label", L.titre);
-    o.innerHTML = `<button type="button" class="lecon-x" aria-label="Fermer la leçon">✕</button><iframe src="${L.page}" title="${esc(L.titre)}" allow="autoplay; fullscreen"></iframe>`;
+    o.innerHTML = T`<button type="button" class="lecon-x" aria-label="Fermer la leçon">✕</button><iframe src="${L.page}" title="${esc(L.titre)}" allow="autoplay; fullscreen"></iframe>`;
     const cadre = o.querySelector("iframe");
     let suivie = false;
     const recu = (e) => {
@@ -1539,20 +2810,6 @@
     return p < BAS && ok2 < tot ? "cours" : "encore";
   };
 
-  // moteur-missions/src/pack/notions.js
-  var COMPETENCES_NOTIONS = window.AGENT_COMPETENCES || {};
-  var TRIS = (window.AGENT_TRIMESTRES || []).slice().sort((a, b) => a.id < b.id ? -1 : 1);
-  var NOTIONS = [];
-  TRIS.forEach((tri) => tri.MATIERES.forEach((mat, r) => {
-    mat.rang = r;
-    mat.notions.forEach((n, k) => NOTIONS.push(Object.assign(n, { tri, mat, rang: k })));
-  }));
-  var parId2 = (id) => NOTIONS.find((n) => n.id === id);
-  var NOM_NIV = TH.niveaux || ["", "Découverte", "En progrès", "Expert"];
-  var triId = (id) => TRIS.find((t) => t.id === id);
-  var nomNotion = (n) => (COMPETENCES_NOTIONS[n.id] || [])[1] || n.titre;
-  var ENTR = TRIS.length > 0;
-
   // moteur-missions/src/entrainement/composition.js
   function ouvrables(tri) {
     const e = suivi(), out = [];
@@ -1576,15 +2833,15 @@
     };
     const pris = [], reste = [...dejaVues, ...neuves, ...anciennes];
     let nouv = 0;
-    const compte = (m) => pris.filter((n) => n.mat.id === m.id).length;
+    const compte2 = (m) => pris.filter((n) => n.mat.id === m.id).length;
     const maxNouv = dejaVues.length < 3 ? 4 : 2;
     while (pris.length < (nouv >= 3 ? 4 : 5) && reste.length) {
       let mieux = -1, ms = -Infinity;
       reste.forEach((n2, i) => {
         if (n2.tri !== tri && pris.some((x) => x.tri !== tri)) return;
-        if (compte(n2.mat) >= 2 || !commencee(e.n[n2.id]) && nouv >= maxNouv) return;
-        const recent = e.seances.length ? e.seances[e.seances.length - 1].ids.some((x) => parId2(x) && parId2(x).mat.id === n2.mat.id) : false;
-        const v = score(n2) - 45 * compte(n2.mat) - (recent ? 5 : 0) + (n2.mat.id === "maths" ? 8 : 0) - n2.mat.rang * 0.1;
+        if (compte2(n2.mat) >= 2 || !commencee(e.n[n2.id]) && nouv >= maxNouv) return;
+        const recent = e.seances.length ? e.seances[e.seances.length - 1].ids.some((x) => parId(x) && parId(x).mat.id === n2.mat.id) : false;
+        const v = score(n2) - 45 * compte2(n2.mat) - (recent ? 5 : 0) + (n2.mat.id === "maths" ? 8 : 0) - n2.mat.rang * 0.1;
         if (v > ms) {
           ms = v;
           mieux = i;
@@ -1600,11 +2857,11 @@
     return pris;
   }
   function diagnostic(s) {
-    if (!commencee(s)) return { cls: "gris", txt: "⚪ pas commencée" };
-    if (s.acq) return { cls: "vert", txt: "🏆 maîtrisée" };
+    if (!commencee(s)) return { cls: "gris", txt: T("⚪ pas commencée") };
+    if (s.acq) return { cls: "vert", txt: T("🏆 maîtrisée") };
     const H = s.h.slice(-3), err = H.reduce((t, h) => t + h[4] - h[2], 0), rep = H.reduce((t, h) => t + h[3] - h[2], 0), p = dernier(s);
-    if (p >= SEUIL) return { cls: "vert", txt: "🟢 en bonne voie" };
-    return { cls: p < BAS ? "rouge" : "jaune", txt: `${p < BAS ? "🔴" : "🟡"} ${err && rep / err >= 0.6 ? `surtout de l'attention : ${TH.il} répare ${TH.seul}` : "à réexpliquer"}` };
+    if (p >= SEUIL) return { cls: "vert", txt: T("🟢 en bonne voie") };
+    return { cls: p < BAS ? "rouge" : "jaune", txt: `${p < BAS ? "🔴" : "🟡"} ${err && rep / err >= 0.6 ? T`surtout de l'attention : ${TH.il} répare ${TH.seul}` : T("à réexpliquer")}` };
   }
 
   // moteur-missions/src/entrainement/trimestre.js
@@ -1643,8 +2900,9 @@
       if (def[k]) ex[k] = def[k];
     });
     if (n.mat.rtl) ex.rtl = true;
+    const gouts2 = r.gouts || [], aime = (x) => gouts2.length && plait(x, gouts2) ? 1 : 0;
     const moinsVus = (L, k) => {
-      const c = (i) => vus && vus[niv + "." + i] || 0, ordre = r.melange(L.map((_, i) => i)).sort((a, b) => c(a) - c(b)).slice(0, k);
+      const c = (i) => vus && vus[niv + "." + i] || 0, ordre = r.melange(L.map((_, i) => i)).sort((a, b) => c(a) - c(b) || aime(L[b]) - aime(L[a])).slice(0, k);
       if (vus) ordre.forEach((i) => {
         vus[niv + "." + i] = c(i) + 1;
       });
@@ -1660,7 +2918,7 @@
     if (def.type === "choice") ex.items = ex.items.map((it) => Object.assign({}, it, { opts: it.fixe ? it.opts : r.melange(it.opts) }));
     if (ex.question) ex.question = Object.assign({}, ex.question, { opts: r.melange(ex.question.opts) });
     if (n.fiche.lecon) ex.lecon = n.fiche.lecon;
-    if (niv < 3) ex.aide = "💡 " + n.fiche.regles[0];
+    if (niv < 3) ex.aide = "💡 " + (def.aide || n.fiche.regles[0]);
     ["consigne", "aide", "solution"].forEach((k) => {
       if (ex[k]) ex[k] = iso(ex[k], ex.rtl);
     });
@@ -1674,10 +2932,11 @@
       return;
     }
     const e = suivi(), r = hasard(AUTO ? 7 + e.seances.length * 31 : Date.now()), fiches = {};
+    r.gouts = gouts();
     const exercices = liste2.map((n, k) => {
       const s = e.n[n.id] || (e.n[n.id] = { niv: 1, serie: 0, acq: 0, due: today(), h: [], fiche: true, vus: {} });
       if (s.fiche) fiches[k] = 1;
-      return fabriquer(n, s.niv, r, s.vus);
+      return pourEnfant(fabriquer(n, s.niv, r, s.vus));
     });
     const m = { id: "E", entr: true, lieu: "🏋️", titre, exercices, guide: TH.guideRapport };
     poserRun({ idx: -1, m, entr: true, fiches, ex: 0, answers: [], phase: "play", t0: Date.now(), tick: Date.now(), warned: false, hunt: [], hp: 0, lu: {}, comp: {} });
@@ -1687,27 +2946,27 @@
   var faitesAujourdhui = () => suivi().seances.filter((s) => s.d === today()).length;
   function peutJouer() {
     if (faitesAujourdhui() < reglage("seancesMax") || DEMO) return true;
-    toast("🌙 Bravo, tu as assez travaillé pour aujourd'hui ! À demain.", "info");
+    toast(T("🌙 Bravo, tu as assez travaillé pour aujourd'hui ! À demain."), "info");
     return false;
   }
   function nouvelleSeance(f) {
     const e = suivi();
     if (!peutJouer()) return;
-    if (e.encours && !DEMO && !window.confirm("Une séance est déjà commencée. L'abandonner et en commencer une autre ?")) return;
+    if (e.encours && !DEMO && !window.confirm(T("Une séance est déjà commencée. L'abandonner et en commencer une autre ?"))) return;
     e.encours = null;
     f();
   }
   var seanceDuJour = () => nouvelleSeance(() => {
     const L = composer(today(), triVu());
     if (!L.length) {
-      toast("Aucune notion ouverte : un parent peut en ouvrir dans la zone parent.", "info");
+      toast(T("Aucune notion ouverte : un parent peut en ouvrir dans la zone parent."), "info");
       return;
     }
-    lancerSeance(L, "Séance du " + dateCourte(today()));
+    lancerSeance(L, T`Séance du ${dateCourte(today())}`);
   });
   var seanceEnCours = () => {
     const c = suivi().encours;
-    return c && c.m && Array.isArray(c.m.exercices) && c.m.exercices.every((x) => T[x.type] && parId2(x.notion)) ? c : null;
+    return c && c.m && Array.isArray(c.m.exercices) && c.m.exercices.every((x) => TYPES[x.type] && parId(x.notion)) ? c : null;
   };
   function reprendreSeance() {
     const c = seanceEnCours();
@@ -1725,7 +2984,7 @@
   var couleur = (p, vert, jaune) => p >= vert ? "vert" : p >= jaune ? "jaune" : "rouge";
 
   // moteur-missions/src/pedagogie/objectifs.js
-  var NATURE = { C: "connaissance", P: "technique à automatiser", A: "attention", L: "lecture de consigne", F: "fluence", R: "raisonnement" };
+  var NATURE = { C: T("connaissance"), P: T("technique à automatiser"), A: T("attention"), L: T("lecture de consigne"), F: T("fluence"), R: T("raisonnement") };
   var natureTxt = (n) => String(n).split("+").map((x) => NATURE[x] || x).join(" + ");
   var PRIO = TH.prio;
   function objItem(ex, j) {
@@ -1782,44 +3041,44 @@
     if (R[TH.objLecture]) R[TH.objLecture].pts = MISSIONS.filter((m) => S.fluence[m.id] > 0).map((m) => ({ mid: m.id, val: S.fluence[m.id] }));
     const lec = MISSIONS.map((m) => mState(m.id).lecture).filter(Boolean);
     const somme = (k) => lec.reduce((t, l) => t + (l[k] || 0), 0);
-    if (R[TH.objConsignes] && somme("total")) R[TH.objConsignes].extra = `🎙️ Consignes lues à voix haute : ${somme("lues")} sur ${somme("total")}.`;
-    if (R[TH.objQuestions] && somme("questions")) R[TH.objQuestions].extra = `🤔 « Qu'est-ce qu'on te demande ? » : ${somme("comprises")} bonne${somme("comprises") > 1 ? "s" : ""} réponse${somme("comprises") > 1 ? "s" : ""} sur ${somme("questions")}.`;
+    if (R[TH.objConsignes] && somme("total")) R[TH.objConsignes].extra = T`🎙️ Consignes lues à voix haute : ${somme("lues")} sur ${somme("total")}.`;
+    if (R[TH.objQuestions] && somme("questions")) R[TH.objQuestions].extra = T`🤔 « Qu'est-ce qu'on te demande ? » : ${somme("comprises")} bonne${somme("comprises") > 1 ? "s" : ""} réponse${somme("comprises") > 1 ? "s" : ""} sur ${somme("questions")}.`;
     Object.keys(LECONS).forEach((id) => {
       const v = S.lecons[id], r = R[LECONS[id].obj];
       if (!v || !r) return;
-      r.extra += `${r.extra ? "<br>" : ""}🎬 Leçon animée suivie ${v.n} fois, la dernière le ${esc(v.date)}. Questions justes du premier coup : ${v.scores.map(([a, b]) => `${a} sur ${b}`).join(", puis ")}.`;
+      r.extra += T`${r.extra ? "<br>" : ""}🎬 Leçon animée suivie ${v.n} fois, la dernière le ${esc(v.date)}. Questions justes du premier coup : ${v.scores.map(([a, b]) => T`${a} sur ${b}`).join(T(", puis "))}.`;
     });
     return OBJ.map((o) => R[o.id]);
   }
   function etatObjectif(r) {
     if (r.o.id === TH.objLecture) {
       const last = r.pts.length ? r.pts[r.pts.length - 1].val : null, [f1, f2] = TH.fluence, f0 = f1 - 15;
-      if (last == null) return { cls: "gris", txt: "⚪ pas encore mesuré" };
-      if (last >= f2) return { cls: "vert", txt: "🟢 objectif de fin d'année atteint" };
-      if (last >= f1) return { cls: "vert", txt: "🟢 objectif du moment atteint" };
-      return { cls: last >= f0 ? "jaune" : "rouge", txt: `${last >= f0 ? "🟡" : "🔴"} à poursuivre : dernier score ${last} mots` };
+      if (last == null) return { cls: "gris", txt: T("⚪ pas encore mesuré") };
+      if (last >= f2) return { cls: "vert", txt: T("🟢 objectif de fin d'année atteint") };
+      if (last >= f1) return { cls: "vert", txt: T("🟢 objectif du moment atteint") };
+      return { cls: last >= f0 ? "jaune" : "rouge", txt: T`${last >= f0 ? "🟡" : "🔴"} à poursuivre : dernier score ${last} mots` };
     }
-    if (!r.n) return { cls: "gris", txt: r.ancien ? "⚪ travaillé, réponses non gardées" : "⚪ pas encore travaillé" };
+    if (!r.n) return { cls: "gris", txt: r.ancien ? T("⚪ travaillé, réponses non gardées") : T("⚪ pas encore travaillé") };
     const rec = r.pts.slice(-2), p = pc(rec.reduce((t, x) => t + x.ok1, 0), rec.reduce((t, x) => t + x.n, 0));
-    const peu = r.n < 5 ? " (peu de réponses)" : "";
-    if (p >= 85 && rec.every((x) => x.pct >= 60)) return { cls: "vert", txt: "🟢 réussi" + peu };
-    if (p >= 60) return { cls: "jaune", txt: "🟡 encore fragile" + peu };
-    return { cls: "rouge", txt: "🔴 à retravailler" + peu };
+    const peu = r.n < 5 ? T(" (peu de réponses)") : "";
+    if (p >= 85 && rec.every((x) => x.pct >= 60)) return { cls: "vert", txt: T("🟢 réussi") + peu };
+    if (p >= 60) return { cls: "jaune", txt: T("🟡 encore fragile") + peu };
+    return { cls: "rouge", txt: T("🔴 à retravailler") + peu };
   }
   function carteObjectif(r) {
     const o = r.o, et = etatObjectif(r);
     let mesure = "";
     if (o.id === TH.objLecture) {
-      if (r.pts.length) mesure = `<div class="obj-evol">${r.pts.map((p) => `<span class="pt ${couleur(p.val, TH.fluence[0], TH.fluence[0] - 15)}">M${p.mid} : ${p.val} mots</span>`).join("")}</div>`;
+      if (r.pts.length) mesure = `<div class="obj-evol">${r.pts.map((p) => T`<span class="pt ${couleur(p.val, TH.fluence[0], TH.fluence[0] - 15)}">M${p.mid} : ${p.val} mots</span>`).join("")}</div>`;
     } else if (r.n) {
-      mesure = `<div class="obj-mes"><span>Premier coup</span><span class="obj-bar"><span style="width:${pc(r.ok1, r.n)}%"></span></span><b>${pc(r.ok1, r.n)} %</b>
+      mesure = T`<div class="obj-mes"><span>Premier coup</span><span class="obj-bar"><span style="width:${pc(r.ok1, r.n)}%"></span></span><b>${pc(r.ok1, r.n)} %</b>
           <span>Après la chasse</span><span class="obj-bar b2"><span style="width:${pc(r.ok2, r.n)}%"></span></span><b>${pc(r.ok2, r.n)} %</b></div>
-        <div class="obj-evol">${r.pts.map((p) => `<span class="pt ${couleur(p.pct, 85, 60)}">M${p.mid} : ${p.pct} %</span>`).join("")}</div>`;
+        <div class="obj-evol">${r.pts.map((p) => T`<span class="pt ${couleur(p.pct, 85, 60)}">M${p.mid} : ${p.pct} %</span>`).join("")}</div>`;
     }
-    return `<div class="obj-card"><div class="obj-h"><span class="obj-num">${o.id}</span><b>${esc(o.titre)}</b></div>
+    return T`<div class="obj-card"><div class="obj-h"><span class="obj-num">${o.id}</span><b>${esc(o.titre)}</b></div>
       <div class="obj-tags"><span class="tag">${esc(o.domaine)}</span><span class="tag">${esc(natureTxt(o.nature))}</span></div>
       <div class="obj-etat ${et.cls}">${et.txt}</div>${mesure}${r.extra ? `<p class="small">${r.extra}</p>` : ""}
-      <p class="muted small">Missions ${r.missions.join(", ")} · ${esc(o.routine)}</p></div>`;
+      <p class="muted small">Missions ${r.missions.join(virgule())} · ${esc(o.routine)}</p></div>`;
   }
   function bilanObjectifs(imp) {
     const n = { vert: 0, jaune: 0, rouge: 0, gris: 0 };
@@ -1827,42 +3086,42 @@
       n[etatObjectif(r).cls]++;
     });
     if (n.gris === imp.length) return "";
-    return `<p class="obj-bilan"><b>Bilan :</b> 🟢 ${n.vert} réussi${n.vert > 1 ? "s" : ""} · 🟡 ${n.jaune} encore fragile${n.jaune > 1 ? "s" : ""} · 🔴 ${n.rouge} à retravailler · ⚪ ${n.gris} pas encore mesuré${n.gris > 1 ? "s" : ""}, sur ${imp.length} objectifs.</p>${TH.objBilan ? `<p class="small">${TH.objBilan}</p>` : ""}`;
+    return T`<p class="obj-bilan"><b>Bilan :</b> 🟢 ${n.vert} réussi${n.vert > 1 ? "s" : ""} · 🟡 ${n.jaune} encore fragile${n.jaune > 1 ? "s" : ""} · 🔴 ${n.rouge} à retravailler · ⚪ ${n.gris} pas encore mesuré${n.gris > 1 ? "s" : ""}, sur ${imp.length} objectifs.</p>${TH.objBilan ? `<p class="small">${TH.objBilan}</p>` : ""}`;
   }
 
   // moteur-missions/src/pedagogie/competences.js
   var C = D.COMPETENCES || {};
   var NOTIONS2 = COMPETENCES_NOTIONS;
-  var MATIERES = { ma: ["🧮", "Maths"], ar: ["✍️", "Arabe"], ev: ["🔬", "Éveil scientifique"], fr: ["✏️", "Français"], en: ["🔤", "Anglais"], me: ["🔍", "Méthode"] };
+  var MATIERES = { ma: ["🧮", T("Maths")], ar: ["✍️", T("Arabe")], ev: ["🔬", T("Éveil scientifique")], fr: ["✏️", T("Français")], en: ["🔤", T("Anglais")], me: ["🔍", T("Méthode")] };
   var COMP = {
-    "ma.nombres": "Nombres",
-    "ma.pose": "Calcul posé",
-    "ma.mental": "Calcul mental",
-    "ma.problemes": "Problèmes",
-    "ma.mesures": "Mesures et monnaie",
-    "ma.temps": "Heures et durées",
-    "ma.geo": "Géométrie",
-    "ma.logique": "Logique",
-    "ar.lire": "Lecture",
-    "ar.gram": "Grammaire",
-    "ar.conj": "Conjugaison",
-    "ar.ortho": "Orthographe",
-    "ar.ecrire": "Écriture",
-    "ev.vivant": "Animaux et plantes",
-    "ev.corps": "Corps et alimentation",
-    "ev.env": "Environnement",
-    "ev.matiere": "Matière et énergie",
-    "ev.temps": "Temps",
-    "fr.voix": "Lecture à voix haute",
-    "fr.lire": "Compréhension",
-    "fr.gram": "Grammaire",
-    "fr.conj": "Conjugaison",
-    "fr.ortho": "Orthographe",
-    "fr.voc": "Vocabulaire",
-    "fr.ecrire": "Écriture",
-    "en.phrases": "Construire des phrases",
-    "en.voc": "Vocabulaire",
-    "me.consignes": "Consignes et soin"
+    "ma.nombres": T("Nombres"),
+    "ma.pose": T("Calcul posé"),
+    "ma.mental": T("Calcul mental"),
+    "ma.problemes": T("Problèmes"),
+    "ma.mesures": T("Mesures et monnaie"),
+    "ma.temps": T("Heures et durées"),
+    "ma.geo": T("Géométrie"),
+    "ma.logique": T("Logique"),
+    "ar.lire": T("Lecture"),
+    "ar.gram": T("Grammaire"),
+    "ar.conj": T("Conjugaison"),
+    "ar.ortho": T("Orthographe"),
+    "ar.ecrire": T("Écriture"),
+    "ev.vivant": T("Animaux et plantes"),
+    "ev.corps": T("Corps et alimentation"),
+    "ev.env": T("Environnement"),
+    "ev.matiere": T("Matière et énergie"),
+    "ev.temps": T("Temps§éveil"),
+    "fr.voix": T("Lecture à voix haute"),
+    "fr.lire": T("Compréhension"),
+    "fr.gram": T("Grammaire"),
+    "fr.conj": T("Conjugaison"),
+    "fr.ortho": T("Orthographe"),
+    "fr.voc": T("Vocabulaire"),
+    "fr.ecrire": T("Écriture"),
+    "en.phrases": T("Construire des phrases"),
+    "en.voc": T("Vocabulaire"),
+    "me.consignes": T("Consignes et soin")
   };
   var matiereDe = (comp) => MATIERES[comp.slice(0, 2)];
   var VERT = 80;
@@ -1878,8 +3137,8 @@
   var parObj = (ids) => ids.map((id) => (C.obj || {})[id]).filter(Boolean);
   function deItem(ex, j) {
     if (ex.notion) return NOTIONS2[ex.notion] ? [NOTIONS2[ex.notion]] : [];
-    const propre = (C.ex || {})[posExercice(ex)];
-    return propre ? [propre] : parObj(objItem(ex, j));
+    const propre2 = (C.ex || {})[posExercice(ex)];
+    return propre2 ? [propre2] : parObj(objItem(ex, j));
   }
   function deExercice(ex) {
     const L = ex.items && !ex.notion ? ex.items.flatMap((_, j) => deItem(ex, j)) : deItem(ex, 0);
@@ -1888,8 +3147,8 @@
   function etiquette(ex) {
     const L = deExercice(ex);
     if (!L.length) return "";
-    const texte2 = L.length === 1 ? `<b>${COMP[L[0][0]]}</b> · ${esc(L[0][1])}` : L.slice(0, 3).map((x) => `<b>${COMP[x[0]]}</b>`).filter((x, i, a) => a.indexOf(x) === i).join(" + ") + (new Set(L.map((x) => x[0])).size === 1 ? ` · ${L.map((x) => esc(x[1])).join(", ")}` : "");
-    return `<div class="comp-l" dir="ltr" lang="fr"><span class="comp" title="Compétence travaillée">🎯 ${texte2}${ex.niv ? ` <i>niveau ${ex.niv} sur 3</i>` : ""}</span></div>`;
+    const texte2 = L.length === 1 ? `<b>${COMP[L[0][0]]}</b> · ${esc(L[0][1])}` : L.slice(0, 3).map((x) => `<b>${COMP[x[0]]}</b>`).filter((x, i, a) => a.indexOf(x) === i).join(" + ") + (new Set(L.map((x) => x[0])).size === 1 ? ` · ${L.map((x) => esc(x[1])).join(virgule())}` : "");
+    return T`<div class="comp-l"><span class="comp" title="Compétence travaillée">🎯 ${texte2}${ex.niv ? T` <i>niveau ${ex.niv} sur 3</i>` : ""}</span></div>`;
   }
   function resultats(exercices, g1, g2) {
     const R = /* @__PURE__ */ new Map();
@@ -1948,33 +3207,33 @@
       return e;
     });
   }
-  var ETATS = { vert: "🟢 réussi", jaune: "🟡 encore fragile", rouge: "🔴 à retravailler" };
-  var conseil = (e) => e.cls === "vert" ? "" : e.attention ? `${TH.il === "elle" ? "Elle" : "Il"} retrouve seul${TH.e} la plupart de ses erreurs : c'est surtout une question de relecture.` : "Erreurs peu réparées à la chasse : à réexpliquer ensemble, avec un exemple.";
+  var ETATS = { vert: T("🟢 réussi"), jaune: T("🟡 encore fragile"), rouge: T("🔴 à retravailler") };
+  var conseil = (e) => e.cls === "vert" ? "" : e.attention ? T`${TH.il === "elle" ? "Elle" : "Il"} retrouve seul${TH.e} la plupart de ses erreurs : c'est surtout une question de relecture.` : T("Erreurs peu réparées à la chasse : à réexpliquer ensemble, avec un exemple.");
   function ligne(e) {
     return `<details class="ev ${e.cls}"><summary><span class="ev-nom">${COMP[e.comp]}</span><span class="obj-bar"><span class="${e.cls}" style="width:${e.p}%"></span></span><b class="ev-p">${e.p} %</b>
-        <span class="obj-etat ${e.cls}">${ETATS[e.cls]}${e.total < PEU ? " <small>(à confirmer)</small>" : ""}${e.progres >= 10 ? " <small>↗ en progrès</small>" : e.progres <= -10 && e.cls !== "vert" ? " <small>↘ en baisse</small>" : ""}</span></summary>
+        <span class="obj-etat ${e.cls}">${ETATS[e.cls]}${e.total < PEU ? T(" <small>(à confirmer)</small>") : ""}${e.progres >= 10 ? T(" <small>↗ en progrès</small>") : e.progres <= -10 && e.cls !== "vert" ? T(" <small>↘ en baisse</small>") : ""}</span></summary>
       ${conseil(e) ? `<p class="small">💡 ${conseil(e)}</p>` : ""}
-      <ul class="ev-sf">${e.sf.slice().sort((a, b) => a.p - b.p).map((x) => `<li><span class="pt ${couleur(x.p, VERT, JAUNE)}">${x.p} %</span> ${esc(x.nom)} <span class="muted small">· ${plural(x.total, "réponse")}, ${pc(x.ok2, x.n)} % après la chasse${x.suivi ? " · " + x.suivi : ""}</span></li>`).join("")}</ul></details>`;
+      <ul class="ev-sf">${e.sf.slice().sort((a, b) => a.p - b.p).map((x) => T`<li><span class="pt ${couleur(x.p, VERT, JAUNE)}">${x.p} %</span> ${esc(x.nom)} <span class="muted small">· ${plural(x.total, "réponse")}, ${pc(x.ok2, x.n)} % après la chasse${x.suivi ? " · " + x.suivi : ""}</span></li>`).join("")}</ul></details>`;
   }
   function evaluation(series, lecture) {
-    const L = evaluer(series), noms = (X2, max) => X2.slice(0, max).map((e) => `${COMP[e.comp]} <span class="muted">(${matiereDe(e.comp)[1].toLowerCase()})</span>`).join(", ");
+    const L = evaluer(series), noms = (X2, max) => X2.slice(0, max).map((e) => `${COMP[e.comp]} <span class="muted">(${matiereDe(e.comp)[1].toLowerCase()})</span>`).join(virgule());
     const forts = L.filter((e) => e.cls === "vert" && e.total >= PEU).sort((a, b) => b.p - a.p), faibles = L.filter((e) => e.cls !== "vert").sort((a, b) => a.p - b.p);
-    return `<div class="card evaluation"><h3>🎯 Évaluation par compétence</h3>
-      ${L.length ? `<p>${ENTR ? "Missions et entraînement réunis" : "Toutes les missions réunies"}. Chaque compétence est évaluée séparément : il n'y a pas de note globale. Touchez une ligne pour voir le détail.</p>
-      <div class="ev-resume">${faibles.length ? `<p>🔧 <b>À travailler en premier :</b> ${noms(faibles, 3)}.<br><span class="small">Commencez par : ${esc(faibles[0].fragiles.length ? faibles[0].fragiles[0].nom : COMP[faibles[0].comp])}.</span></p>` : ""}${forts.length ? `<p>💪 <b>Points forts :</b> ${noms(forts, 4)}.</p>` : ""}</div>
+    return T`<div class="card evaluation"><h3>🎯 Évaluation par compétence</h3>
+      ${L.length ? T`<p>${ENTR ? T("Missions et entraînement réunis") : T("Toutes les missions réunies")}. Chaque compétence est évaluée séparément : il n'y a pas de note globale. Touchez une ligne pour voir le détail.</p>
+      <div class="ev-resume">${faibles.length ? T`<p>🔧 <b>À travailler en premier :</b> ${noms(faibles, 3)}.<br><span class="small">Commencez par : ${esc(faibles[0].fragiles.length ? faibles[0].fragiles[0].nom : COMP[faibles[0].comp])}.</span></p>` : ""}${forts.length ? T`<p>💪 <b>Points forts :</b> ${noms(forts, 4)}.</p>` : ""}</div>
       ${Object.keys(MATIERES).map((m) => {
       const X2 = L.filter((e) => e.comp.startsWith(m + ".")), voix = m === "fr" && lecture;
       if (!X2.length && !voix) return "";
       return `<section class="ev-mat"><h4>${MATIERES[m][0]} ${MATIERES[m][1]}</h4>${voix ? `<div class="ev ev-voix"><span class="ev-nom">${COMP["fr.voix"]}</span><span class="obj-etat ${lecture.cls}">${lecture.txt}</span></div>` : ""}${X2.map(ligne).join("")}</section>`;
     }).join("")}
-      <p class="muted small">Pourcentage : réponses justes du premier coup, sur les deux derniers passages de chaque savoir-faire. 🟢 réussi : 80 % ou plus, aucun savoir-faire sous 60 % · 🟡 encore fragile : 60 % ou plus · 🔴 à retravailler : moins de 60 %. « À confirmer » : moins de ${PEU} réponses en tout. Les étoiles et les niveaux restent des récompenses de jeu, pas une évaluation.</p>` : `<p class="muted">L'évaluation apparaîtra ici après la première mission ou la première séance, compétence par compétence.</p>`}</div>`;
+      <p class="muted small">Pourcentage : réponses justes du premier coup, sur les deux derniers passages de chaque savoir-faire. 🟢 réussi : 80 % ou plus, aucun savoir-faire sous 60 % · 🟡 encore fragile : 60 % ou plus · 🔴 à retravailler : moins de 60 %. « À confirmer » : moins de ${PEU} réponses en tout. Les étoiles et les niveaux restent des récompenses de jeu, pas une évaluation.</p>` : T(`<p class="muted">L'évaluation apparaîtra ici après la première mission ou la première séance, compétence par compétence.</p>`)}</div>`;
   }
   var CPT = { COMP, deExercice, etiquette, resultats, trier, pastilles, evaluer, evaluation, connue: (x) => Array.isArray(x) && !!COMP[x[0]] && !!x[1] };
 
   // moteur-missions/src/pedagogie/erreurs-langues.js
   function erreurs_langues_default(O) {
     const { X: X2 } = O;
-    const mots = (s) => String(s).replace(/[.!?؟؛،,:«»]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const mots2 = (s) => String(s).replace(/[.!?؟؛،,:«»]/g, " ").trim().split(/\s+/).filter(Boolean);
     const nues = (s) => String(s).replace(/[\u064B-\u0652]/g, "");
     const petit2 = (s) => String(s || "").replace(/[’‘`]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
     const remplir = (q, mot) => String(q).replace(/…|__/, mot).replace(/\s*(→|←).*$/, "").trim();
@@ -1992,15 +3251,17 @@
       const s = nues(m).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^.'/, "");
       return /[\u0600-\u06FF]/.test(s) ? s.replace(/^(وال|بال|فال|كال|لل|ال|و|ف|ب|ل)(?=.{3})/, "").slice(0, 4) : s.slice(0, 5);
     };
-    const cles = (s) => mots(s).filter((m) => nues(m).length > 2 && !VIDES.has(m.toLowerCase())).map(racine).filter((x) => x.length > 2);
+    const cles = (s) => mots2(s).filter((m) => nues(m).length > 2 && !VIDES.has(m.toLowerCase())).map(racine).filter((x) => x.length > 2);
     function preuve(histoire, it) {
       if (it.preuve) return it.preuve === 1 ? null : it.preuve;
-      const P = histoire.replace(/^[«"]|[»"]$/g, "").split(/(?<=[.!?؟])\s+/), R = cles(it.a), Q = cles(it.q);
+      const P = histoire.replace(/^[«"]|[»"]$/g, "").split(/(?<=[.!?؟]|[.!?؟]\s?»)\s+(?!»)/), R = cles(it.a), Q = cles(it.q);
       const L = P.map((p) => {
         const K = new Set(cles(p));
         return { p, r: R.filter((x) => K.has(x)).length, q: Q.filter((x) => K.has(x)).length };
       }).filter((x) => x.r).sort((a, b) => b.r * 2 + b.q - a.r * 2 - a.q);
-      return L.length ? L[0].p.replace(/[«»"]/g, "").trim() : null;
+      if (!L.length) return null;
+      const t2 = L[0].p.trim(), n = (x) => t2.split(x).length - 1;
+      return n("«") === n("»") && n('"') % 2 === 0 ? t2 : t2.replace(/[«»"]/g, "").trim();
     }
     const lire = (g, it, ex) => {
       if (it.car) return null;
@@ -2008,10 +3269,10 @@
       const p = it.preuve !== 1 && preuve(ex.histoire, it);
       return p ? { id: "lire", p } : { id: "lire-indices" };
     };
-    const PRO = ["je", "tu", "il ou elle", "nous", "vous", "ils ou elles"];
+    const TOUS = ["je", "tu", "il ou elle", "nous", "vous", "ils ou elles"];
     const FINS = [/(ais|ai|e|s|x)$/, /(ais|as|es|s|x)$/, /(ait|a|e|t|d)$/, /(ions|ons)$/, /(iez|ez|tes)$/, /(aient|ont|ent)$/];
     function conjugaison(g, it) {
-      const { v, F: F2, i } = it.conj, a = F2[i], n = petit2(g).replace(/^(je |j'|tu |il |elle |on |nous |vous |ils |elles )/, "");
+      const { v, F: F2, i } = it.conj, a = F2[i], PRO = /^est /.test(F2[2]) ? ["je", "tu", "il", "nous", "vous", "elles"] : TOUS, n = petit2(g).replace(/^(je |j'|tu |il |elle |on |nous |vous |ils |elles )/, "");
       if (!n || n === a) return null;
       const qui = F2.map((f, k) => f === n ? PRO[k] : "").filter(Boolean);
       if (qui.length) return { id: "fr-personne", f: n, qui: qui.join(", "), p: PRO[i], a };
@@ -2034,18 +3295,18 @@
     };
     const estPluriel = (m) => /[sx]$/.test(m);
     function accord(g, a) {
-      const G = mots(g), A2 = mots(a), k = A2.findIndex((m2, i) => G[i] !== m2);
+      const G = mots2(g), A2 = mots2(a), k = A2.findIndex((m2, i) => G[i] !== m2);
       if (k < 0 || G.length !== A2.length) return null;
       const [m, n] = [G[k], A2[k]];
       return /aux$/.test(n) && !/aux$/.test(m) ? { id: "fr-pluriel-x", n } : estPluriel(m) !== estPluriel(n) ? { id: "fr-nombre", n, pl: estPluriel(n) } : { id: "fr-genre", n, m };
     }
-    const MEME = /* @__PURE__ */ new Set(["grimper", "rempli", "saisir", "vieux", "brave", "lentement", "brûlant", "joyeux", "content", "vite", "remonter", "sage"]), OPPOSE = /* @__PURE__ */ new Set(["triste", "commencer", "lent", "réparer", "ignorer", "étroit", "dégoûtant"]);
+    const MEME = /* @__PURE__ */ new Set(["grimper", "rempli", "saisir", "vieux", "brave", "lentement", "brûlant", "joyeux", "content", "vite", "sage"]), OPPOSE = /* @__PURE__ */ new Set(["triste", "commencer", "lent", "réparer", "étroit", "dégoûtant"]);
     function sens2(g, it, ex) {
       const c2 = /contraire|≠/i.test(it.q) || /contraire/i.test(ex.consigne) && !/synonyme/i.test(ex.consigne), base = String(it.q).replace(/\*\*/g, "").replace(/^Le (contraire|synonyme) (de |d')/i, "").replace(/\s*[=≠:→].*$/, "").replace(/[«»]/g, "").trim();
       if (c2 && MEME.has(g)) return { id: "fr-sens", c: c2, g, base, vu: 1 };
       if (!c2 && OPPOSE.has(g)) return { id: "fr-sens", c: c2, g, base, vu: 1 };
       if (/^(dé|in|re|dés)(possible|faire|prudent|habiller|visible)$/.test(g) && !["refaire", "défaire"].includes(g)) return { id: "fr-prefixe", g, a: it.a };
-      if (/^(re|r)(faire|habiller|coller)$/.test(g)) return { id: "fr-prefixe", g, a: it.a, re: 1 };
+      if (/^(re|r)(faire|habiller|coller|monter)$/.test(g)) return { id: "fr-prefixe", g, a: it.a, re: 1 };
       return { id: "fr-sens", c: c2, g, base };
     }
     const famille = (g, it) => {
@@ -2058,17 +3319,17 @@
       return /intrus/.test(q) ? { id: "fr-intrus", g, a: it.a, base } : { id: "fr-famille", g, a: it.a, base };
     };
     const TEMPS_DE = (q) => /^(Hier|Autrefois|Ce matin)/.test(q) ? 0 : /^En ce moment/.test(q) ? 1 : 2, TEMPS = ["passé", "présent", "futur"];
-    const DICO = { hello: "bonjour", blue: "bleu", red: "rouge", black: "noir", yellow: "jaune", sorry: "pardon", green: "vert", white: "blanc", brown: "marron", friday: "vendredi", saturday: "samedi", thursday: "jeudi", twenty: "vingt", two: "deux", five: "cinq", fourteen: "quatorze", twelve: "douze", eleven: "onze", ten: "dix", grey: "gris", orange: "orange", pink: "rose", "a bag": "un sac", "a desk": "un bureau", "a pen": "un stylo", "a pencil case": "une trousse", "a board": "un tableau", "a pupil": "un élève", "a cat": "un chat", "a duck": "un canard", "a frog": "une grenouille", "a cow": "une vache", "a house": "une maison", "a sheep": "un mouton", "a goat": "une chèvre", "a mouse": "une souris", grandmother: "la grand-mère", "a family": "une famille", shorts: "un short", "a cap": "une casquette", "a skirt": "une jupe", "a shirt": "une chemise", "a hand": "une main", "a jumper": "un pull", gloves: "des gants", "the living room": "le salon", "the garage": "le garage", "the door": "la porte", "the wall": "le mur", "a bath": "une baignoire", "a sofa": "un canapé", "i have lunch": "je déjeune à midi", "i go home": "je rentre à la maison", "i have dinner": "je dîne", "it's half past six": "il est six heures et demie", "it's six years": "ça fait six ans", "it's nine o'clock": "il est neuf heures", "it's half past ten": "il est dix heures et demie", "it's cloudy": "il y a des nuages", "it's snowing": "il neige", "it's hot": "il fait chaud", "it's rainy": "le temps est pluvieux", autumn: "l'automne", spring: "le printemps", swimsuit: "un maillot de bain", sunglasses: "des lunettes de soleil", umbrella: "un parapluie", coat: "un manteau", beach: "la plage", snow: "la neige", bed: "le lit", cold: "froid", hot: "chaud", summer: "l'été", winter: "l'hiver", window: "la fenêtre", weather: "le temps qu'il fait", kite: "un cerf-volant", fish: "un poisson", ball: "un ballon", cake: "un gâteau", balloon: "un ballon de baudruche", card: "une carte", swimming: "en train de nager", running: "en train de courir", riding: "en train de rouler (à vélo, à cheval)", reading: "en train de lire", sleeping: "en train de dormir", singing: "en train de chanter", eating: "en train de manger", playing: "en train de jouer", "his sister": "sa sœur", please: "s'il te plaît", "thank you": "merci", goodbye: "au revoir", monday: "lundi", tuesday: "mardi", wednesday: "mercredi", sunday: "dimanche", thirteen: "treize", fifteen: "quinze" };
-    let dico = null;
+    const DICO = { hello: "bonjour", blue: "bleu", red: "rouge", black: "noir", yellow: "jaune", sorry: "pardon", green: "vert", white: "blanc", brown: "marron", friday: "vendredi", saturday: "samedi", thursday: "jeudi", twenty: "vingt", two: "deux", five: "cinq", fourteen: "quatorze", twelve: "douze", eleven: "onze", ten: "dix", grey: "gris", orange: "orange", pink: "rose", "a bag": "un sac", "a desk": "un bureau", "a pen": "un stylo", "a pencil case": "une trousse", "a board": "un tableau", "a pupil": "un élève", "a cat": "un chat", "a duck": "un canard", "a frog": "une grenouille", "a cow": "une vache", "a house": "une maison", "a sheep": "un mouton", "a goat": "une chèvre", "a mouse": "une souris", grandmother: "la grand-mère", "a family": "une famille", shorts: "un short", "a cap": "une casquette", "a skirt": "une jupe", "a shirt": "une chemise", "a hand": "une main", "a jumper": "un pull", gloves: "des gants", "the living room": "le salon", "the garage": "le garage", "the door": "la porte", "the wall": "le mur", "a bath": "une baignoire", "a sofa": "un canapé", "i have lunch": "je déjeune à midi", "i go home": "je rentre à la maison", "i have dinner": "je dîne", "it's half past six": "il est six heures et demie", "it's six years": "ça fait six ans", "it's nine o'clock": "il est neuf heures", "it's half past ten": "il est dix heures et demie", "it's cloudy": "il y a des nuages", "it's snowing": "il neige", "it's hot": "il fait chaud", "it's rainy": "le temps est pluvieux", autumn: "l'automne", spring: "le printemps", swimsuit: "un maillot de bain", sunglasses: "des lunettes de soleil", umbrella: "un parapluie", coat: "un manteau", beach: "la plage", snow: "la neige", bed: "le lit", cold: "froid", hot: "chaud", summer: "l'été", winter: "l'hiver", window: "la fenêtre", weather: "le temps qu'il fait", kite: "un cerf-volant", fish: "un poisson", ball: "un ballon", cake: "un gâteau", balloon: "un ballon de baudruche", card: "une carte", swimming: "en train de nager", running: "en train de courir", riding: "en train de faire du vélo ou du cheval", reading: "en train de lire", sleeping: "en train de dormir", singing: "en train de chanter", eating: "en train de manger", playing: "en train de jouer", "his sister": "sa sœur", please: "s'il te plaît", "thank you": "merci", goodbye: "au revoir", monday: "lundi", tuesday: "mardi", wednesday: "mercredi", sunday: "dimanche", thirteen: "treize", fifteen: "quinze" };
+    let dico2 = null;
     const dire = (w) => {
-      if (!dico) {
-        dico = Object.assign({}, DICO);
+      if (!dico2) {
+        dico2 = Object.assign({}, DICO);
         TRIS.forEach((t2) => t2.MATIERES.filter((m) => m.id === "anglais").forEach((m) => m.notions.forEach((n) => n.niv.forEach((v) => (v.banque || []).forEach((it) => {
           const x = /^«?\s*([^«»:→]+?)\s*»?\s*(?::| se dit)\s*…$/.exec(it.q || "");
-          if (x && it.opts) dico[petit2(it.a).replace(/[.!]$/, "")] = x[1];
+          if (x && it.opts) dico2[petit2(it.a).replace(/[.!]$/, "")] = x[1];
         })))));
       }
-      return dico[petit2(w).replace(/[.!]$/, "")];
+      return dico2[petit2(w).replace(/[.!]$/, "")];
     };
     const dans = (L, ...x) => x.every((y) => L.includes(y));
     function anglais(g, it, ex) {
@@ -2101,13 +3362,15 @@
       if (/\bcan …/.test(q)) return { id: "en-can", a };
       if (/^(do|does|don't|doesn't)$/.test(A2)) return { id: "en-do", a };
       if (/^(am|is|are)$/.test(A2)) return { id: "en-be" };
-      if (/ing[.?]?$/.test(A2) && !/^it/.test(A2) && !/\w{2,}ing$/.test(G)) return { id: "en-ing", a: mots(a).pop() };
-      if (/^(he|she|they|i)('s|'re|'m)? /.test(A2) && /ing/.test(A2)) return { id: "en-ing", a: mots(a).pop() };
+      if (/^an /.test(G) && /^a /.test(A2)) return { id: "en-an", a: "a" };
+      if (/ing\b/.test(A2) && !/^(it|spring)/.test(A2) && /\w{2,}ing\b/.test(G) && /\b(is|are|am)\b|'(s|re|m)\b/.test(G)) return mots2(G).sort().join() === mots2(A2).sort().join() ? null : { id: "en-be" };
+      if (/ing[.?]?$/.test(A2) && !/^(it|spring)/.test(A2) && !/\w{2,}ing$/.test(G)) return { id: "en-ing", a: mots2(a).pop() };
+      if (/^(he|she|they|i)('s|'re|'m)? /.test(A2) && /ing/.test(A2)) return { id: "en-ing", a: mots2(a).pop() };
       if (A2 === G + "s" || A2 === G + "es" || G === A2 + "s" || G === A2 + "es" || dans(["have", "has", "having"], G, A2) || G === A2.replace(/e?s$/, "") + "ing" || G === A2.replace(/e$/, "") + "ing" || G === A2.replace(/e?s$/, "").replace(/(.)$/, "$1$1") + "ing") return { id: "en-s", a, s: /s$/.test(A2) };
       if (/^(it's|they're)/.test(A2) && /^(it's|they're|i'm)/.test(G) && /pen|book/.test(A2)) return { id: "en-pluriel", a };
-      if (mots(G).slice().sort().join() === mots(A2).slice().sort().join() || /^an blue/.test(G)) return { id: "en-ordre", a };
+      if (mots2(G).slice().sort().join() === mots2(A2).slice().sort().join()) return { id: "en-ordre", a };
       const d = dire(g);
-      return d ? { id: "en-mot", g, d, a } : null;
+      return d && d !== g ? { id: "en-mot", g, d, a } : null;
     }
     const cas = (m) => {
       const L = String(m).match(/[\u064B-\u0650]/g);
@@ -2115,7 +3378,7 @@
     };
     const NOMCAS = { raf3: "مرفوع : آخره ضمّة ُ أو ٌ", nasb: "منصوب : آخره فتحة َ أو ً" };
     function irab(g, a, id, roles) {
-      const G = mots(g), A2 = mots(a);
+      const G = mots2(g), A2 = mots2(a);
       for (let k = 0; k < A2.length; k++) if (G[k] !== A2[k] && nues(G[k] || "").replace(/ا$/, "") === nues(A2[k]).replace(/ا$/, "")) return { id, m: A2[k], role: roles[k - (A2.length - 2)] || roles[0], c: cas(A2[k]) };
       return null;
     }
@@ -2123,25 +3386,25 @@
     const ism = (g, it) => TAMAM[g] && TAMAM[it.a] ? { id: "ar-ism", g, dg: TAMAM[g], a: it.a, da: TAMAM[it.a] } : null;
     const ROLE = { "الفعل": "ما هو العمل؟", "الفاعل": "من قام بالعمل؟", "المفعول به": "على من أو على ماذا وقع العمل؟" };
     const role = (g, it) => {
-      const W = mots(it.q.split(".")[0]), k = W.indexOf(g), cherche = (/(المفعول به|الفاعل|الفعل) هو/.exec(it.q) || [])[1];
+      const W = mots2(it.q.split(".")[0]), k = W.indexOf(g), cherche = (/(المفعول به|الفاعل|الفعل) هو/.exec(it.q) || [])[1];
       return k < 0 || !cherche ? null : { id: "ar-dawr", g, r: k === 0 ? "الفعل" : k === 1 ? "الفاعل" : W[2] === g ? "المفعول به" : "", cherche, a: it.a };
     };
     const FINS_AMR = [[/وا$/, "أنتم"], [/نَ$/, "أنتنّ"], [/ي$/, "أنتِ"], [/[اآ]$/, "أنتما"], [/ْ$/, "أنتَ"]], quiAmr = (f) => (FINS_AMR.find(([x]) => x.test(f)) || [])[1];
     const FIN_MADI = { "أنا": "تُ", "أنتَ": "تَ", "أنتِ": "تِ", "هو": "َ", "هي": "تْ", "نحن": "نا" };
     const RABIT = { "قبل أن": "الحدث الذي بعدها يأتي في ما بعد", "بعد أن": "الحدث الذي بعدها وقع أوّلًا", "عندما": "في اللّحظة التي وقع فيها شيء", "بينما": "حدثان في نفس الوقت" };
     const SUAL = { "أين": "المكان", "متى": "الزّمان", "كم": "العدد", "من": "الشّخص", "ماذا": "الشّيء أو العمل", "لماذا": "السّبب (لأنّ)", "كيف": "الحال والطّريقة" };
-    const NASIKH = { "إنّ": "للتّأكيد", "كأنّ": "للتّشبيه", "لعلّ": "للرّجاء", "لكنّ": "لتصحيح الفكرة السّابقة", "كان": "للحديث عن الماضي", "كانت": "للحديث عن الماضي" };
+    const NASIKH = { "إنّ": "للتّأكيد", "كأنّ": "للتّشبيه", "لعلّ": "للرّجاء", "لكنّ": "للرّبط بين فكرتين مختلفتين", "كان": "للحديث عن الماضي", "كانت": "للحديث عن الماضي" };
     const accordKhabar = (a) => {
       const n = nues(a);
       return /ان$/.test(n) ? "مثنّى" : /ات$/.test(n) ? "جمع مؤنّث" : /ون$|سعداء/.test(n) ? "جمع مذكّر" : /ة$/.test(n) ? "مفرد مؤنّث" : "مفرد مذكّر";
     };
     const marbuta = (g, a) => /ات$/.test(nues(a)) ? { id: "ar-ta", a, t: "جمع" } : /[ةـ]/.test(a.slice(-1)) || /ة$/.test(a) ? /ات$/.test(nues(g)) ? { id: "ar-ta", a, t: "مفرد" } : { id: "ar-ta", a, t: "ة" } : { id: "ar-ta", a, t: /^(بيت|صوت)$/.test(a) ? "أصل" : "فعل" };
-    const A = (nom2, conseil2, ar) => ({ nom: nom2, conseil: conseil2, ar, matiere: "arabe" }), F = (nom2, conseil2, fr) => ({ nom: nom2, conseil: conseil2, fr, matiere: "francais" }), E = (nom2, conseil2, fr) => ({ nom: nom2, conseil: conseil2, fr, matiere: "anglais" });
+    const A = (nom2, conseil2, ar) => ({ nom: T(nom2), conseil: T(conseil2), ar, matiere: "arabe" }), F = (nom2, conseil2, fr) => ({ nom: T(nom2), conseil: T(conseil2), fr, matiere: "francais" }), E = (nom2, conseil2, fr) => ({ nom: T(nom2), conseil: T(conseil2), fr, matiere: "anglais" });
     const CAT2 = {
       /* ---------- lecture ---------- */
-      lire: { nom: "Retrouver la réponse dans le texte", conseil: "Ne donnez pas la réponse : demandez « où est-ce écrit ? » et faites-lui poser le doigt sur la phrase.", matiere: "lecture", fr: (v) => `Je relis cette phrase du texte : « ${v.p} »`, ar: (v) => `أعيد قراءة هذه الجملة من النّصّ : «${v.p}»` },
-      "lire-indices": { nom: "Comprendre ce que le texte ne dit pas", conseil: "Demandez : qu'est-ce qui te fait dire ça ? Une réponse vaut si un mot du texte la soutient.", matiere: "lecture", fr: () => "La réponse n'est pas écrite telle quelle. Je cherche ce que le personnage fait ou dit, puis je me demande pourquoi.", ar: () => "الجواب غير مكتوب كما هو. أبحث عمّا تفعله الشّخصيّة أو تقوله، ثمّ أسأل : لماذا؟" },
-      "lire-titre": { nom: "Choisir un titre", conseil: "Faites-lui raconter l'histoire en une phrase : le titre est tout près.", matiere: "lecture", fr: () => "Un bon titre parle de toute l'histoire, pas d'un petit détail. Je la raconte en une phrase, puis je choisis.", ar: () => "العنوان الجيّد يتحدّث عن الحكاية كلّها، لا عن تفصيل صغير. أحكيها في جملة واحدة، ثمّ أختار." },
+      lire: { nom: T("Retrouver la réponse dans le texte"), conseil: T("Ne donnez pas la réponse : demandez « où est-ce écrit ? » et faites-lui poser le doigt sur la phrase."), matiere: "lecture", fr: (v) => `Je relis cette phrase du texte : « ${v.p} »`, ar: (v) => `أعيد قراءة هذه الجملة من النّصّ : «${v.p}»` },
+      "lire-indices": { nom: T("Comprendre ce que le texte ne dit pas"), conseil: T("Demandez : qu'est-ce qui te fait dire ça ? Une réponse vaut si un mot du texte la soutient."), matiere: "lecture", fr: () => "La réponse n'est pas écrite telle quelle. Je cherche ce que le personnage fait ou dit, puis je me demande pourquoi.", ar: () => "الجواب غير مكتوب كما هو. أبحث عمّا تفعله الشّخصيّة أو تقوله، ثمّ أسأل : لماذا؟" },
+      "lire-titre": { nom: T("Choisir un titre"), conseil: T("Faites-lui raconter l'histoire en une phrase : le titre est tout près."), matiere: "lecture", fr: () => "Un bon titre parle de toute l'histoire. Je la raconte en une phrase, puis je choisis.", ar: () => "العنوان الجيّد يتحدّث عن الحكاية كلّها. أحكيها في جملة واحدة، ثمّ أختار." },
       /* ---------- français ---------- */
       "fr-personne": F("Terminaison d'un autre pronom", "Faites-lui conjuguer le verbe à voix haute avec tous les pronoms, en écrivant la fin de chacun.", (v) => `« ${v.f} » va avec **${v.qui}**. Ici, c'est **${v.p}** : ${v.a}.`),
       "fr-infinitif-laisse": F("Verbe laissé à l'infinitif", "Rappelez que l'infinitif est le nom du verbe : dans la phrase, il change avec le pronom.", (v) => `« ${v.v} », c'est le nom du verbe. Avec **${v.p}**, il change : ${v.a}.`),
@@ -2154,91 +3417,91 @@
       "fr-bords": F("Majuscule au début, point à la fin", "Après chaque phrase écrite, @il vérifie deux endroits seulement : le début et la fin.", () => "Je vérifie les deux bouts : une **majuscule** au début, un **point** à la fin."),
       "fr-ordre": F("Ordre des mots dans la phrase", "Faites-lui lire la phrase tout haut : l'oreille repère ce qui cloche.", () => "Je lis la phrase tout haut. Les mots doivent être dans un ordre qui a du sens : qui ? fait quoi ?"),
       "fr-verbe": F("Trouver le verbe", "Le jeu du temps : hier, aujourd'hui, demain. Le mot qui change est le verbe.", (v) => `Je change le temps : hier, demain. Le mot qui change, c'est le verbe. « ${v.g} » ne change pas.`),
-      "fr-infinitif": F("Trouver l'infinitif", "Demandez : « il est en train de… ? » La réponse est l'infinitif.", (v) => `Je dis « il est en train de… » : le mot qui vient est l'infinitif, le nom du verbe : **${v.a}**.`),
+      "fr-infinitif": F("Trouver l'infinitif", "Demandez : « il va… ? » La réponse est l'infinitif.", (v) => `Je dis « il va… » : le mot qui vient est l'infinitif, le nom du verbe : **${v.a}**.`),
       "fr-sujet": F("Trouver le sujet", "Posez toujours la même question : qui est-ce qui… ? La réponse est le sujet.", (v) => `Je pose la question « Qui est-ce qui… ? » avec le verbe. La réponse est le sujet : **${v.a}**.`),
       "fr-pronom": F("Remplacer par il, elle, ils, elles", "Deux questions à poser : fille ou garçon ? un seul ou plusieurs ? Un garçon dans le groupe, et c'est « ils ».", (v) => ({ Il: "Un seul, masculin : **il**.", Elle: "Une seule, féminin : **elle**.", Ils: "Plusieurs, avec au moins un masculin : **ils**.", Elles: "Plusieurs, seulement du féminin : **elles**." })[v.a]),
-      "fr-accord-sujet": F("Accord du verbe avec son sujet", "Faites-lui remplacer le sujet par un pronom avant d'écrire la fin du verbe.", (v) => `Je cherche qui fait l'action, puis je le remplace par un pronom : ${v.p}. Le verbe s'accorde : **${v.a}**.`),
+      "fr-accord-sujet": F("Accord du verbe avec son sujet", "Faites-lui remplacer le sujet par un pronom avant d'écrire la fin du verbe.", (v) => v.seul ? `Je cherche qui fait l'action : c'est **${v.p}**. Le verbe s'accorde : **${v.a}**.` : `Je cherche qui fait l'action, puis je le remplace par un pronom : ${v.p}. Le verbe s'accorde : **${v.a}**.`),
       "fr-nom-propre": F("Nom commun ou nom propre", "Le nom propre est le nom unique de quelqu'un ou d'un lieu : il garde sa majuscule partout.", (v) => v.c ? `« ${v.w} » est le nom d'une personne ou d'un lieu précis : nom propre, avec une majuscule.` : `Il existe beaucoup de choses qu'on appelle « ${v.w} » : c'est un nom commun.`),
       "fr-determinant": F("Choix du déterminant", "Faites-lui dire le nom avec un ou une, puis se demander : un seul ou plusieurs ?", (v) => `Je regarde le nom : masculin ou féminin ? un seul ou plusieurs ? Ici, il faut **${v.a}**.`),
-      "fr-nature": F("Nom, verbe ou déterminant", "Trois tests rapides : « une ___ » pour le nom, « il est en train de ___ » pour le verbe, « ___ chat(s) » pour le déterminant.", (v) => [`Je peux dire « un » ou « une » devant « ${v.w} » : c'est un nom.`, `Je peux dire « en train de ${v.w} » : c'est un verbe.`, `« ${v.w} » se place devant un nom (${v.w} chat${v.w === "une" ? "te" : "s"}) : c'est un déterminant.`][v.c]),
-      "fr-alphabet": F("Ordre alphabétique", "Même première lettre ? On compare la deuxième, puis la troisième, en récitant l'alphabet.", () => "Je compare la première lettre. Si c'est la même, je compare la deuxième, puis la troisième."),
-      "fr-dico": F("Chercher un mot dans le dictionnaire", "Le dictionnaire range un verbe à l'infinitif et un nom ou un adjectif au masculin singulier.", (v) => `Dans le dictionnaire, un verbe est à l'infinitif, un nom ou un adjectif est au singulier : **${v.a}**.`),
+      "fr-nature": F("Nom, verbe ou déterminant", "Trois tests rapides : « une ___ » pour le nom, « il est en train de ___ » pour le verbe, « ___ chat(s) » pour le déterminant.", (v) => [`Je peux dire « un » ou « une » devant « ${v.w} » : c'est un nom.`, `Je peux dire « en train ${/^[aeiouyhéèê]/.test(v.w) ? "d'" : "de "}${v.w} » : c'est un verbe.`, `« ${v.w} » se place devant un nom (${v.w} chat${v.w === "une" ? "te" : "s"}) : c'est un déterminant.`][v.c]),
+      "fr-alphabet": F("Ordre alphabétique", "Même première lettre ? On compare la deuxième, puis la troisième, en récitant l'alphabet.", () => "Je compare la première lettre. Si c'est la même, je compare la deuxième, puis la troisième, puis la quatrième."),
+      "fr-dico": F("Chercher un mot dans le dictionnaire", "Le dictionnaire range un verbe à l'infinitif et un nom ou un adjectif au masculin singulier.", (v) => `Dans le dictionnaire, un verbe est à l'infinitif, un nom au singulier, un adjectif au masculin singulier : **${v.a}**.`),
       "fr-genre": F("Accord au féminin ou au masculin", "Faites-lui trouver d'abord le nom, le « capitaine » : c'est lui qui décide.", (v) => `Je cherche le nom et je dis un ou une devant. Les autres mots le suivent : **${v.n}**.`),
-      "fr-nombre": F("Accord au pluriel", "Faites-lui surligner le petit mot qui annonce le nombre : des, les, mes, deux.", (v) => v.pl ? `Il y en a plusieurs : j'ajoute la marque du pluriel, **${v.n}**.` : `Il n'y en a qu'un : pas de marque du pluriel, **${v.n}**.`),
-      "fr-pluriel-x": F("Pluriels en -aux et -eaux", "Deux familles à retenir : un cheval, des chevaux ; un gâteau, des gâteaux.", (v) => `Au pluriel, les noms en -al font souvent -aux, et ceux en -eau prennent un x : **${v.n}**.`),
+      "fr-nombre": F("Accord au pluriel", "Faites-lui surligner le petit mot qui annonce le nombre : des, les, mes, deux.", (v) => v.pl ? `Il y en a plusieurs : j'ajoute la marque du pluriel, **${v.n}**.` : `C'est au singulier : pas de marque du pluriel, **${v.n}**.`),
+      "fr-pluriel-x": F("Pluriels en -aux et -eaux", "Deux familles à retenir : un cheval, des chevaux ; un gâteau, des gâteaux.", (v) => v.n === "beaux" ? "Au pluriel, « beau » prend un x, comme les noms en -eau : **beaux**." : `Au pluriel, les noms en -al font souvent -aux, et ceux en -eau prennent un x : **${v.n}**.`),
       "fr-famille": F("Mots de la même famille", "Deux conditions à la fois : un morceau commun et une idée commune.", (v) => `Je cherche un morceau commun **et** une idée commune. « ${v.a} » parle bien de « ${v.base} » ; « ${v.g} », non.`),
       "fr-intrus": F("Trouver l'intrus d'une famille de mots", "Demandez pour chaque mot : est-ce qu'il parle de la même chose ?", (v) => `« ${v.g} » parle bien de « ${v.base} » : il est de la famille. L'intrus, « ${v.a} », lui ressemble, mais son idée est différente.`),
       "fr-muette": F("Lettre muette à la fin d'un mot", "Le truc : chercher un mot de la famille où la lettre s'entend.", (v) => `Dans « ${v.m} », j'entends **${v.a}**. Je l'écris aussi à la fin : « ${v.mot} ».`),
       "fr-sens": F("Synonyme ou contraire", "Faites-lui redire la consigne avant de répondre : même sens, ou sens opposé ?", (v) => v.c ? v.vu ? `« ${v.g} » veut dire presque la même chose que « ${v.base} ». Ici, je cherche l'inverse.` : `Je cherche l'inverse de « ${v.base} ». Je dis : ce n'est pas ${/er$|re$|ir$/.test(v.base) ? "" : ""}« ${v.base} », c'est…` : v.vu ? `« ${v.g} » veut dire l'inverse de « ${v.base} ». Ici, je cherche le même sens.` : `Je remplace « ${v.base} » dans une phrase : le sens doit rester le même.`),
-      "fr-prefixe": F("Début du mot : in-, im-, dé-, re-", "Fabriquez des mots en jouant : dé-coller, re-coller, im-possible. Lesquels existent ?", (v) => v.re ? `**re-** veut dire « encore une fois ». Pour dire l'inverse, ici : **${v.a}**.` : `Je dis le mot tout haut : « ${v.g} » ne se dit pas. Ici, on dit **${v.a}**.`),
+      "fr-prefixe": F("Début du mot : in-, im-, dé-, re-", "Fabriquez des mots en jouant : dé-coller, re-coller, im-possible. Lesquels existent ?", (v) => v.re ? `**${/^rh/.test(v.g) ? "r-" : "re-"}** veut dire « encore une fois ». Pour dire l'inverse, ici : **${v.a}**.` : `Je dis le mot tout haut : « ${v.g} » ne se dit pas. Ici, on dit **${v.a}**.`),
       "fr-temps": F("Reconnaître passé, présent, futur", "Associez un geste à chaque temps : derrière moi, ici, devant moi.", (v) => v.mot ? `« ${v.w} » annonce le ${v.t}.` : `Je mets hier, maintenant ou demain devant. Ce qui va bien ici, c'est « ${["hier", "maintenant", "demain"][v.c]} » : ${v.t}.`),
-      "fr-complement": F("Où ? Quand ? Quoi ?", "Posez la question juste après le verbe : il mange quoi ? il dort où ? il part quand ?", () => "Je pose la question après le verbe. **Où ?** donne le lieu, **quand ?** donne le moment, **quoi ?** donne la chose."),
+      "fr-complement": F("Où ? Quand ? Quoi ?", "Posez la question juste après le verbe : il mange quoi ? il dort où ? il part quand ?", () => "Je me demande ce que dit ce groupe de mots : l'endroit répond à **où ?**, le moment répond à **quand ?**, la chose répond à **quoi ?**."),
       /* ---------- anglais ---------- */
-      "en-mot": E("Mot confondu avec un autre", "Deux cartes à retourner, le mot et le dessin : on ne garde que les deux mots confondus, une minute par jour.", (v) => `« ${v.g} », c'est « ${v.d} ». Ici, on veut **${v.a}**.`),
-      "en-lettres": E("Presque le bon mot, orthographe", "Le mot est connu. Il l'épelle en le regardant, puis sans le regarder.", (v) => `J'y suis presque ! J'épelle le mot : ${v.a.split("").join("-")}.`),
-      "en-majuscule": E("Majuscule oubliée", "En anglais : majuscule aux mois, aux jours, et au mot « I ».", (v) => `En anglais, les mois et les jours prennent une majuscule : **${v.a}**.`),
-      "en-phrase": E("Majuscule, espaces et point dans une phrase", "@Il relit en touchant chaque mot : un espace entre deux mots, une majuscule au début, un point à la fin.", (v) => `Je sépare les mots avec des espaces, je mets une majuscule au début, et la ponctuation à la fin : ${v.a}`),
-      "en-be": E("am, is ou are", "À réciter comme une comptine : I am, you are, he is, she is, it is, we are, they are.", () => "Je récite : I **am**, you **are**, he, she, it **is**, we **are**, they **are**."),
-      "en-have": E("have got ou has got", "Une seule règle : has avec he, she, it (ou un prénom).", () => "**Has** avec he, she, it ou un prénom. **Have** avec I, you, we, they."),
-      "en-do": E("do, does, don't, doesn't", "Does va avec he et she ; do avec tous les autres.", (v) => `Avec I, you, we, they : **do**, **don't**. Avec he, she ou un prénom : **does**, **doesn't**. Ici : **${v.a}**.`),
-      "en-s": E("Le -s de he et she", "Faites-lui dire « he, she, it : un s » avant d'écrire le verbe.", (v) => v.s ? `Avec he, she ou un prénom, le verbe prend un **s** : **${v.a}**.` : `Avec I, you, we, they, le verbe ne prend pas de s : **${v.a}**.`),
-      "en-ing": E("Le présent en -ing", "Pour « en train de », il faut deux morceaux : am, is ou are, puis le verbe avec -ing.", (v) => `« En train de » demande deux morceaux : am, is ou are, **et** le verbe en **-ing** : **${v.a}**.`),
-      "en-ing-ecrit": E("Écrire un verbe en -ing", "Deux cas à retenir : run double son n (running), dance perd son e (dancing).", (v) => v.b.endsWith("e") ? `Le e de « ${v.b} » s'en va avant -ing : **${v.a}**.` : `La dernière lettre de « ${v.b} » se double avant -ing : **${v.a}**.`),
-      "en-can": E("Le verbe après can", "Après can, le verbe reste tout nu : pas de s, pas de -ing.", (v) => `Après **can**, le verbe ne change jamais : pas de s, pas de -ing. **${v.a}**.`),
-      "en-can-sens": E("can ou can't", "Faites-lui répondre par le geste : pouce levé, can ; pouce baissé, can't.", () => "**Can** : il peut le faire. **Can't** : il ne peut pas. Je relis la phrase : est-ce vrai ?"),
-      "en-an": E("a ou an", "On écoute le début du mot suivant : une voyelle, et on dit an.", (v) => v.a === "an" ? "Le mot qui suit commence par une voyelle (a, e, i, o, u) : **an**." : "Le mot qui suit commence par une consonne : **a**."),
-      "en-ordre": E("Place de la couleur", "En anglais, la couleur vient avant la chose : a red ball.", (v) => `En anglais, la couleur se place **avant** le nom : **${v.a}**.`),
-      "en-his": E("Garçon ou fille : he, his, she, her", "Reprenez avec des photos de famille : he pour lui, she pour elle.", () => "Pour un garçon ou un homme : **he, he's, his**. Pour une fille ou une femme : **she, she's, her**."),
-      "en-there": E("There is ou there are", "@Il compte avant de parler : un seul, there is ; plusieurs, there are.", () => "Je compte : un seul, **there is** (there's). Plusieurs, **there are**."),
-      "en-place": E("in, on, under", "Avec une boîte et un jouet : dans, sur, sous. @Il place, vous dites, puis on échange.", (v) => `**In** : dans. **On** : sur. **Under** : sous. J'ai mis « ${v.g} », je relis la phrase : il faut **${v.a}**.`),
-      "en-heure": E("at pour l'heure, on pour le jour", "Deux exemples suffisent : at eight o'clock, on Saturday.", () => "**At** avec une heure (at nine o'clock), **on** avec un jour (on Saturday)."),
-      "en-pluriel": E("It's ou They're", "Montrez un stylo, puis trois : it's a pen, they're pens.", () => "Une seule chose : **It's a** pen. Plusieurs choses : **They're** pens, avec un s et sans « a »."),
-      "en-court": E("Réponse courte", "La réponse reprend le premier mot de la question.", (v) => `La réponse courte reprend le premier mot de la question : **${v.m}** you…? Yes, I **${v.m.toLowerCase()}**. No, I **${{ Do: "don't", Have: "haven't", Can: "can't" }[v.m]}**.`),
-      "en-yesno": E("Yes, it is ou No, it isn't", "Oui va avec is, non va avec isn't : faites-lui hocher la tête en répondant.", (v) => /Yes/.test(v.q) ? "Je réponds **yes** : la phrase reste positive, Yes, it **is**." : "Je réponds **no** : il faut la négation, No, it **isn't**."),
+      "en-mot": E("Mot confondu avec un autre", "Deux cartes à retourner, le mot et le dessin : on ne garde que les deux mots confondus, une minute par jour.", (v) => T`« ${v.g} », c'est « ${v.d} ». Ici, on veut **${v.a}**.`),
+      "en-lettres": E("Presque le bon mot, orthographe", "Le mot est connu. Il l'épelle en le regardant, puis sans le regarder.", (v) => T`J'y suis presque ! J'épelle le mot : ${v.a.split("").join("-")}.`),
+      "en-majuscule": E("Majuscule oubliée", "En anglais : majuscule aux mois, aux jours, et au mot « I ».", (v) => T`En anglais, les mois et les jours prennent une majuscule : **${v.a}**.`),
+      "en-phrase": E("Majuscule, espaces et point dans une phrase", "@Il relit en touchant chaque mot : un espace entre deux mots, une majuscule au début, un point à la fin.", (v) => T`Je sépare les mots avec des espaces, je mets une majuscule au début, et la ponctuation à la fin : ${v.a}`),
+      "en-be": E("am, is ou are", "À réciter comme une comptine : I am, you are, he is, she is, it is, we are, they are.", () => T("Je récite : I **am**, you **are**, he, she, it **is**, we **are**, they **are**.")),
+      "en-have": E("have got ou has got", "Une seule règle : has avec he, she, it (ou un prénom).", () => T("**Has** avec he, she, it ou un prénom. **Have** avec I, you, we, they.")),
+      "en-do": E("do, does, don't, doesn't", "Does va avec he et she ; do avec tous les autres.", (v) => T`Avec I, you, we, they : **do**, **don't**. Avec he, she ou un prénom : **does**, **doesn't**. Ici : **${v.a}**.`),
+      "en-s": E("Le -s de he et she", "Faites-lui dire « he, she, it : un s » avant d'écrire le verbe.", (v) => v.s ? T`Avec he, she ou un prénom, le verbe prend un **s** : **${v.a}**.` : T`Avec I, you, we, they, le verbe ne prend pas de s : **${v.a}**.`),
+      "en-ing": E("Le présent en -ing", "Pour « en train de », il faut deux morceaux : am, is ou are, puis le verbe avec -ing.", (v) => T`« En train de » demande deux morceaux : am, is ou are, **et** le verbe en **-ing** : **${v.a}**.`),
+      "en-ing-ecrit": E("Écrire un verbe en -ing", "Deux cas à retenir : run double son n (running), dance perd son e (dancing).", (v) => v.b.endsWith("e") ? T`Le e de « ${v.b} » s'en va avant -ing : **${v.a}**.` : T`La dernière lettre de « ${v.b} » se double avant -ing : **${v.a}**.`),
+      "en-can": E("Le verbe après can", "Après can, le verbe reste tout nu : pas de s, pas de -ing.", (v) => T`Après **can**, le verbe ne change jamais : pas de s, pas de -ing. **${v.a}**.`),
+      "en-can-sens": E("can ou can't", "Faites-lui répondre par le geste : pouce levé, can ; pouce baissé, can't.", () => T("**Can** : il peut le faire. **Can't** : il ne peut pas. Je relis la phrase : est-ce vrai ?")),
+      "en-an": E("a ou an", "On écoute le début du mot suivant : une voyelle, et on dit an.", (v) => v.a === "an" ? T("Le mot qui suit commence par une voyelle (a, e, i, o, u) : **an**.") : T("Le mot qui suit commence par une consonne : **a**.")),
+      "en-ordre": E("Place de la couleur", "En anglais, la couleur vient avant la chose : a red ball.", (v) => T`D'abord **a**, puis la couleur, puis le nom : **${v.a}**.`),
+      "en-his": E("Garçon ou fille : he, his, she, her", "Reprenez avec des photos de famille : he pour lui, she pour elle.", () => T("Pour un garçon ou un homme : **he, he's, his**. Pour une fille ou une femme : **she, she's, her**.")),
+      "en-there": E("There is ou there are", "@Il compte avant de parler : un seul, there is ; plusieurs, there are.", () => T("Je compte : un seul, **there is** (there's). Plusieurs, **there are**.")),
+      "en-place": E("in, on, under", "Avec une boîte et un jouet : dans, sur, sous. @Il place, vous dites, puis on échange.", (v) => T`**In** : dans. **On** : sur. **Under** : sous. J'ai mis « ${v.g} », je relis la phrase : il faut **${v.a}**.`),
+      "en-heure": E("at pour l'heure, on pour le jour", "Deux exemples suffisent : at eight o'clock, on Saturday.", () => T("**At** avec une heure (at nine o'clock), **on** avec un jour (on Saturday).")),
+      "en-pluriel": E("It's ou They're", "Montrez un stylo, puis trois : it's a pen, they're pens.", () => T("Une seule chose : **It's a** pen. Plusieurs choses : **They're** pens, avec un s et sans « a ».")),
+      "en-court": E("Réponse courte", "La réponse reprend le premier mot de la question.", (v) => T`La réponse courte reprend le premier mot de la question : **${v.m}** you…? Yes, I **${v.m.toLowerCase()}**. No, I **${{ Do: "don't", Have: "haven't", Can: "can't" }[v.m]}**.`),
+      "en-yesno": E("Yes, it is ou No, it isn't", "Oui va avec is, non va avec isn't : faites-lui hocher la tête en répondant.", (v) => /Yes/.test(v.q) ? T("Je réponds **yes** : la phrase reste positive, Yes, it **is**.") : T("Je réponds **no** : il faut la négation, No, it **isn't**.")),
       /* ---------- arabe ---------- */
       "ar-pronom": A("Terminaison d'un autre pronom", "Faites-lui conjuguer à voix haute avec chaque pronom, en montrant la personne du doigt : moi, toi, lui, elle, nous.", (v) => `«${v.f}» تُقال مع «${v.qui}».${v.sujet ? ` «${v.sujet}» أعوّضها بـ«${v.p}» : ` : ` ومع «${v.p}» أقول : `}«${v.a}».`),
       "ar-damir": A("Retrouver le pronom d'après la fin du verbe", "Couvrez le début du verbe : la fin suffit pour savoir qui agit.", (v) => `آخر الفعل يدلّ على الضّمير. مع «${v.g}» أقول : «${v.f}». أنظر إلى آخر «${v.v}».`),
-      "ar-malik": A("À qui est-ce ? Fin du nom", "Jouez avec les objets de la maison : mon livre, ton livre, son livre, en montrant la personne.", (v) => `«${v.f}» لـ«${v.qui}». وأنا أبحث عن شيء لـ«${v.p}» : «${v.a}».`),
+      "ar-malik": A("À qui est-ce ? Fin du nom", "Jouez avec les objets de la maison : mon livre, ton livre, son livre, en montrant la personne.", (v) => `«${v.f}» لـ«${v.qui}». والكلمة التي تناسب «${v.p}» هي : «${v.a}».`),
       "ar-kol-jumla": A("Changer tous les mots de la phrase, pas seulement le verbe", "@Il met un point sous chaque mot qui parle de la personne : le verbe, et aussi le nom.", (v) => v.t === "اسم" ? `غيّرت الفعل، أحسنت. بقي آخر الاسم : «${v.m}».` : v.t === "فعل" ? `غيّرت الاسم، أحسنت. بقي آخر الفعل : «${v.m}».` : `أنتبه إلى الشّخص المطلوب : «${v.a}».`),
       "ar-tamma": A("Phrase complète ou incomplète", "Lisez la phrase et arrêtez-vous : attend-on encore quelque chose ?", (v) => v.a === "تامّة" ? "فهمت المعنى كاملًا، ولا أنتظر كلمة أخرى : الجملة تامّة." : "توقّفت الجملة قبل أن أفهم كلّ شيء : أسأل «ماذا؟» أو «أين؟» ولا أجد الجواب. الجملة ناقصة."),
       "ar-iqra": A("Mot qui ne va pas dans la phrase", "Faites-lui relire toute la phrase à voix haute avec le mot choisi.", (v) => `أقرأ الجملة كاملةً بصوت عالٍ : «${v.s}». هل لها معنى؟ الكلمة المناسبة هي «${v.a}».`),
       "ar-nawe": A("Phrase verbale ou nominale", "Une seule chose à regarder : le premier mot. Verbe, ou nom ?", (v) => v.c === 0 ? `أوّل كلمة هي «${v.m}»، وهي فعل : الجملة فعليّة.` : `أوّل كلمة هي «${v.m}»، وهي اسم : الجملة اسميّة.`),
       "ar-tahwil": A("Transformer phrase verbale et nominale", "On échange la place du nom et du verbe, et on garde l'accord fille ou garçon.", (v) => `أبدّل المكان : إذا بدأت الجملة بفعل، أبدأ الآن بالاسم، والعكس. والفعل يوافق الاسم : «${v.a}»`),
       "ar-marbuta": A("ة séparée ou ـة attachée", "Une petite liste à connaître : après د ذ ر ز و ا, rien ne s'attache.", (v) => `الحرف الأخير هو «${v.l}». ${v.a === "ة" ? "هذا الحرف لا يتّصل بما بعده : أكتب ة منفصلة." : "هذا الحرف يتّصل بما بعده : أكتب ـة متّصلة."}`),
-      "ar-ta": A("ت ou ة en fin de mot", "Le truc : s'arrêter sur le mot. Si on entend « h », c'est ة ; si on entend « t », c'est ت.", (v) => ({ "ة": `أقف على آخر الاسم فأسمع «ه» : أكتب ة بنقطتين، «${v.a}».`, "فعل": `هذا فعل : في آخر الفعل أكتب دائمًا ت مفتوحة، «${v.a}».`, "جمع": `هنّ كثيرات : جمع المؤنّث ينتهي بـ«ات»، «${v.a}».`, "مفرد": `واحدة فقط : أكتب ة، «${v.a}». و«ات» للجمع.`, "أصل": `أقف على آخر الكلمة فأسمع «ت» : أكتب ت مفتوحة، «${v.a}».` })[v.t]),
+      "ar-ta": A("ت ou ة en fin de mot", "Le truc : s'arrêter sur le mot. Si on entend « h », c'est ة ; si on entend « t », c'est ت.", (v) => ({ "ة": `أقف على آخر الاسم فأسمع «ه»، وأواصل القراءة فأسمع «ت» : أكتب ة بنقطتين، «${v.a}».`, "فعل": `هذا فعل : في آخر الفعل أكتب دائمًا ت مفتوحة، «${v.a}».`, "جمع": `العدد أكثر من اثنين : جمع المؤنّث ينتهي بـ«ات»، «${v.a}».`, "مفرد": `واحدة فقط : أكتب ة، «${v.a}». و«ات» للجمع.`, "أصل": `أقف على آخر الكلمة فأسمع «ت» : أكتب ت مفتوحة، «${v.a}».` })[v.t]),
       "ar-madd": A("Voyelle longue", "Étirez le mot en le disant : ba-a-ab. Ce qu'on étire s'écrit avec ا, و ou ي ; ce qui est court ne s'écrit pas.", (v) => v.trop ? `أنطق الكلمة ببطء : «${v.a}». الصّوت هنا قصير، فلا أكتب له حرف مدّ.` : `أنطق الكلمة ببطء وأمدّ الصّوت : «${v.a}». الصّوت الطّويل يُكتب بـ ا أو و أو ي.`),
       "ar-madd-nawe": A("Quelle voyelle longue ?", "Trois gestes : bouche ouverte (آ), bouche ronde (أو), sourire (إي).", (v) => `أنطق «${v.w}» ببطء : أسمع صوتًا طويلًا «${["آ", "أو", "إي"][v.c]}»، إذن المدّ ${["بالألف", "بالواو", "بالياء"][v.c]}.`),
-      "ar-dawr": A("Verbe, sujet ou complément", "Toujours les deux mêmes questions : qui l'a fait ? sur quoi ?", (v) => `${v.r ? `«${v.g}» هو ${v.r}. ` : ""}وأنا أبحث عن ${v.cherche}. أسأل : ${ROLE[v.cherche]} «${v.a}».`),
+      "ar-dawr": A("Verbe, sujet ou complément", "Toujours les deux mêmes questions : qui l'a fait ? sur quoi ?", (v) => `${v.r ? `«${v.g}» هو ${v.r}. ` : ""}أبحث عن ${v.cherche}. أسأل : ${ROLE[v.cherche]} «${v.a}».`),
       "ar-ism": A("Masculin, féminin, duel ou pluriel (هذا، الذي…)", "Avec des objets et des photos : un, deux, plusieurs ; garçon, fille.", (v) => `«${v.g}» : ${v.dg}. و«${v.a}» : ${v.da}. أنظر إلى الاسم : مذكّر أم مؤنّث؟ واحد، اثنان أم كثير؟`),
       "ar-alif": A("Lettre qu'on entend et qu'on n'écrit pas", "Quelques mots à photographier avec les yeux : هذا، هذه، ذلك، هكذا، لكن، هؤلاء. Un par jour sur une ardoise.", (v) => `في هذه الكلمة ألف أسمعها ولا أكتبها : «${v.a}». أحفظ صورتها.`),
       "ar-rasm": A("Mot à connaître par cœur", "Regarder, cacher, écrire, vérifier : une minute par mot.", (v) => `أنظر إلى الكلمة جيّدًا، أغطّيها، ثمّ أكتبها : «${v.a}».`),
       "ar-lam": A("Un lâm ou deux (الذي، اللّذان)", "الذي، التي، الذين : un seul lâm. Le duel et اللّاتي en ont deux.", (v) => `الذي، التي، الذين : لام واحدة. اللّذان، اللّتان، اللّاتي : لامان. هنا : «${v.a}».`),
       "ar-rabit": A("Avant, après, pendant", "Mimez les deux actions : laquelle en premier ? Puis on choisit le mot.", (v) => `«${v.a}» : ${RABIT[v.a]}. ${RABIT[v.g] ? `و«${v.g}» : ${RABIT[v.g]}.` : ""}`),
-      "ar-mubtada": A("Trouver le sujet ou l'information de la phrase nominale", "Deux questions : de quoi je parle ? qu'est-ce que j'en dis ?", (v) => v.r ? `أسأل : عمّن أو عمّاذا أتحدّث؟ عن «${v.a}» : هذا هو المبتدأ، وهو في البداية.` : `أسأل : ماذا أقول عن «${v.m}»؟ إنّه «${v.a}» : هذا هو الخبر.`),
+      "ar-mubtada": A("Trouver le sujet ou l'information de la phrase nominale", "Deux questions : de quoi je parle ? qu'est-ce que j'en dis ?", (v) => v.r ? `أسأل : عمّن أو عمّاذا أتحدّث؟ عن «${v.a}» : هذا هو المبتدأ، وهو في البداية.` : `أسأل : ماذا أقول عن «${v.m}»؟ أقول : «${v.a}». هذا هو الخبر.`),
       "ar-khabar": A("Accord de l'information avec le sujet", "Faites-lui compter et regarder : un, deux ou plusieurs ? garçon ou fille ?", (v) => v.m === "الأزهار" ? "الأزهار جمع لأشياء، لا لأشخاص : أصفها كأنّها مفرد مؤنّث، «جميلة»." : `الخبر يتبع المبتدأ : «${v.m}» ${v.t}، إذن «${v.a}».`),
       "ar-irab-ism": A("Voyelles finales de la phrase nominale", "Sans rien devant, le sujet et l'information portent tous les deux la damma.", (v) => `«${v.m}» ${v.role}. في الجملة الاسميّة، المبتدأ والخبر كلاهما مرفوع : آخرهما ضمّة.`),
       "ar-irab-kana": A("Voyelles finales après كان", "Après كان, c'est la fin de la phrase qui change (fatha). Le début garde sa damma.", (v) => `بعد كان وأخواتها : المبتدأ يبقى مرفوعًا، والخبر يصبح منصوبًا. «${v.m}» هو ${v.role}.`),
       "ar-irab-inna": A("Voyelles finales après إنّ", "Après إنّ, c'est l'inverse de كان : le début change (fatha), la fin garde sa damma.", (v) => `بعد إنّ وأخواتها : المبتدأ يصبح منصوبًا، والخبر يبقى مرفوعًا. «${v.m}» هو ${v.role}.`),
       "ar-irab-fi3l": A("Voyelle finale du sujet et du complément", "Celui qui agit porte la damma, ce qui reçoit l'action porte la fatha.", (v) => `«${v.m}» هو ${v.role}، و${v.role} ${NOMCAS[v.c]}.`),
       "ar-kana-inna": A("كان ou إنّ", "Regardez la fin des mots : fatha sur le premier, c'est إنّ ; fatha sur le dernier, c'est كان.", (v) => v.a === "إنّ" ? "أنظر إلى الشّكل : المبتدأ آخره فتحة، والخبر آخره ضمّة. هذا عمل «إنّ»." : "أنظر إلى الشّكل : المبتدأ آخره ضمّة، والخبر آخره فتحة. هذا عمل «كان»."),
-      "ar-kana-jins": A("كان ou كانت", "Garçon ou fille ? Le petit tâ s'ajoute pour le féminin.", (v) => v.a === "كانت" ? "الاسم الذي بعدها مؤنّث : أضيف التّاء، «كانت»." : "الاسم الذي بعدها مذكّر : «كان»، بدون تاء."),
+      "ar-kana-jins": A("كان ou كانت", "Garçon ou fille ? Le petit tâ s'ajoute pour le féminin.", (v) => /ت$/.test(v.a) ? `الاسم الذي بعدها مؤنّث : أضيف التّاء، «${v.a}».` : `الاسم الذي بعدها مذكّر : «${v.a}»، بدون تاء.`),
       "ar-nasikh": A("Sens de إنّ، كأنّ، لعلّ، لكنّ", "Un exemple court pour chacun : كأنّ compare, لعلّ espère, إنّ insiste.", (v) => `«${v.a}» ${NASIKH[v.a]}، و«${v.g}» ${NASIKH[v.g]}.`),
-      "ar-nahy": A("Interdire : لا + verbe", "On part de la forme en « ta- » et on enlève le ن de la fin : تلعبون, لا تلعبوا.", (v) => v.t === "نون" ? `بعد «لا» النّاهية أحذف النّون : «${v.a}»` : v.t === "أمر" ? `بعد «لا» لا أستعمل فعل الأمر، بل المضارع الذي يبدأ بالتّاء : «${v.a}»` : `أخاطب شخصًا أمامي : الفعل يبدأ بالتّاء لا بالياء، «${v.a}»`),
-      "ar-ithbat": A("Affirmer, nier, demander", "Trois indices : un mot de question et ؟ ; un mot de négation لا، لم، ما ; sinon on affirme.", (v) => ["لا أرى أداة نفي ولا أداة استفهام : الجملة تخبرني بشيء، فهي إثبات.", "أرى «لم» أو «ما» أو «لا» : الجملة تقول إنّ الشّيء لم يقع، فهي نفي.", "أرى أداة سؤال وعلامة ؟ : الجملة استفهام."][v.c]),
+      "ar-nahy": A("Interdire : لا + verbe", "On part de la forme en « ta- » et on enlève le ن de la fin : تلعبون, لا تلعبوا.", (v) => v.t === "نون" ? `بعد «لا» النّاهية أحذف النّون : «${v.a}»` : v.t === "أمر" ? `بعد «لا» لا أستعمل فعل الأمر، بل المضارع الذي يبدأ بالتّاء : «${v.a}»` : `عندما أخاطب غيري، الفعل يبدأ بالتّاء لا بالياء، «${v.a}»`),
+      "ar-ithbat": A("Affirmer, nier, demander", "Trois indices : un mot de question et ؟ ; un mot de négation لا، لم، ما ; sinon on affirme.", (v) => ["لا أرى أداة نفي ولا أداة استفهام : الجملة تخبرني بشيء، فهي إثبات.", "أرى «لم» أو «ما» أو «لا» : هذه أدوات نفي، فالجملة نفي.", "أرى أداة سؤال وعلامة ؟ : الجملة استفهام."][v.c]),
       "ar-sual": A("Choisir le mot de la question", "Partez de la réponse : un lieu, c'est أين ; un moment, متى ; un nombre, كم.", (v) => `أبدأ من الجواب : هو يدلّ على ${SUAL[v.a]}، إذن أسأل بـ«${v.a}». و«${v.g}» تسأل عن ${SUAL[v.g]}.`),
       "ar-nafy": A("Choisir لا، لم ou لن", "لا pour maintenant, لم pour hier, لن pour demain. Un geste pour chaque temps aide beaucoup.", (v) => `«لم» مع المضارع لنفي ما مضى، و«لا» لنفي الحاضر، و«لن» لنفي المستقبل : «${v.a}»`),
       "ar-lil": A("لـ devant الـ", "لـ et الـ se rencontrent : le alif disparaît, il reste للـ.", (v) => /^لل/.test(v.a) ? `عندما تدخل «لـ» على «الـ»، تختفي الألف : «${v.a}».` : `«عزيز» ليس فيه «الـ» : أضيف لامًا واحدة فقط، «${v.a}».`),
       "ar-hamza": A("Hamza au début du verbe", "On met « و » devant : si le « a » disparaît (واستمع), pas de hamza ; s'il s'entend encore (وأكل), hamza.", (v) => /^أ/.test(v.a) ? `أضع «و» قبل الكلمة : «و${v.a}». ما زلت أسمع الهمزة، إذن أكتب أ.` : `أضع «و» قبل الكلمة : «و${v.a}». لا أسمع الهمزة، إذن أكتب ا بدون همزة.`)
     };
     const typo = (g, a) => nues(g).includes("ا") && !nues(a).includes("ا") || /^ه[اٰ]/.test(g) || /^ذا/.test(g) || /^لا/.test(g);
-    const rasm = (g, it) => TAMAM[g] && TAMAM[it.a] ? ism(g, it) : /^ال?ل/.test(nues(it.a)) && /^(ا?ل)/.test(nues(g).replace(/^أ/, "ا")) && !/^لك|^لا/.test(nues(it.a)) ? { id: "ar-lam", a: it.a } : typo(g, it.a) && /^(هذا|هذه|هذان|هؤلاء|ذلك|هكذا|لكنّ|لكن)$/.test(it.a) ? { id: "ar-alif", a: it.a } : { id: "ar-rasm", a: it.a };
+    const rasm = (g, it) => TAMAM[g] && TAMAM[it.a] ? ism(g, it) : /^ال?ل/.test(nues(it.a)) && /^(ا?ل)/.test(nues(g).replace(/^أ/, "ا")) && !/^لك|^لا/.test(nues(it.a)) ? { id: "ar-lam", a: it.a } : typo(g, it.a) && nues(g) !== nues(it.a) + "ا" && /^(هذا|هذه|هذان|هؤلاء|ذلك|هكذا|لكنّ|لكن)$/.test(it.a) ? { id: "ar-alif", a: it.a } : { id: "ar-rasm", a: it.a };
     const madd = (g, it) => ({ id: "ar-madd", a: it.a, trop: nues(g).length > nues(it.a).length });
     const IRAB_ISM = ["المبتدأ", "الخبر"];
     const DET2 = {
       /* français */
-      "f1-phrase": (g, it, ex) => ex.niv === 1 || it.opts.includes("?") ? { id: "fr-ponct", a: it.a } : mots(petit2(g)).join() === mots(petit2(it.a)).join() ? { id: "fr-bords" } : { id: "fr-ordre" },
+      "f1-phrase": (g, it, ex) => ex.niv === 1 || it.opts.includes("?") ? { id: "fr-ponct", a: it.a } : mots2(petit2(g)).join() === mots2(petit2(it.a)).join() ? { id: "fr-bords" } : { id: "fr-ordre" },
       "f1-verbe": (g, it, ex) => /→/.test(it.q) && ex.type === "choice" && ex.niv === 1 ? { id: "fr-verbe", g } : { id: "fr-infinitif", a: Array.isArray(it.a) ? it.a[0] : it.a },
-      "f1-sujet": (g, it, ex) => it.opts.includes("Ils") ? { id: "fr-pronom", a: it.a } : ex.niv === 1 ? { id: "fr-sujet", a: it.a } : { id: "fr-accord-sujet", a: it.a, p: /ons$/.test(it.a) ? "nous" : /(ent|ont)$/.test(it.a) ? "ils ou elles" : /s$/.test(it.a) ? "tu" : "il ou elle" },
+      "f1-sujet": (g, it, ex) => it.opts.includes("Ils") ? { id: "fr-pronom", a: it.a } : ex.niv === 1 ? { id: "fr-sujet", a: it.a } : { id: "fr-accord-sujet", a: it.a, seul: /^(Tu|Je|Nous|Vous|Il|Elle|Ils|Elles) …/.test(it.q), p: /ons$/.test(it.a) ? "nous" : /(ent|ont)$/.test(it.a) ? "ils ou elles" : /s$/.test(it.a) ? "tu" : "il ou elle" },
       "f1-nom": (g, it, ex) => ex.type === "choice" ? { id: "fr-determinant", a: it.a } : ex.cats.length === 2 ? { id: "fr-nom-propre", w: it.w, c: it.c } : { id: "fr-nature", w: it.w, c: it.c },
       "f1-alphabet": (g, it) => /comprendre/.test(it.q) ? { id: "fr-dico", a: it.a } : { id: "fr-alphabet" },
       "f1-homophones": homophone,
@@ -2246,35 +3509,35 @@
       "f3-homophones": homophone,
       "f-gn": (g, it, ex) => {
         const e = accord(g, it.a);
-        return e && ex.type === "repair" && e.id === "fr-genre" && mots(it.s).length !== mots(g).length ? null : e;
+        return e && ex.type === "repair" && e.id === "fr-genre" && mots2(it.s).length !== mots2(g).length ? null : e;
       },
       "f-familles": famille,
       "f-synonymes": sens2,
       "f3-mots": (g, it, ex) => /intrus/.test(it.q) ? famille(g, it) : ex.niv === 1 ? sens2(g, it, ex) : /^Le contraire/.test(it.q) ? { id: "fr-prefixe", g, a: it.a } : null,
-      "f3-temps": (g, it, ex) => ex.type === "classify" ? { id: "fr-temps", w: it.w, c: it.c, t: TEMPS[it.c], mot: ex.niv === 1 } : { id: "fr-temps", mot: 1, w: it.q.split(/[,…]/)[0].trim(), t: TEMPS[TEMPS_DE(it.q)] },
+      "f3-temps": (g, it, ex) => /^Ce matin/.test(it.q) ? null : ex.type === "classify" ? { id: "fr-temps", w: it.w, c: it.c, t: TEMPS[it.c], mot: ex.niv === 1 } : { id: "fr-temps", mot: 1, w: it.q.split(/[,…]/)[0].trim(), t: TEMPS[TEMPS_DE(it.q)] },
       "f3-complements": () => ({ id: "fr-complement" }),
       /* arabe */
       "a1-madi": (g, it) => {
         if (!FIN_MADI[g]) return null;
-        const v = mots(it.q.replace("…", ""))[0], f = FIN_MADI[it.a];
+        const v = mots2(it.q.replace("…", ""))[0], f = FIN_MADI[it.a];
         return v.endsWith(f) ? { id: "ar-damir", g, v, f: v.slice(0, -f.length) + FIN_MADI[g] } : null;
       },
       "a1-mukhatab": (g, it) => {
-        const [v, n] = mots(it.a), [w, m] = mots(g);
+        const [v, n] = mots2(it.a), [w, m] = mots2(g);
         return { id: "ar-kol-jumla", a: it.a, t: v === w ? "اسم" : n === m ? "فعل" : "", m: v === w ? n : v };
       },
       "a1-jumla": (g, it) => it.opts.includes("تامّة") ? { id: "ar-tamma", a: it.a } : { id: "ar-iqra", s: remplir(it.q, g).replace(/\.$/, ""), a: it.a },
-      "a1-nawaa": (g, it, ex) => ex.type === "classify" ? { id: "ar-nawe", c: it.c, m: mots(it.w)[0] } : { id: "ar-tahwil", a: it.a },
+      "a1-nawaa": (g, it, ex) => ex.type === "classify" ? { id: "ar-nawe", c: it.c, m: mots2(it.w)[0] } : { id: "ar-tahwil", a: it.a },
       "a1-marbuta": (g, it) => /^(ة|ـ+ة)$/.test(it.a) ? { id: "ar-marbuta", a: it.a, l: it.q.replace(/[…\s]/g, "").slice(-1) === "ّ" ? it.q.replace(/[…\sّ]/g, "").slice(-1) : it.q.replace(/[…\s]/g, "").slice(-1) } : marbuta(g, it.a),
       "a1-madd": (g, it, ex) => ex.type === "classify" ? { id: "ar-madd-nawe", w: it.w, c: it.c } : ex.niv === 2 ? madd(g, it) : null,
       "a-filiya": role,
       "a-ichara": (g, it, ex) => ex.niv === 3 ? rasm(g, it) : ism(g, it),
       "a-mawsoul": (g, it, ex) => ex.niv === 3 ? rasm(g, it) : ism(g, it),
       "a3-rasm": (g, it, ex) => ex.niv === 1 ? rasm(g, it) : ex.niv === 2 ? { id: "ar-lil", a: it.a } : { id: "ar-hamza", a: it.a },
-      "a-ta": (g, it, ex) => ex.type === "classify" ? { id: "ar-ta", a: it.w, t: ["فعل", "ة", "جمع"][it.c] } : it.a === "ة" ? { id: "ar-ta", a: it.q.replace("…", "ة"), t: "ة" } : it.a === "ت" ? { id: "ar-ta", a: mots(it.q)[0].replace("…", "ت"), t: "فعل" } : marbuta(g, it.a),
+      "a-ta": (g, it, ex) => ex.type === "classify" ? { id: "ar-ta", a: it.w, t: ["فعل", "ة", "جمع"][it.c] } : it.a === "ة" ? { id: "ar-ta", a: it.q.replace("…", "ة"), t: "ة" } : it.a === "ت" ? { id: "ar-ta", a: mots2(it.q)[0].replace("…", "ت"), t: "فعل" } : marbuta(g, it.a),
       "a-rawabit": (g, it) => RABIT[it.a] ? { id: "ar-rabit", a: it.a, g } : null,
-      "a3-mubtada": (g, it, ex) => ex.niv === 1 ? { id: "ar-mubtada", a: it.a, r: /المبتدأ هو/.test(it.q), m: mots(it.q)[0] } : ex.niv === 2 ? { id: "ar-khabar", a: it.a, m: mots(it.q)[0], t: accordKhabar(it.a) } : irab(g, it.a, "ar-irab-ism", ["هو المبتدأ", "هو الخبر"]),
-      "a3-kana": (g, it, ex) => ex.niv === 1 ? { id: "ar-kana-jins", a: it.a } : ex.niv === 2 ? { id: "ar-irab-kana", m: it.a, role: "الخبر" } : mots(g)[0] !== mots(it.a)[0] && nues(mots(g).slice(1).join()) === nues(mots(it.a).slice(1).join()) && mots(g).slice(1).join() === mots(it.a).slice(1).join() ? { id: "ar-kana-jins", a: /ت$/.test(mots(it.a)[0]) ? "كانت" : "كان" } : irab(mots(g).slice(1).join(" "), mots(it.a).slice(1).join(" "), "ar-irab-kana", IRAB_ISM),
+      "a3-mubtada": (g, it, ex) => ex.niv === 1 ? { id: "ar-mubtada", a: it.a, r: /المبتدأ هو/.test(it.q), m: mots2(it.q)[0] } : ex.niv === 2 ? { id: "ar-khabar", a: it.a, m: mots2(it.q)[0], t: accordKhabar(it.a) } : irab(g, it.a, "ar-irab-ism", ["هو المبتدأ", "هو الخبر"]),
+      "a3-kana": (g, it, ex) => ex.niv === 1 ? { id: "ar-kana-jins", a: it.a } : ex.niv === 2 ? { id: "ar-irab-kana", m: it.a, role: "الخبر" } : mots2(g)[0] !== mots2(it.a)[0] && nues(mots2(g).slice(1).join()) === nues(mots2(it.a).slice(1).join()) && mots2(g).slice(1).join() === mots2(it.a).slice(1).join() ? { id: "ar-kana-jins", a: mots2(it.a)[0] } : irab(mots2(g).slice(1).join(" "), mots2(it.a).slice(1).join(" "), "ar-irab-kana", IRAB_ISM),
       "a3-inna": (g, it, ex) => ex.niv === 1 ? { id: "ar-irab-inna", m: it.a, role: "المبتدأ" } : ex.niv === 2 ? { id: "ar-kana-inna", a: it.a } : { id: "ar-nasikh", a: it.a, g },
       "a3-amr": (g, it) => quiAmr(g) && quiAmr(it.a) ? { id: "ar-pronom", f: g, qui: quiAmr(g), p: quiAmr(it.a), a: it.a } : null,
       "a3-nahy": (g, it) => ({ id: "ar-nahy", a: it.a, t: /لا ا/.test(g) ? "أمر" : /لا ي/.test(g) ? "ياء" : "نون" }),
@@ -2423,34 +3686,34 @@
     function mesures(g, it) {
       const cible = it.suffix;
       if (!U[cible]) return null;
-      const T2 = quantites(it.q, cible);
-      if (!T2.length) return null;
-      const som = T2.reduce((s, t) => s + val(t), 0);
+      const quants = quantites(it.q, cible);
+      if (!quants.length) return null;
+      const som = quants.reduce((s, t) => s + val(t), 0);
       if (som === it.a) {
-        if (T2.length === 1) {
-          const t = T2[0];
+        if (quants.length === 1) {
+          const t = quants[0];
           if (t.demi) return t.f !== 1 && [t.f, t.f / t.div * 10, t.f / t.div / 10].includes(g) ? { id: "mes-demi", t: t.demi, n: t.f, u: cible, a: it.a } : null;
           return P10.some((k) => g * k === it.a || g === it.a * k) || g === t.n ? idU(t, cible) : null;
         }
-        const colle = T2.find((x) => x.f !== 1);
-        if (colle && T2.length > 1 && String(g) === T2.map((t) => t.n).join("")) return { id: "mes-mele", n: colle.n, u: colle.u, c: cible, v: val(colle) };
-        for (const t of T2) {
+        const colle = quants.find((x) => x.f !== 1);
+        if (colle && quants.length > 1 && String(g) === quants.map((t) => t.n).join("")) return { id: "mes-mele", n: colle.n, u: colle.u, c: cible, v: val(colle) };
+        for (const t of quants) {
           const r = som - val(t);
           if (t.f !== 1 && !t.demi && g === r + t.n) return { id: "mes-mele", n: t.n, u: t.u, c: cible, v: val(t) };
           if (t.f !== 1 && P10.some((k) => g === r + val(t) * k || g === r + val(t) / k)) return t.demi ? { id: "mes-demi", t: t.demi, n: t.f, u: cible, a: val(t) } : idU(t, cible);
           if (g === r && r) return { id: "mes-oubli", n: t.demi || t.n, u: t.demi ? "" : t.u, v: val(t), c: cible };
         }
-        if (colle && g === T2.reduce((s, t) => s + t.n, 0)) {
+        if (colle && g === quants.reduce((s, t) => s + t.n, 0)) {
           const t = colle;
           return { id: "mes-mele", n: t.n, u: t.u, c: cible, v: val(t) };
         }
-        return T2.length === 2 ? sansSigne(operation2(Math.max(val(T2[0]), val(T2[1])), "+", Math.min(val(T2[0]), val(T2[1])), g), "+") : null;
+        return quants.length === 2 ? sansSigne2(operation2(Math.max(val(quants[0]), val(quants[1])), "+", Math.min(val(quants[0]), val(quants[1])), g), "+") : null;
       }
-      if (T2.length === 2) {
-        const [x, y] = val(T2[0]) > val(T2[1]) ? T2 : [T2[1], T2[0]];
+      if (quants.length === 2) {
+        const [x, y] = val(quants[0]) > val(quants[1]) ? quants : [quants[1], quants[0]];
         if (val(x) - val(y) !== it.a) return null;
         if (x.f !== 1 && P10.some((k) => g === val(x) / k - val(y) || g === val(x) * k - val(y))) return idU(x, cible);
-        return complement(val(y), val(x), g) || sansSigne(operation2(val(x), "-", val(y), g), "-");
+        return complement(val(y), val(x), g) || sansSigne2(operation2(val(x), "-", val(y), g), "-");
       }
       return null;
     }
@@ -2466,13 +3729,13 @@
     };
     const faire = { "+": (x, y) => x + y, "-": (x, y) => Math.abs(x - y), "×": (x, y) => x * y };
     const enonce = (ex, it) => nombres(ex.consigne).length > 1 || ex.kind === "defi" && nombres(it.q).length > 1 && /[\u0620-\u06FF]{3}/.test(it.q);
-    const sansSigne = (e, op) => !e ? null : e.id === "signe" ? { id: "pb-operation", op } : e.id === "compense" ? null : e;
+    const sansSigne2 = (e, op) => !e ? null : e.id === "signe" ? { id: "pb-operation", op } : e.id === "compense" ? null : e;
     function probleme(g, it, ex, ans) {
       const k = (ex.items || []).indexOf(it), N2 = [...new Set(nombres(String(ex.consigne || "").replace(/[①-⑳]/g, "")).concat(nombres(it.q.replace(/[①-⑳]/g, ""))))].filter((n) => n > 0), R = (ex.items || []).slice(0, Math.max(k, 0)).filter((x) => typeof x.a === "number");
       if (N2.length + R.length < 2) return null;
-      const V2 = R.map((x) => x.a), autre = (ex.items || []).find((x) => x !== it && x.a === g && x.a !== it.a);
+      const V3 = R.map((x) => x.a), autre = (ex.items || []).find((x) => x !== it && x.a === g && x.a !== it.a);
       let e = null;
-      const pool = V2.slice().reverse().concat(N2), chercher = () => {
+      const pool = V3.slice().reverse().concat(N2), chercher = () => {
         for (const x of pool) for (const op of ["-", "+", "×"]) for (const y of pool) if ((x !== y || op === "+") && x >= y && faire[op](x, y) === it.a && y > (op === "×" ? 1 : 0)) return [x, op, y];
         return null;
       };
@@ -2485,13 +3748,13 @@
       if (e) {
         const [x, op, y] = e;
         if (ans && R.length) for (const z of [x, y]) {
-          const j = V2.indexOf(z), d = j >= 0 ? O.nombre(ans[j]) : null;
+          const j = V3.indexOf(z), d = j >= 0 ? O.nombre(ans[j]) : null;
           if (d != null && d !== z && faire[op](z === x ? d : x, z === y ? d : y) === g) return { id: "pb-suite" };
         }
         if (autre) return { id: "pb-etape", q: autre.q };
         for (const o of ["+", "-", "×"]) if (o !== op && y > 1 && faire[o](x, y) === g) return { id: "pb-operation", op };
         if (N2.includes(g)) return { id: "pb-donnee", g };
-        return (op === "-" ? complement(y, x, g) : null) || (op !== "×" || y < 10 || x < 10 ? sansSigne(operation2(x, op, y, g), op) : P10.some((p) => g * p === it.a || g === it.a * p) ? { id: "zeros" } : null);
+        return (op === "-" ? complement(y, x, g) : null) || (op !== "×" || y < 10 || x < 10 ? sansSigne2(operation2(x, op, y, g), op) : P10.some((p) => g * p === it.a || g === it.a * p) ? { id: "zeros" } : null);
       }
       return autre ? { id: "pb-etape", q: autre.q } : N2.includes(g) ? { id: "pb-donnee", g } : null;
     }
@@ -2537,45 +3800,45 @@
     const CHOIX_POLY = { "مثلّث": ["ثلاثة", 3], "رباعيّ أضلاع": ["أربعة", 4], "خماسيّ أضلاع": ["خمسة", 5], "سداسيّ أضلاع": ["ستّة", 6] };
     const OPS = { "+": "أجمع : كلمات «في الجملة» و«معًا» و«أصبح معه» تدلّ على الجمع.", "-": "أطرح : «كم بقي؟» و«كم ينقص؟» و«ما الفرق؟» و«المال المُرجَع» تدلّ على الطّرح.", "×": "أضرب : نفس العدد يتكرّر عدّة مرّات (ثمن الواحد، وعدد الأشياء)." };
     const CAT2 = {
-      "mes-rang": { nom: "Nombre de crans entre deux unités", conseil: "Faites-lui dire la suite des unités en montrant les marches (m, dm, cm) : une marche, c'est × 10 ; deux marches, × 100.", ar: (v) => `أعدّ الدّرجات بين الوحدتين : ${v.S.join(" ← ")}. كلّ درجة تساوي 10 مرّات، إذن 1 ${v.G} = {${v.f}} ${v.P}.` },
-      "mes-demi": { nom: "Moitié d'une unité", conseil: "Montrez-le sur un mètre ruban : le mètre entier, puis plié en deux. Combien de centimètres ?", ar: (v) => v.t === "نصف" ? `الوحدة الكاملة تساوي {${v.n}} ${v.u}، ونصفها {${v.a}} ${v.u}.` : `الوحدة الكاملة تساوي {${v.n}} ${v.u}. إذن ${v.t} = {${v.a}} ${v.u}.` },
-      "mes-mele": { nom: "Unités différentes additionnées", conseil: "Avant tout calcul, @il écrit la même unité partout. On n'ajoute pas des mètres et des centimètres, comme on n'ajoute pas des dinars et des millimes.", ar: (v) => `أحوّل قبل أن أجمع : {${v.n}} ${v.u} = {${v.v}} ${v.c}.` },
-      "mes-oubli": { nom: "Une partie de la mesure oubliée", conseil: "Faites-lui barrer chaque nombre de la question une fois qu'il l'a utilisé : @il voit ce qui reste.", ar: (v) => `بقي جزء لم أحسبه : ${typeof v.n === "number" ? `{${v.n}}` : v.n} ${v.u}${v.v !== v.n ? `، أي {${v.v}} ${v.c}` : ""}.` },
-      "mon-1000": { nom: "Dinar et millimes", conseil: "Jouez à la marchande : 1 dinar, c'est 10 pièces de 100 millimes, donc 1 000 millimes. Faites-lui compter les zéros.", ar: (v) => v.demi ? "دينار كامل = {1000} مي، ونصف دينار = {500} مي." : `1 د = {1000} مي : ثلاثة أصفار.${v.n > 1 ? ` إذن {${v.n}} د = {${v.n * 1e3}} مي.` : ""}` },
-      "mon-piece": { nom: "Le moins de pièces possible", conseil: "Avec de vraies pièces : @il commence toujours par la plus grande qui ne dépasse pas le prix.", ar: (v) => `أبدأ بأكبر قطعة : ${v.L.map(([n, p]) => `${n} من {${p}}`).join("، ثمّ ")}.` },
-      "mon-valeur": { nom: "Compter les pièces au lieu de leur valeur", conseil: "Faites-lui écrire la valeur sous chaque groupe de pièces avant d'additionner.", ar: () => "لا أعدّ القطع فقط : أحسب قيمة كلّ مجموعة، ثمّ أجمع القيم." },
-      "pb-etape": { nom: "Réponse à une autre question du problème", conseil: "Avant de calculer, faites-lui redire la question avec ses mots : qu'est-ce qu'on cherche ici ?", ar: (v) => `هذا العدد جواب سؤال آخر : «${v.q.replace(/[؟:]\s*$/, "")}». أعيد قراءة هذا السّؤال.` },
-      "pb-suite": { nom: "Bon raisonnement, avec un nombre à reprendre avant", conseil: "Le raisonnement est bon ! Seule l'étape d'avant est à recalculer. Dites-le lui, c'est important.", ar: () => "طريقتي صحيحة 👍 أصلح جواب الخطوة السّابقة، ثمّ أعيد نفس الحساب." },
-      "pb-operation": { nom: "Choix de l'opération dans un problème", conseil: "Faites-lui jouer la scène avec des objets : est-ce qu'on ajoute, est-ce qu'on enlève, est-ce qu'on répète le même nombre ?", ar: (v) => OPS[v.op] },
-      "pb-donnee": { nom: "Un nombre de l'énoncé donné comme réponse", conseil: "Faites-lui surligner ce qu'on sait dans une couleur, et ce qu'on cherche dans une autre.", ar: (v) => `{${v.g}} مكتوب في المسألة : هو معطى أستعمله في الحساب، وليس الجواب.` },
-      "geo-couple": { nom: "Lettre et chiffre échangés sur le quadrillage", conseil: "Répétez l'ordre avec le geste : d'abord je glisse le doigt en bas pour la lettre, ensuite je monte pour le chiffre.", ar: () => "الحرف أوّلًا : أنزل من النّقطة إلى الأسفل لأقرأه. ثمّ أذهب إلى الجانب لأقرأ الرّقم." },
-      "geo-voisin": { nom: "Nœud voisin sur le quadrillage", conseil: "Faites-lui suivre la ligne du doigt, du point jusqu'au bord, sans changer de ligne.", ar: () => "أتبع الخطّ بإصبعي من النّقطة إلى الحافة، دون أن أنتقل إلى خطّ مجاور." },
-      "geo-fleche": { nom: "Sens des flèches", conseil: "Faites-lui dire chaque flèche à voix haute en bougeant le doigt : à droite, en haut.", ar: () => `أقول كلّ سهم بصوت عالٍ وأحرّك إصبعي : ${X2("→")} إلى اليمين، ${X2("←")} إلى اليسار، ${X2("↑")} إلى الأعلى، ${X2("↓")} إلى الأسفل.` },
-      "geo-depart": { nom: "Point de départ donné comme arrivée", conseil: "Posez un pion sur le point et déplacez-le vraiment : où est-il à la fin ?", ar: () => "هذه نقطة الانطلاق. أتبع السّهمين، خطوةً لكلّ سهم، لأعرف أين تصل." },
-      "geo-noeuds": { nom: "Compter les points au lieu des pas", conseil: "Faites-lui poser le doigt sur le départ sans rien dire, puis compter à chaque pas.", ar: () => "أضع إصبعي على ● ولا أعدّه. أعدّ خطوة واحدة كلّما انتقلت إلى العقدة الموالية، حتّى □." },
-      "geo-envers": { nom: "Chemin décrit à l'envers", conseil: "Faites-lui toujours montrer d'abord le départ (le rond), puis l'arrivée (le carré).", ar: () => "أنطلق من ● لا من □. أضع إصبعي على الدّائرة وأصف كلّ خطوة." },
-      "geo-ordre": { nom: "Ordre des flèches d'un chemin", conseil: "@Il décrit le chemin pas à pas, en cochant chaque flèche.", ar: () => "الأسهم صحيحة، لكنّ ترتيبها مهمّ : أتقدّم خطوةً خطوة، وأشير إلى كلّ سهم." },
-      "geo-equivalent": { nom: "Chemins de même longueur", conseil: "Deux chemins peuvent avoir des formes différentes et la même longueur : on compte les pas.", ar: () => "لا أنظر إلى الشّكل : أعدّ خطوات المسلك الأوّل، ثمّ خطوات الثّاني، وأقارن العددين." },
-      "geo-cotes": { nom: "Compter les côtés d'une figure", conseil: "Faites-lui poser un doigt sur le premier côté, et ne plus le bouger pendant qu'il compte avec l'autre main.", ar: () => "أضع علامة على الضّلع الأوّل، ثمّ أدور حول الشّكل وأعدّ حتّى أرجع إلى العلامة." },
-      "geo-nom": { nom: "Nom d'une figure selon ses côtés", conseil: "Le nom contient le nombre : خماسيّ vient de خمسة, سداسيّ de ستّة. Un doigt par côté.", ar: (v) => `«${v.d}» له ${v.nd} أضلاع. أعدّ أضلاع هذا الشّكل، ثمّ أبحث عن الاسم المناسب : ${Object.entries(CHOIX_POLY).map(([k, [, n]]) => `${n} ${k.split(" ")[0]}`).join("، ")}.` },
-      "geo-angle": { nom: "Droit, aigu ou obtus", conseil: "Avec le coin d'une feuille : plus fermé que le coin, c'est aigu ; plus ouvert, c'est obtus.", ar: (v) => v.a === "زاوية قائمة" || v.a === "نعم" ? "أضع ركن ورقة على الزّاوية : الفتحتان متطابقتان، إذن هي قائمة، حتّى لو كانت مائلة." : v.a === "زاوية حادّة" ? "أضع ركن ورقة على الزّاوية : فتحتها أصغر من الرّكن، إذن هي حادّة." : v.a === "زاوية منفرجة" ? "أضع ركن ورقة على الزّاوية : فتحتها أكبر من الرّكن، إذن هي منفرجة." : "أضع ركن ورقة على الزّاوية : الفتحتان غير متطابقتين، إذن ليست قائمة." },
-      "geo-carre": { nom: "Carré ou rectangle", conseil: "Faites-lui comparer deux côtés qui se touchent : même longueur, c'est un carré.", ar: (v) => v.x === v.y ? `أقارن ضلعين متجاورين : {${v.x}} و{${v.y}}. الأضلاع كلّها متساوية : هذا مربّع.` : `أقارن ضلعين متجاورين : {${v.x}} و{${v.y}}. الطّول والعرض مختلفان : ليس مربّعًا.` },
-      "geo-cotes-egaux": { nom: "Côtés égaux du carré et du rectangle", conseil: "Pliez une feuille en deux : les côtés qui se font face tombent l'un sur l'autre.", ar: () => "في المستطيل، الضّلعان المتقابلان متساويان. وفي المربّع، كلّ الأضلاع متساوية." },
-      "per-demi": { nom: "Demi-tour au lieu du tour complet", conseil: "Faites-lui suivre le bord du doigt jusqu'à revenir au départ : combien de côtés touchés ? Quatre.", ar: (v) => `${X2(`{${v.L}} + {${v.l}} = {${v.L + v.l}}`)} هو نصف الدّورة : طول واحد وعرض واحد. أضرب في 2 لأكمل الدّورة.` },
-      "per-oubli": { nom: "Un côté oublié ou compté en trop", conseil: "@Il coche chaque côté sur le dessin au moment où il l'ajoute.", ar: () => "أضع علامة على كلّ ضلع عندما أجمعه، حتّى أعود إلى نقطة البداية." },
-      "per-aire": { nom: "Côtés multipliés entre eux", conseil: "Le périmètre est une longueur, comme une ficelle posée sur le bord : on additionne les côtés.", ar: () => "المحيط هو طول الدّورة حول الشّكل، كخيط أضعه على الحافة : أجمع الأضلاع، ولا أضرب الطّول في العرض." },
-      "per-fois": { nom: "Ajouter au lieu de répéter le côté", conseil: "Faites-lui écrire l'addition complète une fois : 6 + 6 + 6 + 6, puis 4 fois 6.", ar: (v) => `الشّكل له ${v.n} أضلاع، وكلّ ضلع طوله {${v.c}}. العدد {${v.c}} يتكرّر ${v.n} مرّات، أي ${X2(`${v.n} × {${v.c}}`)}.` },
-      "per-cote": { nom: "Du périmètre au côté", conseil: "Remontez le chemin : le tour fait 24, il y a 4 côtés égaux, donc combien pour un seul ?", ar: (v) => `الدّورة كاملة {${v.p}}، وفيها ${v.n} أضلاع متساوية. أبحث عن العدد الذي أكرّره ${v.n} مرّات فأجد {${v.p}}.` },
-      "per-retour": { nom: "Du périmètre à la largeur", conseil: "En deux temps : la moitié du tour, c'est une longueur et une largeur ensemble.", ar: (v) => `نصف الدّورة هو طول وعرض معًا : {${v.p / 2}}. ثمّ أطرح الطّول {${v.L}} لأجد العرض.` },
-      "per-manque": { nom: "Côté qui manque dans un triangle", conseil: "@Il additionne les deux côtés connus, puis cherche ce qui manque pour arriver au périmètre.", ar: (v) => `أجمع الضّلعين المعروفين : ${X2(`{${v.x}} + {${v.y}} = {${v.x + v.y}}`)}، ثمّ أبحث عمّا ينقص لأصل إلى {${v.p}}.` },
-      "per-tours": { nom: "Nombre de tours oublié", conseil: "Faites-lui surligner « deux tours » dans la question.", ar: () => "هذا طول دورة واحدة. أجري دورتين : أضرب في 2." },
-      "per-porte": { nom: "Ouverture oubliée dans une clôture", conseil: "Dessinez le jardin avec sa porte : là, pas de clôture.", ar: (v) => `لا يوجد سياج مكان الباب : أحسب المحيط، ثمّ أطرح {${v.b}} م.` },
-      "dur-jours": { nom: "Jours, semaines, mois : les nombres à connaître", conseil: "Un calendrier accroché dans la cuisine suffit : 7 jours, 12 mois, et on compte les semaines ensemble.", ar: () => "أحفظ هذه الأعداد : الأسبوع 7 أيّام، واليوم 24 ساعة، والسّنة 12 شهرًا." },
-      "dur-suite": { nom: "Suite des jours et des mois", conseil: "Récitez la suite en marchant, un pas par jour ou par mois, en partant de n'importe lequel.", ar: (v) => `أقول السّلسلة بالتّرتيب : ${v.L.join("، ")}.` },
-      "heure-aiguilles": { nom: "Petite et grande aiguilles échangées", conseil: "La petite aiguille dit l'heure, la grande dit les minutes : faites-la lui montrer avant de lire.", ar: () => "العقرب الصّغير الأحمر يدلّ على السّاعة، والعقرب الكبير الأزرق يدلّ على الدّقائق. أبدأ دائمًا بالصّغير." },
-      "heure-suivante": { nom: "Heure voisine lue sur la petite aiguille", conseil: "Entre 5 et 6, on est encore à 5 heures : l'heure ne change qu'en arrivant sur le 6.", ar: () => "العقرب الصّغير بين رقمين : السّاعة هي الرّقم الذي تركه، لا الرّقم الذي يقترب منه. ومع «إلّا ربع» فقط أقول الرّقم الموالي." },
-      "heure-juste": { nom: "Heure juste : petite aiguille mal lue", conseil: "Faites-lui suivre la petite aiguille du doigt jusqu'au chiffre.", ar: () => "العقرب الكبير على 12 : السّاعة تمامًا. أتبع العقرب الصّغير الأحمر بإصبعي إلى الرّقم الذي يشير إليه." },
-      "heure-minutes": { nom: "Minutes mal lues sur la grande aiguille", conseil: "Comptez de 5 en 5 à partir du 12, en suivant les chiffres.", ar: () => `أعدّ من 12 خمسةً خمسة : 1 هو 5 دقائق، 2 هو 10، 3 هو 15 (الرّبع)، 6 هو 30 (النّصف)، 9 هو إلّا ربع.` }
+      "mes-rang": { nom: T("Nombre de crans entre deux unités"), conseil: T("Faites-lui dire la suite des unités en montrant les marches (m, dm, cm) : une marche, c'est × 10 ; deux marches, × 100."), ar: (v) => `أعدّ الدّرجات بين الوحدتين : ${v.S.join(" ← ")}. كلّ درجة تساوي 10 مرّات، إذن 1 ${v.G} = {${v.f}} ${v.P}.` },
+      "mes-demi": { nom: T("Moitié d'une unité"), conseil: T("Montrez-le sur un mètre ruban : le mètre entier, puis plié en deux. Combien de centimètres ?"), ar: (v) => v.t === "نصف" ? `الوحدة الكاملة تساوي {${v.n}} ${v.u}، ونصفها {${v.a}} ${v.u}.` : `الوحدة الكاملة تساوي {${v.n}} ${v.u}. إذن ${v.t} = {${v.a}} ${v.u}.` },
+      "mes-mele": { nom: T("Unités différentes additionnées"), conseil: T("Avant tout calcul, @il écrit la même unité partout. On n'ajoute pas des mètres et des centimètres, comme on n'ajoute pas des dinars et des millimes."), ar: (v) => `أحوّل قبل أن أجمع : {${v.n}} ${v.u} = {${v.v}} ${v.c}.` },
+      "mes-oubli": { nom: T("Une partie de la mesure oubliée"), conseil: T("Faites-lui barrer chaque nombre de la question une fois qu'il l'a utilisé : @il voit ce qui reste."), ar: (v) => `بقي جزء لم أحسبه : ${typeof v.n === "number" ? `{${v.n}}` : v.n} ${v.u}${v.v !== v.n ? `، أي {${v.v}} ${v.c}` : ""}.` },
+      "mon-1000": { nom: T("Dinar et millimes"), conseil: T("Jouez à la marchande : 1 dinar, c'est 10 pièces de 100 millimes, donc 1 000 millimes. Faites-lui compter les zéros."), ar: (v) => v.demi ? "دينار كامل = {1000} مي، ونصف دينار = {500} مي." : `1 د = {1000} مي : ثلاثة أصفار.${v.n > 1 ? ` إذن {${v.n}} د = {${v.n * 1e3}} مي.` : ""}` },
+      "mon-piece": { nom: T("Le moins de pièces possible"), conseil: T("Avec de vraies pièces : @il commence toujours par la plus grande qui ne dépasse pas le prix."), ar: (v) => `أبدأ بأكبر قطعة : ${v.L.map(([n, p]) => `${n} من {${p}}`).join("، ثمّ ")}.` },
+      "mon-valeur": { nom: T("Compter les pièces au lieu de leur valeur"), conseil: T("Faites-lui écrire la valeur sous chaque groupe de pièces avant d'additionner."), ar: () => "لا أعدّ القطع فقط : أحسب قيمة كلّ مجموعة، ثمّ أجمع القيم." },
+      "pb-etape": { nom: T("Réponse à une autre question du problème"), conseil: T("Avant de calculer, faites-lui redire la question avec ses mots : qu'est-ce qu'on cherche ici ?"), ar: (v) => `هذا العدد جواب سؤال آخر : «${v.q.replace(/[؟:]\s*$/, "")}». أعيد قراءة هذا السّؤال.` },
+      "pb-suite": { nom: T("Bon raisonnement, avec un nombre à reprendre avant"), conseil: T("Le raisonnement est bon ! Seule l'étape d'avant est à recalculer. Dites-le lui, c'est important."), ar: () => "طريقتي صحيحة 👍 أصلح جواب الخطوة السّابقة، ثمّ أعيد نفس الحساب." },
+      "pb-operation": { nom: T("Choix de l'opération dans un problème"), conseil: T("Faites-lui jouer la scène avec des objets : est-ce qu'on ajoute, est-ce qu'on enlève, est-ce qu'on répète le même nombre ?"), ar: (v) => OPS[v.op] },
+      "pb-donnee": { nom: T("Un nombre de l'énoncé donné comme réponse"), conseil: T("Faites-lui surligner ce qu'on sait dans une couleur, et ce qu'on cherche dans une autre."), ar: (v) => `{${v.g}} مكتوب في المسألة : هو معطى أستعمله في الحساب، وليس الجواب.` },
+      "geo-couple": { nom: T("Lettre et chiffre échangés sur le quadrillage"), conseil: T("Répétez l'ordre avec le geste : d'abord je glisse le doigt en bas pour la lettre, ensuite je monte pour le chiffre."), ar: () => "الحرف أوّلًا : أنزل من النّقطة إلى الأسفل لأقرأه. ثمّ أذهب إلى الجانب لأقرأ الرّقم." },
+      "geo-voisin": { nom: T("Nœud voisin sur le quadrillage"), conseil: T("Faites-lui suivre la ligne du doigt, du point jusqu'au bord, sans changer de ligne."), ar: () => "أتبع الخطّ بإصبعي من النّقطة إلى الحافة، دون أن أنتقل إلى خطّ مجاور." },
+      "geo-fleche": { nom: T("Sens des flèches"), conseil: T("Faites-lui dire chaque flèche à voix haute en bougeant le doigt : à droite, en haut."), ar: () => `أقول كلّ سهم بصوت عالٍ وأحرّك إصبعي : ${X2("→")} إلى اليمين، ${X2("←")} إلى اليسار، ${X2("↑")} إلى الأعلى، ${X2("↓")} إلى الأسفل.` },
+      "geo-depart": { nom: T("Point de départ donné comme arrivée"), conseil: T("Posez un pion sur le point et déplacez-le vraiment : où est-il à la fin ?"), ar: () => "هذه نقطة الانطلاق. أتبع السّهمين، خطوةً لكلّ سهم، لأعرف أين تصل." },
+      "geo-noeuds": { nom: T("Compter les points au lieu des pas"), conseil: T("Faites-lui poser le doigt sur le départ sans rien dire, puis compter à chaque pas."), ar: () => "أضع إصبعي على ● ولا أعدّه. أعدّ خطوة واحدة كلّما انتقلت إلى العقدة الموالية، حتّى □." },
+      "geo-envers": { nom: T("Chemin décrit à l'envers"), conseil: T("Faites-lui toujours montrer d'abord le départ (le rond), puis l'arrivée (le carré)."), ar: () => "أتثبّت من اتّجاه كلّ سهم. أضع إصبعي على الدّائرة ● وأتبع المسلك خطوةً خطوة." },
+      "geo-ordre": { nom: T("Ordre des flèches d'un chemin"), conseil: T("@Il décrit le chemin pas à pas, en cochant chaque flèche."), ar: () => "الأسهم صحيحة، لكنّ ترتيبها مهمّ : أتقدّم خطوةً خطوة، وأشير إلى كلّ سهم." },
+      "geo-equivalent": { nom: T("Chemins de même longueur"), conseil: T("Deux chemins peuvent avoir des formes différentes et la même longueur : on compte les pas."), ar: () => "لا أنظر إلى الشّكل : أعدّ خطوات المسلك الأوّل، ثمّ خطوات الثّاني، وأقارن العددين." },
+      "geo-cotes": { nom: T("Compter les côtés d'une figure"), conseil: T("Faites-lui poser un doigt sur le premier côté, et ne plus le bouger pendant qu'il compte avec l'autre main."), ar: () => "أضع علامة على الضّلع الأوّل، ثمّ أدور حول الشّكل وأعدّ حتّى أرجع إلى العلامة." },
+      "geo-nom": { nom: T("Nom d'une figure selon ses côtés"), conseil: T("Le nom contient le nombre : خماسيّ vient de خمسة, سداسيّ de ستّة. Un doigt par côté."), ar: (v) => `«${v.d}» له ${v.nd} أضلاع. أعدّ أضلاع هذا الشّكل، ثمّ أبحث عن الاسم المناسب : ${Object.entries(CHOIX_POLY).map(([k, [, n]]) => `${n} ${k.split(" ")[0]}`).join("، ")}.` },
+      "geo-angle": { nom: T("Droit, aigu ou obtus"), conseil: T("Avec le coin d'une feuille : plus fermé que le coin, c'est aigu ; plus ouvert, c'est obtus."), ar: (v) => v.a === "زاوية قائمة" || v.a === "نعم" ? "أضع ركن ورقة على الزّاوية : الفتحتان متطابقتان، إذن هي قائمة." : v.a === "زاوية حادّة" ? "أضع ركن ورقة على الزّاوية : فتحتها أصغر من الرّكن، إذن هي حادّة." : v.a === "زاوية منفرجة" ? "أضع ركن ورقة على الزّاوية : فتحتها أكبر من الرّكن، إذن هي منفرجة." : "أضع ركن ورقة على الزّاوية : الفتحتان غير متطابقتين، إذن ليست قائمة." },
+      "geo-carre": { nom: T("Carré ou rectangle"), conseil: T("Faites-lui comparer deux côtés qui se touchent : même longueur, c'est un carré."), ar: (v) => v.x === v.y ? `أقارن ضلعين متجاورين : {${v.x}} و{${v.y}}. الأضلاع كلّها متساوية : هذا مربّع.` : `أقارن ضلعين متجاورين : {${v.x}} و{${v.y}}. الطّول والعرض مختلفان : ليس مربّعًا.` },
+      "geo-cotes-egaux": { nom: T("Côtés égaux du carré et du rectangle"), conseil: T("Pliez une feuille en deux : les côtés qui se font face tombent l'un sur l'autre."), ar: () => "في المستطيل، الضّلعان المتقابلان متساويان. وفي المربّع، كلّ الأضلاع متساوية." },
+      "per-demi": { nom: T("Demi-tour au lieu du tour complet"), conseil: T("Faites-lui suivre le bord du doigt jusqu'à revenir au départ : combien de côtés touchés ? Quatre."), ar: (v) => `${X2(`{${v.L}} + {${v.l}} = {${v.L + v.l}}`)} هو نصف الدّورة : طول واحد وعرض واحد. أضرب في 2 لأكمل الدّورة.` },
+      "per-oubli": { nom: T("Un côté oublié ou compté en trop"), conseil: T("@Il coche chaque côté sur le dessin au moment où il l'ajoute."), ar: () => "أضع علامة على كلّ ضلع عندما أجمعه، حتّى أعود إلى نقطة البداية." },
+      "per-aire": { nom: T("Côtés multipliés entre eux"), conseil: T("Le périmètre est une longueur, comme une ficelle posée sur le bord : on additionne les côtés."), ar: () => "المحيط هو طول الدّورة حول الشّكل، كخيط أضعه على الحافة : أجمع الأضلاع، ولا أضرب الطّول في العرض." },
+      "per-fois": { nom: T("Ajouter au lieu de répéter le côté"), conseil: T("Faites-lui écrire l'addition complète une fois : 6 + 6 + 6 + 6, puis 4 fois 6."), ar: (v) => `الشّكل له ${v.n} أضلاع، وكلّ ضلع طوله {${v.c}}. العدد {${v.c}} يتكرّر ${v.n} مرّات، أي ${X2(`${v.n} × {${v.c}}`)}.` },
+      "per-cote": { nom: T("Du périmètre au côté"), conseil: T("Remontez le chemin : le tour fait 24, il y a 4 côtés égaux, donc combien pour un seul ?"), ar: (v) => `الدّورة كاملة {${v.p}}، وفيها ${v.n} أضلاع متساوية. أبحث عن العدد الذي أكرّره ${v.n} مرّات فأجد {${v.p}}.` },
+      "per-retour": { nom: T("Du périmètre à la largeur"), conseil: T("En deux temps : la moitié du tour, c'est une longueur et une largeur ensemble."), ar: (v) => `نصف الدّورة هو طول وعرض معًا : {${v.p / 2}}. ثمّ أطرح الطّول {${v.L}} لأجد العرض.` },
+      "per-manque": { nom: T("Côté qui manque dans un triangle"), conseil: T("@Il additionne les deux côtés connus, puis cherche ce qui manque pour arriver au périmètre."), ar: (v) => `أجمع الضّلعين المعروفين : ${X2(`{${v.x}} + {${v.y}} = {${v.x + v.y}}`)}، ثمّ أبحث عمّا ينقص لأصل إلى {${v.p}}.` },
+      "per-tours": { nom: T("Nombre de tours oublié"), conseil: T("Faites-lui surligner « deux tours » dans la question."), ar: () => "هذا طول دورة واحدة. أجري دورتين : أضرب في 2." },
+      "per-porte": { nom: T("Ouverture oubliée dans une clôture"), conseil: T("Dessinez le jardin avec sa porte : là, pas de clôture."), ar: (v) => `لا يوجد سياج مكان الباب : أحسب المحيط، ثمّ أطرح {${v.b}} م.` },
+      "dur-jours": { nom: T("Jours, semaines, mois : les nombres à connaître"), conseil: T("Un calendrier accroché dans la cuisine suffit : 7 jours, 12 mois, et on compte les semaines ensemble."), ar: () => "أحفظ هذه الأعداد : الأسبوع 7 أيّام، واليوم 24 ساعة، والسّنة 12 شهرًا." },
+      "dur-suite": { nom: T("Suite des jours et des mois"), conseil: T("Récitez la suite en marchant, un pas par jour ou par mois, en partant de n'importe lequel."), ar: (v) => `أقول السّلسلة بالتّرتيب : ${v.L.join("، ")}.` },
+      "heure-aiguilles": { nom: T("Petite et grande aiguilles échangées"), conseil: T("La petite aiguille dit l'heure, la grande dit les minutes : faites-la lui montrer avant de lire."), ar: () => "العقرب الصّغير الأحمر يدلّ على السّاعة، والعقرب الكبير الأزرق يدلّ على الدّقائق. أبدأ دائمًا بالصّغير." },
+      "heure-suivante": { nom: T("Heure voisine lue sur la petite aiguille"), conseil: T("Entre 5 et 6, on est encore à 5 heures : l'heure ne change qu'en arrivant sur le 6."), ar: () => "العقرب الصّغير بين رقمين : السّاعة هي الرّقم الذي تركه، لا الرّقم الذي يقترب منه. ومع «إلّا ربعًا» فقط أقول الرّقم الموالي." },
+      "heure-juste": { nom: T("Heure juste : petite aiguille mal lue"), conseil: T("Faites-lui suivre la petite aiguille du doigt jusqu'au chiffre."), ar: () => "العقرب الكبير على 12 : السّاعة تمامًا. أتبع العقرب الصّغير الأحمر بإصبعي إلى الرّقم الذي يشير إليه." },
+      "heure-minutes": { nom: T("Minutes mal lues sur la grande aiguille"), conseil: T("Comptez de 5 en 5 à partir du 12, en suivant les chiffres."), ar: () => `أعدّ من 12 خمسةً خمسة : 1 هو 5 دقائق، 2 هو 10، 3 هو 15 (الرّبع)، 6 هو 30 (النّصف)، 9 هو إلّا ربعًا.` }
     };
     Object.values(CAT2).forEach((c) => {
       c.matiere = "maths";
@@ -2702,181 +3965,181 @@
   };
   var CAT = {
     "add-retenue": {
-      nom: "Retenue oubliée dans l'addition",
-      conseil: `Demandez-lui d'écrire la retenue dans la case jaune avant de passer à la colonne suivante, et de la barrer quand ${TH.il} l'a ajoutée.`,
+      nom: T("Retenue oubliée dans l'addition"),
+      conseil: T`Demandez-lui d'écrire la retenue dans la case jaune avant de passer à la colonne suivante, et de la barrer quand ${TH.il} l'a ajoutée.`,
       fr: (v) => !v.fin ? `Dans la colonne des ${RF[v.i]}, une retenue attend en haut : ${v.x} + ${v.y} + 1 = ${v.x + v.y + 1}.` : `La dernière retenue s'écrit aussi : c'est le 1 des ${RF[v.i]}, tout à gauche.`,
       ar: (v) => !v.fin ? `في منزلة ${RA[v.i]}، الاحتفاظ 1 ينتظر في الأعلى : ${X(`${v.x} + ${v.y} + 1 = ${v.x + v.y + 1}`)}.` : `أكتب الاحتفاظ الأخير أيضًا : هو 1 في منزلة ${RA[v.i]}، على اليسار.`
     },
     "add-colle": {
-      nom: "Somme entière écrite dans une seule colonne",
-      conseil: "Rappelez la règle : un seul chiffre par case. Avec 15, on écrit 5 et on garde 1 dizaine pour la colonne suivante.",
+      nom: T("Somme entière écrite dans une seule colonne"),
+      conseil: T("Rappelez la règle : un seul chiffre par case. Avec 15, on écrit 5 et on garde 1 dizaine pour la colonne suivante."),
       fr: (v) => `Un seul chiffre par case : ${v.x} + ${v.y} = ${v.x + v.y}, j'écris ${(v.x + v.y) % 10} et je garde 1 pour les ${RF[v.i + 1]}.`,
       ar: (v) => `أكتب رقمًا واحدًا في كلّ منزلة : ${X(`${v.x} + ${v.y} = ${v.x + v.y}`)}، أكتب ${(v.x + v.y) % 10} وأحتفظ بـ1 لمنزلة ${RA[v.i + 1]}.`
     },
     "add-trop": {
-      nom: "Retenue ajoutée sans raison",
-      conseil: "Faites-lui dire la somme de la colonne : moins de 10, pas de retenue.",
+      nom: T("Retenue ajoutée sans raison"),
+      conseil: T("Faites-lui dire la somme de la colonne : moins de 10, pas de retenue."),
       fr: (v) => `Dans la colonne des ${RF[v.i]}, la somme est plus petite que 10 : pas de retenue à garder.`,
       ar: (v) => `في منزلة ${RA[v.i]}، المجموع أصغر من 10 : لا يوجد احتفاظ.`
     },
     "add-aligne": {
-      nom: "Nombres mal alignés",
-      conseil: "Faites-lui poser l'opération sur du papier quadrillé, en commençant par écrire les unités sous les unités.",
+      nom: T("Nombres mal alignés"),
+      conseil: T("Faites-lui poser l'opération sur du papier quadrillé, en commençant par écrire les unités sous les unités."),
       fr: () => "Les unités se placent sous les unités, puis les dizaines sous les dizaines. Je commence par la droite.",
       ar: () => "أضع الآحاد تحت الآحاد، ثمّ العشرات تحت العشرات. أبدأ من اليمين."
     },
     signe: {
-      nom: "Signe de l'opération mal lu",
-      conseil: `Avant de calculer, ${TH.il} entoure le signe et dit à voix haute le nom de l'opération.`,
+      nom: T("Signe de l'opération mal lu"),
+      conseil: T`Avant de calculer, ${TH.il} entoure le signe et dit à voix haute le nom de l'opération.`,
       fr: (v) => `Je regarde bien le signe avant de commencer : ici, c'est une ${NOM_OP[v.op][0]}.`,
       ar: (v) => `أنظر جيّدًا إلى العلامة قبل أن أبدأ : هنا عمليّة ${NOM_OP[v.op][1]}.`
     },
     "sub-inverse": {
-      nom: "Soustraction retournée (le petit chiffre enlevé du grand)",
-      conseil: "C'est l'erreur la plus courante. Reprenez la règle : quand le chiffre du haut est plus petit, on ajoute dix en haut et 1 en bas dans la colonne suivante. La leçon animée de la soustraction la montre pas à pas.",
+      nom: T("Soustraction retournée (le petit chiffre enlevé du grand)"),
+      conseil: T("C'est l'erreur la plus courante. Reprenez la règle : quand le chiffre du haut est plus petit, on ajoute dix en haut et 1 en bas dans la colonne suivante. La leçon animée de la soustraction la montre pas à pas."),
       fr: (v) => `Dans la colonne des ${RF[v.i]}, ${v.t} est plus petit que ${v.s}, et je garde le même ordre : j'ajoute dix en haut, ${v.t + 10} − ${v.s} = ${v.t + 10 - v.s}, puis 1 en bas dans la colonne suivante.`,
       ar: (v) => `في منزلة ${RA[v.i]}، ${v.t} أصغر من ${v.s}، ولا أبدّل الترتيب : أضيف عشرة في الأعلى، ${X(`${v.t + 10} − ${v.s} = ${v.t + 10 - v.s}`)}، ثمّ أضيف 1 في الأسفل في المنزلة الموالية.`
     },
     "sub-zero": {
-      nom: "Zéro en haut dans une soustraction",
-      conseil: "Travaillez deux ou trois soustractions avec des zéros (3 000 − 1 245) : 0 devient 10, et on ajoute 1 en bas à chaque fois.",
+      nom: T("Zéro en haut dans une soustraction"),
+      conseil: T("Travaillez deux ou trois soustractions avec des zéros (3 000 − 1 245) : 0 devient 10, et on ajoute 1 en bas à chaque fois."),
       fr: (v) => `Dans la colonne des ${RF[v.i]}, j'ai 0 en haut : j'ajoute dix, 10 − ${v.s} = ${10 - v.s}, puis 1 en bas dans la colonne suivante.`,
       ar: (v) => `في منزلة ${RA[v.i]}، عندي 0 في الأعلى : أضيف عشرة، ${X(`10 − ${v.s} = ${10 - v.s}`)}، ثمّ أضيف 1 في الأسفل في المنزلة الموالية.`
     },
     "sub-retenue": {
-      nom: "Retenue oubliée dans la soustraction",
-      conseil: `Dès que ${TH.il} ajoute dix en haut, ${TH.il} écrit tout de suite le 1 dans la case jaune du bas, avant même de soustraire.`,
+      nom: T("Retenue oubliée dans la soustraction"),
+      conseil: T`Dès que ${TH.il} ajoute dix en haut, ${TH.il} écrit tout de suite le 1 dans la case jaune du bas, avant même de soustraire.`,
       fr: (v) => `Dans la colonne des ${RF[v.i]}, la retenue 1 attend en bas : ${v.b} et 1 font ${v.b + 1}. C'est ${v.b + 1} que je soustrais.`,
-      ar: (v) => `في منزلة ${RA[v.i]}، الحَمل 1 ينتظر في الأسفل : ${X(`${v.b} + 1 = ${v.b + 1}`)}. أطرح ${v.b + 1}.`
+      ar: (v) => `في منزلة ${RA[v.i]}، الزّيادة 1 تنتظر في الأسفل : ${X(`${v.b} + 1 = ${v.b + 1}`)}. أطرح ${v.b + 1}.`
     },
     "sub-trop": {
-      nom: "Retenue ajoutée sans raison dans la soustraction",
-      conseil: "Faites-lui comparer les deux chiffres avant chaque colonne : si celui du haut suffit, rien à ajouter.",
+      nom: T("Retenue ajoutée sans raison dans la soustraction"),
+      conseil: T("Faites-lui comparer les deux chiffres avant chaque colonne : si celui du haut suffit, rien à ajouter."),
       fr: (v) => `Dans la colonne des ${RF[v.i]}, ${v.t} suffit pour enlever ${v.s} : je n'ajoute pas dix, donc pas de retenue ensuite.`,
       ar: (v) => `في منزلة ${RA[v.i]}، ${v.t} يكفي لأطرح ${v.s} : لا أضيف عشرة، إذن لا يوجد حَمل بعدها.`
     },
     "mul-retenue": {
-      nom: "Retenue oubliée dans la multiplication",
-      conseil: "Même geste que pour l'addition : la retenue s'écrit en petit en haut, et se barre une fois ajoutée.",
+      nom: T("Retenue oubliée dans la multiplication"),
+      conseil: T("Même geste que pour l'addition : la retenue s'écrit en petit en haut, et se barre une fois ajoutée."),
       fr: (v) => `Dans la colonne des ${RF[v.i]} : ${v.d} × ${v.b} = ${v.d * v.b}, puis j'ajoute la retenue ${v.c} : ${v.d * v.b + v.c}.`,
       ar: (v) => `في منزلة ${RA[v.i]} : ${X(`${v.d} × ${v.b} = ${v.d * v.b}`)}، ثمّ أضيف الاحتفاظ ${v.c} : ${v.d * v.b + v.c}.`
     },
     "mul-avant": {
-      nom: "Retenue ajoutée avant de multiplier",
-      conseil: "Faites-lui dire l'ordre à chaque colonne : « je multiplie, puis j'ajoute la retenue ».",
+      nom: T("Retenue ajoutée avant de multiplier"),
+      conseil: T("Faites-lui dire l'ordre à chaque colonne : « je multiplie, puis j'ajoute la retenue »."),
       fr: (v) => `Je multiplie d'abord, j'ajoute la retenue après : ${v.d} × ${v.b} = ${v.d * v.b}, puis ${v.d * v.b} + ${v.c} = ${v.d * v.b + v.c}.`,
       ar: (v) => `أضرب أوّلًا، ثمّ أضيف الاحتفاظ : ${X(`${v.d} × ${v.b} = ${v.d * v.b}`)}، ثمّ ${X(`${v.d * v.b} + ${v.c} = ${v.d * v.b + v.c}`)}.`
     },
     "mul-copie": {
-      nom: "Un chiffre recopié au lieu d'être multiplié",
-      conseil: `Demandez-lui de tracer une flèche du multiplicateur vers chaque chiffre du nombre du haut : ${TH.il} voit s'il en manque une.`,
+      nom: T("Un chiffre recopié au lieu d'être multiplié"),
+      conseil: T`Demandez-lui de tracer une flèche du multiplicateur vers chaque chiffre du nombre du haut : ${TH.il} voit s'il en manque une.`,
       fr: (v) => `Chaque chiffre du haut se multiplie, celui des ${RF[v.i]} aussi : ${v.d} × ${v.b} = ${v.d * v.b}.`,
       ar: (v) => `أضرب كلّ أرقام العدد الأعلى، ورقم ${RA[v.i]} أيضًا : ${X(`${v.d} × ${v.b} = ${v.d * v.b}`)}.`
     },
     "mul-zero": {
-      nom: "Multiplier zéro",
-      conseil: "Parlez en paquets : 4 boîtes avec 0 bonbon, combien de bonbons ? Zéro.",
+      nom: T("Multiplier zéro"),
+      conseil: T("Parlez en paquets : 4 boîtes avec 0 bonbon, combien de bonbons ? Zéro."),
       fr: (v) => `${v.b} fois zéro, cela fait zéro : 0 × ${v.b} = 0.${v.c ? ` J'écris seulement la retenue ${v.c}.` : ""}`,
       ar: (v) => `${X(`0 × ${v.b} = 0`)} : الصّفر مهما ضربته يبقى صفرًا.${v.c ? ` أكتب الاحتفاظ ${v.c} فقط.` : ""}`
     },
-    "mul-table": { nom: "Résultat voisin dans la table", conseil: `La table est presque sue. Deux minutes par jour sur les produits manqués suffisent, en partant d'un résultat que ${TH.il} connaît.`, fr: (v) => table(v, false), ar: (v) => table(v, true) },
+    "mul-table": { nom: T("Résultat voisin dans la table"), conseil: T`La table est presque sue. Deux minutes par jour sur les produits manqués suffisent, en partant d'un résultat que ${TH.il} connaît.`, fr: (v) => table(v, false), ar: (v) => table(v, true) },
     zeros: {
-      nom: "Nombre de zéros",
-      conseil: "Faites-lui compter les zéros avant d'écrire : × 10, un zéro ; × 100, deux ; × 1 000, trois.",
+      nom: T("Nombre de zéros"),
+      conseil: T("Faites-lui compter les zéros avant d'écrire : × 10, un zéro ; × 100, deux ; × 1 000, trois."),
       fr: () => "Je compte les zéros avant d'écrire : dix en a 1, cent en a 2, mille en a 3.",
       ar: () => "أعدّ الأصفار قبل أن أكتب : العشرة لها صفر واحد، والمئة صفران، والألف ثلاثة أصفار."
     },
     compense: {
-      nom: "Astuce du +9 ou du −9 à moitié faite",
-      conseil: "Avec des pièces : pour donner 9, je donne 10 et on me rend 1.",
+      nom: T("Astuce du +9 ou du −9 à moitié faite"),
+      conseil: T("Avec des pièces : pour donner 9, je donne 10 et on me rend 1."),
       fr: (v) => v.op === "+" ? `J'ajoute ${v.b + 1}, c'est 1 de trop : à la fin, j'enlève 1.` : `J'enlève ${v.b + 1}, c'est 1 de trop : à la fin, je rends 1.`,
       ar: (v) => v.op === "+" ? `أضيف {${v.b + 1}}، وهذا أكثر بـ1 : في النّهاية أطرح 1.` : `أطرح {${v.b + 1}}، وهذا أكثر بـ1 : في النّهاية أضيف 1.`
     },
     complement: {
-      nom: "Dizaine ou centaine de trop dans un complément",
-      conseil: `Faites-lui avancer par étapes sur une droite : 750, puis 800, puis 1 000. Et vérifier en additionnant.`,
+      nom: T("Dizaine ou centaine de trop dans un complément"),
+      conseil: T`Faites-lui avancer par étapes sur une droite : 750, puis 800, puis 1 000. Et vérifier en additionnant.`,
       fr: (v) => v.etape ? `J'avance par étapes : {${v.a}} + {${v.etape - v.a}} = {${v.etape}}, puis {${v.etape}} + {${v.c - v.etape}} = {${v.c}}.` : `Je vérifie en additionnant : {${v.a}} + {${v.g}} = {${v.a + v.g}}, et je cherche {${v.c}}.`,
       ar: (v) => v.etape ? `أتقدّم خطوةً خطوة : ${X(`{${v.a}} + {${v.etape - v.a}} = {${v.etape}}`)}، ثمّ ${X(`{${v.etape}} + {${v.c - v.etape}} = {${v.c}}`)}.` : `أتثبّت بالجمع : ${X(`{${v.a}} + {${v.g}} = {${v.a + v.g}}`)}، وأنا أبحث عن {${v.c}}.`
     },
     manque: {
-      nom: "Nombre manquant trouvé avec la mauvaise opération",
-      conseil: `Faites-lui remettre sa réponse à la place du trou et relire l'égalité : ${TH.il} verra seul${TH.e} si elle tombe juste.`,
+      nom: T("Nombre manquant trouvé avec la mauvaise opération"),
+      conseil: T`Faites-lui remettre sa réponse à la place du trou et relire l'égalité : ${TH.il} verra seul${TH.e} si elle tombe juste.`,
       fr: (v) => v.retour ? `Je reviens en arrière : il reste {${v.c}}, et {${v.b}} étaient partis. Je les remets ensemble.` : `Je remets mon nombre dans le trou pour vérifier : ${v.verif}, et je cherche {${v.c}}.`,
       ar: (v) => v.retour ? `أرجع إلى الوراء : بقي {${v.c}}، وذهب {${v.b}}. أجمعهما.` : `أضع العدد في الفراغ لأتثبّت : ${X(v.verif)}، وأنا أبحث عن {${v.c}}.`
     },
     calcul: {
-      nom: "Petit écart de calcul",
-      conseil: "La méthode est comprise. Il reste à recompter tranquillement, ou à vérifier par l'opération inverse.",
+      nom: T("Petit écart de calcul"),
+      conseil: T("La méthode est comprise. Il reste à recompter tranquillement, ou à vérifier par l'opération inverse."),
       fr: (v) => v.i ? `La méthode est bonne. Je recompte seulement la colonne des ${RF[v.i]}.` : "La méthode est bonne. Je recompte seulement les unités.",
       ar: (v) => `الطّريقة جيّدة. أعيد فقط حساب منزلة ${RA[v.i]}.`
     },
     "nb-zero": {
-      nom: "Zéro oublié ou mal placé dans un nombre",
-      conseil: "Dessinez un tableau milliers, centaines, dizaines, unités : une colonne vide se remplit avec un 0.",
+      nom: T("Zéro oublié ou mal placé dans un nombre"),
+      conseil: T("Dessinez un tableau milliers, centaines, dizaines, unités : une colonne vide se remplit avec un 0."),
       fr: (v) => `${v.D.map(([c, i]) => `${c} ${c > 1 ? RF[i] : RF[i].replace(/s$/, "")}`).join(", ")}. Le zéro garde la place de la colonne vide.`,
       ar: (v) => `${v.D.map(([c, i]) => `${RA[i]} : ${c}`).join("، ")}. الصّفر يحرس المنزلة الفارغة.`
     },
     "nb-colle": {
-      nom: "Nombre écrit comme on l'entend",
-      conseil: "« Trois mille cinquante » s'écrit 3 050, pas 3 000 50. Le tableau des colonnes aide : un seul chiffre par case.",
+      nom: T("Nombre écrit comme on l'entend"),
+      conseil: T("« Trois mille cinquante » s'écrit 3 050, pas 3 000 50. Le tableau des colonnes aide : un seul chiffre par case."),
       fr: (v) => `Un seul chiffre par colonne : ${v.D.map(([c, i]) => `${c} en ${RF[i]}`).join(", ")}.`,
       ar: (v) => `رقم واحد في كلّ منزلة. ${v.D.map(([c, i]) => `${RA[i]} : ${c}`).join("، ")}.`
     },
     "nb-ordre": {
-      nom: "Bons chiffres, dans un autre ordre",
-      conseil: "Faites-lui relire le nombre à voix haute après l'avoir écrit, en montrant chaque colonne.",
+      nom: T("Bons chiffres, dans un autre ordre"),
+      conseil: T("Faites-lui relire le nombre à voix haute après l'avoir écrit, en montrant chaque colonne."),
       fr: (v) => `Tous les chiffres sont là. Je vérifie leur place : ${v.D.map(([c, i]) => `${c} en ${RF[i]}`).join(", ")}.`,
       ar: (v) => `كلّ الأرقام موجودة. أتثبّت من مكانها. ${v.D.map(([c, i]) => `${RA[i]} : ${c}`).join("، ")}.`
     },
     "nb-chiffre": {
-      nom: "Chiffre, nombre ou valeur d'une colonne",
-      conseil: "Dans 3 529 : le chiffre des centaines est 5, sa valeur est 500, et il y a 35 centaines en tout (des paquets de cent). Reprenez avec un nombre de la maison.",
+      nom: T("Chiffre, nombre ou valeur d'une colonne"),
+      conseil: T("Dans 3 529 : le chiffre des centaines est 5, sa valeur est 500, et il y a 35 centaines en tout (des paquets de cent). Reprenez avec un nombre de la maison."),
       fr: () => "Le chiffre est celui de la colonne. Sa valeur compte ses zéros. Et le nombre de centaines, c'est tous les paquets de cent : dans {3529}, 5, puis {500}, puis 35.",
       ar: () => "الرّقم هو المكتوب في المنزلة، وقيمته تحسب الأصفار، وعدد المئات هو كلّ المئات الكاملة. في {3529} : الرّقم 5، وقيمته {500}، وعدد المئات 35."
     },
     "nb-colonne": {
-      nom: "Colonne confondue avec une autre",
-      conseil: "Faites-lui nommer les colonnes en partant de la droite, en posant le doigt sur chaque chiffre.",
+      nom: T("Colonne confondue avec une autre"),
+      conseil: T("Faites-lui nommer les colonnes en partant de la droite, en posant le doigt sur chaque chiffre."),
       fr: () => "Je nomme les colonnes en partant de la droite : unités, dizaines, centaines, milliers.",
       ar: () => "أسمّي المنازل من اليمين : الآحاد، العشرات، المئات، الآلاف."
     },
     "nb-suite": {
-      nom: "Passage à la centaine ou au millier voisin",
-      conseil: "Comptez ensemble à voix haute autour du passage : 3 998, 3 999, 4 000, 4 001, dans les deux sens.",
+      nom: T("Passage à la centaine ou au millier voisin"),
+      conseil: T("Comptez ensemble à voix haute autour du passage : 3 998, 3 999, 4 000, 4 001, dans les deux sens."),
       fr: () => "Je compte autour du passage : {3998}, {3999}, {4000}, {4001}. Juste après, c'est 1 de plus ; juste avant, 1 de moins.",
       ar: () => `أعدّ حول الألف : ${X("{3998}")}، ${X("{3999}")}، ${X("{4000}")}، ${X("{4001}")}. مباشرةً بعد : 1 أكثر. مباشرةً قبل : 1 أقلّ.`
     },
     "nb-grand": {
-      nom: "Former le plus grand nombre",
-      conseil: "Avec des étiquettes de chiffres : le plus grand chiffre va dans la colonne qui vaut le plus, à gauche.",
+      nom: T("Former le plus grand nombre"),
+      conseil: T("Avec des étiquettes de chiffres : le plus grand chiffre va dans la colonne qui vaut le plus, à gauche."),
       fr: () => "Le plus grand chiffre va tout à gauche, là où il vaut le plus. Les zéros viennent à la fin.",
       ar: () => "أضع أكبر رقم على اليسار، حيث قيمته أكبر. والأصفار في الأخير."
     },
     "cmp-sens": {
-      nom: "Signes < et > échangés",
-      conseil: "Faites-lui lire la comparaison à voix haute, de gauche à droite : « 4 205 est plus petit que 4 250 ».",
-      fr: () => "Le côté ouvert du signe regarde le plus grand nombre. Je compare d'abord les milliers, puis les centaines, puis les dizaines.",
-      ar: () => "الجهة المفتوحة من العلامة تنظر إلى العدد الأكبر. أقارن الآلاف أوّلًا، ثمّ المئات، ثمّ العشرات."
+      nom: T("Signes < et > échangés"),
+      conseil: T("Faites-lui lire la comparaison à voix haute, de gauche à droite : « 4 205 est plus petit que 4 250 »."),
+      fr: () => "Le côté ouvert du signe regarde le plus grand nombre. Je compare d'abord les milliers, puis les centaines, puis les dizaines, puis les unités.",
+      ar: () => "الجهة المفتوحة من العلامة تنظر إلى العدد الأكبر. أقارن الآلاف أوّلًا، ثمّ المئات، ثمّ العشرات، ثمّ الآحاد."
     },
     "cmp-egal": {
-      nom: "Égalité non vue, ou vue trop vite",
-      conseil: "Demandez-lui de calculer les deux côtés avant de choisir le signe.",
-      fr: () => "Je calcule les deux côtés jusqu'au dernier chiffre, puis je compare.",
-      ar: () => "أحسب الجهتين إلى آخر رقم، ثمّ أقارن."
+      nom: T("Égalité non vue, ou vue trop vite"),
+      conseil: T("Demandez-lui de calculer les deux côtés avant de choisir le signe."),
+      fr: () => "Le signe = veut dire « exactement pareil ». Je vérifie les deux côtés jusqu'au dernier chiffre.",
+      ar: () => "العلامة = تعني : نفس العدد بالضّبط. أتثبّت من الجهتين إلى آخر رقم."
     },
     "sens-signes": {
-      nom: "Nombre de fois mal compté",
-      conseil: "Faites-lui pointer chaque nombre en comptant : 6 + 6 + 6 + 6, c'est 4 fois 6 (il y a pourtant 3 signes +).",
+      nom: T("Nombre de fois mal compté"),
+      conseil: T("Faites-lui pointer chaque nombre en comptant : 6 + 6 + 6 + 6, c'est 4 fois 6 (il y a pourtant 3 signes +)."),
       fr: () => "Je compte combien de fois le nombre est écrit, en le montrant du doigt. Les signes + ne se comptent pas.",
       ar: () => `أعدّ كم مرّةً كُتب العدد، وأشير إليه بإصبعي. لا أعدّ علامات ${X("+")}.`
     },
     "sens-plus": {
-      nom: "Addition répétée non reliée à la multiplication",
-      conseil: "Avec des objets : 4 assiettes de 6 dattes. « 4 fois 6 » compte des assiettes et des dattes, alors que 4 + 6 les mélange.",
+      nom: T("Addition répétée non reliée à la multiplication"),
+      conseil: T("Avec des objets : 4 assiettes de 6 dattes. « 4 fois 6 » compte des assiettes et des dattes, alors que 4 + 6 les mélange."),
       fr: () => "Un nombre répété plusieurs fois : c'est une multiplication. Le nombre de fois, puis le nombre répété.",
       ar: () => "عدد يتكرّر عدّة مرّات : هذا ضرب. أكتب عدد المرّات، ثمّ العدد الذي يتكرّر."
     },
-    car: { nom: "Point du cours à revoir", conseil: "Relisez ensemble la fiche de cours : la phrase à retenir y est.", matiere: "cours", fr: (v) => v.t, ar: (v) => v.t }
+    car: { nom: T("Point du cours à revoir"), conseil: T("Relisez ensemble la fiche de cours : la phrase à retenir y est."), matiere: "cours", fr: (v) => v.t, ar: (v) => v.t }
   };
   var sorte = (e) => e.id === "sub-zero" ? "sub-inverse" : e.id;
   var poids = (errs) => 10 * new Set(errs.map(sorte)).size + errs.length;
@@ -2980,7 +4243,7 @@
   }));
   var DET = Object.assign({}, ...PLUS.map((p) => p.DET));
   var texte = (e, ar) => (CAT[e.id][ar ? "ar" : "fr"] || CAT[e.id][ar ? "fr" : "ar"])(e);
-  var MATIERE = { calcul: "calcul", maths: "maths", arabe: "arabe", francais: "français", anglais: "anglais", lecture: "lecture", cours: "cours" };
+  var MATIERE = { calcul: T("calcul"), maths: T("maths"), arabe: T("arabe"), francais: T("français"), anglais: T("anglais"), lecture: T("lecture"), cours: T("cours") };
   var nue = (q) => String(q || "").replace(/[{}\s\u2066\u2069\u202F\u00A0]/g, "").replace(/−/g, "-");
   var maths = (ex) => ex.type === "vertical" || (ex.kind === "maths" || ex.kind === "defi") && ex.type === "number" || ex.kind === "maths" && ex.type === "choice";
   function calculs(ex, it) {
@@ -3057,17 +4320,17 @@
       (par[k] = par[k] || []).push(x);
     });
     const titre = (t) => `${esc(CAT[t.id].nom)}${t.id === "car" && t.l[0].n ? ` : <bdi>${esc(t.l[0].n)}</bdi>` : ""}`;
-    const T2 = Object.entries(par).map(([k, l]) => ({ id: k.split(" ")[0], l: l.sort((a, b) => a.d < b.d ? -1 : 1) })).sort((a, b) => b.l.length - a.l.length || (a.l[a.l.length - 1].d < b.l[b.l.length - 1].d ? 1 : -1));
-    const rep = T2.filter((t) => t.l.length > 1).slice(0, 3), une = T2.filter((t) => !rep.includes(t)).slice(0, 4), vues = T2.reduce((n, t) => n + t.l.length, 0);
+    const groupes = Object.entries(par).map(([k, l]) => ({ id: k.split(" ")[0], l: l.sort((a, b) => a.d < b.d ? -1 : 1) })).sort((a, b) => b.l.length - a.l.length || (a.l[a.l.length - 1].d < b.l[b.l.length - 1].d ? 1 : -1));
+    const rep = groupes.filter((t) => t.l.length > 1).slice(0, 3), une = groupes.filter((t) => !rep.includes(t)).slice(0, 4), vues = groupes.reduce((n, t) => n + t.l.length, 0);
     const ex = (x) => {
       if (!x.q) return "";
       const ar = /[\u0600-\u06FF]/.test(x.q);
       return `<bdi class="err-ex" ${ar ? 'dir="rtl" lang="ar"' : 'dir="ltr"'}>${rich(x.q)} <s>${esc(x.given)}</s> ${ar ? "←" : "→"} <b>${esc(x.exp)}</b></bdi>`;
     };
-    return `<div class="card e-erreurs"><h3>🔎 Ce que montrent ses réponses</h3>
-      ${rep.length ? `<p>Ce qui revient le plus souvent, toutes matières, au premier essai, ces 30 derniers jours :</p><ol class="err-l">${rep.map(({ id, l }) => `<li><b>${titre({ id, l })}</b> <span class="tag">${MATIERE[CAT[id].matiere || "calcul"]}</span> <span class="tag">${l.length} fois, la dernière le ${dateCourte(l[l.length - 1].d)}</span><br>${ex(l[l.length - 1])}<p class="err-c">👉 ${esc(CAT[id].conseil)}</p></li>`).join("")}</ol>` : `<p>${L.length ? "Rien ne se répète pour le moment : pas de difficulté installée." : "Rien à signaler pour le moment. Les explications apparaissent ici après quelques exercices."}</p>`}
-      ${une.length ? `<p>Vu aussi, à surveiller seulement : ${une.map((t) => titre(t).replace(/^./, (x) => x.toLowerCase())).join(" ; ")}.</p>` : ""}
-      ${L.length ? `<p class="muted small">${plural(L.length, "réponse")} à reprendre sur la période, dont ${vues} avec une explication. C'est l'explication la plus probable, pas une certitude : demandez-lui de vous raconter comment ${TH.il} a fait.</p>` : ""}</div>`;
+    return T`<div class="card e-erreurs"><h3>🔎 Ce que montrent ses réponses</h3>
+      ${rep.length ? T`<p>Ce qui revient le plus souvent, toutes matières, au premier essai, ces 30 derniers jours :</p><ol class="err-l">${rep.map(({ id, l }) => `<li><b>${titre({ id, l })}</b> <span class="tag">${MATIERE[CAT[id].matiere || "calcul"]}</span> <span class="tag">${T`${l.length} fois, la dernière le ${dateCourte(l[l.length - 1].d)}`}</span><br>${ex(l[l.length - 1])}<p class="err-c">👉 ${esc(CAT[id].conseil)}</p></li>`).join("")}</ol>` : `<p>${L.length ? T("Rien ne se répète pour le moment : pas de difficulté installée.") : T("Rien à signaler pour le moment. Les explications apparaissent ici après quelques exercices.")}</p>`}
+      ${une.length ? T`<p>Vu aussi, à surveiller seulement : ${une.map((t) => titre(t).replace(/^./, (x) => x.toLowerCase())).join(virgule(" ; "))}.</p>` : ""}
+      ${L.length ? T`<p class="muted small">${plural(L.length, "réponse")} à reprendre sur la période, dont ${vues} avec une explication. C'est l'explication la plus probable, pas une certitude : demandez-lui de vous raconter comment ${TH.il} a fait.</p>` : ""}</div>`;
   }
   var V = (a, op, b) => [{ type: "vertical", kind: "maths" }, { a, b, op }];
   var N = (q, a, plus) => [{ type: "number", kind: "maths" }, Object.assign({ q, a }, plus)];
@@ -3159,7 +4422,7 @@
       n++;
       check(reconnaitre(...V(a, op, b), String(exact(a, op, b))) === null, `Erreurs : réponse juste expliquée (${a} ${op} ${b})`);
     }
-    check(/Rien à signaler/.test(carte([])) && /2 fois/.test(carte([1, 2].map((d) => ({ d: `2026-12-0${d}`, id: "sub-inverse", q: "52 − 38 =", given: "26", exp: "14" })))) && /Rien ne se répète/.test(carte([{ d: "2026-12-01", id: "signe", q: "", given: "", exp: "" }])), "Erreurs : carte du parent");
+    check(carte([]).includes(T("Rien à signaler pour le moment. Les explications apparaissent ici après quelques exercices.")) && carte([1, 2].map((d) => ({ d: `2026-12-0${d}`, id: "sub-inverse", q: "52 − 38 =", given: "26", exp: "14" }))).includes(T`${2} fois, la dernière le ${dateCourte("2026-12-02")}`) && carte([{ d: "2026-12-01", id: "signe", q: "", given: "", exp: "" }]).includes(T("Rien ne se répète pour le moment : pas de difficulté installée.")), "Erreurs : carte du parent");
     return `INFO   erreurs reconnues : ${Object.keys(CAT).length} types, ${n} cas vérifiés`;
   }
   var itemValide = (it) => !it.err || Object.entries(it.err).every(([k, x]) => CAT[x.id || x] && k !== String(it.a) && !/undefined|NaN/.test(texte(x.id ? x : { id: x }, false) + texte(x.id ? x : { id: x }, true)));
@@ -3173,16 +4436,16 @@
     const total = run.phase === "play" ? m.exercices.length : run.hunt.length;
     const pos = run.phase === "play" ? run.ex : run.hp;
     const dots = Array.from({ length: total }, (_, k) => `<span class="dot${k < pos ? " done" : ""}${k === pos ? " cur" : ""}"></span>`).join("");
-    return `<div class="mbar"><div class="mtitle">${m.lieu} ${m.entr ? "" : `Mission ${m.id} · `}${esc(m.titre)}</div>
+    return T`<div class="mbar"><div class="mtitle">${m.lieu} ${m.entr ? "" : T`Mission ${m.id} · `}${esc(m.titre)}</div>
         <div class="dots" aria-label="exercice ${pos + 1} sur ${total}">${dots}</div><div class="clock" id="clock">⏱ ${minutes()} min</div></div>`;
   }
   function startClock() {
     const clock = setInterval(() => {
       const c = document.getElementById("clock");
-      if (c) c.textContent = `⏱ ${minutes()} min`;
+      if (c) c.textContent = T`⏱ ${minutes()} min`;
       if (!run.warned && reglage("pause") && minutes() >= reglage("pause")) {
         run.warned = true;
-        toast(`⏱ ${reglage("pause")} minutes déjà ! Termine cette mission, puis fais une pause.`, "info");
+        toast(T`⏱ ${reglage("pause")} minutes déjà ! Termine cette mission, puis fais une pause.`, "info");
       }
     }, 1e4);
     cleanup.push(() => clearInterval(clock));
@@ -3190,16 +4453,17 @@
 
   // moteur-missions/src/ecrans/entrainement.js
   function htmlFiche(n) {
-    const ar = n.mat.rtl, f = n.fiche, r = (t) => rich(iso(t, ar)), L = ar ? ["في هذا الدّرس، ", "أتذكّر", "مثال"] : ["Dans cette leçon, ", "Je retiens", "Exemple"];
-    return `<article class="card fiche k-${n.mat.kind}" ${sens(ar ? "rtl" : "ltr")}>${CPT.etiquette({ notion: n.id })}<header class="ex-head"><span class="kicon">📖</span><h2>${rich(n.titre)}</h2></header>
-      <p class="f-but">${L[0]}${r(f.but)}</p><p class="f-sit">${r(f.sit)}</p>
-      <h3>${L[1]}</h3><ul>${f.regles.map((x) => `<li>${r(x)}</li>`).join("")}</ul><p class="f-ex"><b>${L[2]} :</b> ${r(f.ex)}</p>${f.lecon ? boutonLecon({ lecon: f.lecon, rtl: ar }) : ""}</article>`;
+    const ar = n.mat.rtl, f = pourEnfant(n.fiche), r = (t) => rich(iso(t, ar)), fr = ["Dans cette leçon, ", "Je retiens", "Exemple"];
+    const L = ar ? ["في هذا الدّرس، ", "أتذكّر", "مثال"] : n.mat.kind === "en" ? [T("Dans cette leçon, "), T("Je retiens"), T("Exemple")] : fr, en = (t) => enSens(t, sensDe(n.mat, t), cote(n.mat));
+    return `<article class="card fiche k-${n.mat.kind}" ${sens(ar ? "rtl" : "ltr")}>${CPT.etiquette({ notion: n.id })}<header class="ex-head"><span class="kicon">📖</span><h2>${en(rich(n.titre))}</h2></header>
+      <p class="f-but">${en(L[0] + r(f.but))}</p><p class="f-sit">${en(r(f.sit))}</p>
+      <h3>${en(L[1])}</h3><ul>${f.regles.map((x) => `<li>${en(r(x))}</li>`).join("")}</ul><p class="f-ex">${en(`<b>${L[2]} :</b> <bdi>${r(f.ex)}</bdi>`)}</p>${f.lecon ? boutonLecon({ lecon: f.lecon, rtl: ar }) : ""}</article>`;
   }
   function porteFiche(run2, idx) {
     if (run2.phase !== "play" || !run2.fiches || run2.fiches[idx] !== 1) return false;
-    const n = parId2(run2.m.exercices[idx].notion), s = etatNotion(n.id);
-    const el = screen(`${missionBar()}<p class="center f-intro">${commencee(s) ? "🔁 On relit le cours ensemble avant de réessayer." : "✨ Nouvelle notion ! Lis bien cette fiche avant de jouer."}</p>${htmlFiche(n)}
-      <div class="actions"><button class="btn primary big" data-compris="1">J'ai lu, je m'entraîne ➜</button></div>`, "fiche-screen");
+    const n = parId(run2.m.exercices[idx].notion), s = etatNotion(n.id);
+    const el = screen(T`${missionBar()}<p class="center f-intro">${commencee(s) ? T("🔁 On relit le cours ensemble avant de réessayer.") : T("✨ Nouvelle notion ! Lis bien cette fiche avant de jouer.")}</p>${htmlFiche(n)}
+      <div class="actions"><button class="btn primary big" data-compris="1">J'ai lu, je m'entraîne ➜</button></div>`, "fiche-screen", cote(n.mat));
     startClock();
     brancherLecons(el);
     el.querySelector("[data-compris]").onclick = () => {
@@ -3208,12 +4472,12 @@
     };
     return true;
   }
-  var CHEMIN = { monte: (s) => `Niveau ${s.niv - 1} réussi, <b>niveau ${s.niv} débloqué</b> 🚀`, acquis: () => "<b>Notion maîtrisée !</b> 🏆", garde: () => "<b>Toujours maîtrisée !</b> 🏆", bien: (s) => `Niveau ${s.niv} : <b>encore une réussite</b> et ${s.niv < 3 ? "tu passes au suivant" : "tu la maîtrises"}`, encore: (s) => `Niveau ${s.niv} : on la revoit demain`, cours: () => "On relira le cours ensemble la prochaine fois 📖" };
+  var CHEMIN = { monte: (s) => T`Niveau ${s.niv - 1} réussi, <b>niveau ${s.niv} débloqué</b> 🚀`, acquis: () => T("<b>Notion maîtrisée !</b> 🏆"), garde: () => T("<b>Toujours maîtrisée !</b> 🏆"), bien: (s) => T`Niveau ${s.niv} : <b>encore une réussite</b> et ${s.niv < 3 ? T("tu passes au suivant") : T("tu la maîtrises")}`, encore: (s) => T`Niveau ${s.niv} : on la revoit demain`, cours: () => T("On relira le cours ensemble la prochaine fois 📖") };
   var chemin = (s) => `<span class="e-pas" aria-hidden="true">${[1, 2, 3].map((k) => {
     const fait = s.acq || k < s.niv;
     return `<i class="${fait ? "fait" : k === s.niv ? "ici" + (s.serie ? " demi" : "") : ""}">${fait ? "✔" : k}</i>`;
   }).join("")}</span>`;
-  var jourDit = (ok1, ok2, tot) => `<b>${ok1} sur ${tot}</b>${ok1 === tot ? ", tout juste 👏" : 100 * ok1 / tot >= SEUIL ? ", réussi 👍" : ok2 === tot ? ", puis tout corrigé 🔍" : ok2 > ok1 ? `, puis ${ok2} en cherchant 🔍` : ", on s'entraîne encore 💪"}`;
+  var jourDit = (ok1, ok2, tot) => T`<b>${ok1} sur ${tot}</b>${ok1 === tot ? T(", tout juste 👏") : 100 * ok1 / tot >= SEUIL ? T(", réussi 👍") : ok2 === tot ? T(", puis tout corrigé 🔍") : ok2 > ok1 ? T`, puis ${ok2} en cherchant 🔍` : T(", on s'entraîne encore 💪")}`;
   function finirSeance() {
     const e = suivi(), d = today();
     let ok = 0, tot = 0;
@@ -3244,15 +4508,15 @@
     const e = suivi(), sc = e.seances[e.seances.length - 1];
     if (!sc) return accueilEntrainement();
     route("entrainement/bilan");
-    const lignes = sc.ids.map(parId2).filter((n) => n && commencee(e.n[n.id])).map((n) => {
+    const lignes = sc.ids.map(parId).filter((n) => n && commencee(e.n[n.id])).map((n) => {
       const s = e.n[n.id], [, , ok1, ok2, tot] = s.h[s.h.length - 1];
       return { n, s, ok1, ok2, tot, effet: effetDe(s) };
     });
-    const noms = (L) => L.map((l) => nomNotion(l.n)), rep = sc.rep, quand = sc.d === today() ? "Aujourd'hui" : `Le ${dateCourte(sc.d)}`, min = sc.min === void 0 ? Math.floor(sc.ms / 6e4) : sc.min;
+    const noms = (L) => L.map((l) => nomNotion(l.n)), rep = sc.rep, quand = sc.d === today() ? T("Aujourd'hui") : T`Le ${dateCourte(sc.d)}`, min = sc.min === void 0 ? Math.floor(sc.ms / 6e4) : sc.min;
     const de = (x) => lignes.filter((l) => l.effet === x), fete = ENC.seance({ acquis: noms(de("acquis")), montes: noms(de("monte")), reussis: noms(lignes.filter((l) => ["bien", "garde"].includes(l.effet))), fragiles: noms(lignes.filter((l) => ["encore", "cours"].includes(l.effet))) });
-    const el = screen(`<h1 class="center">${neuf ? "Séance terminée" : "Mon dernier bilan"} 🏋️</h1>${ENC.html(fete)}
-      <p class="center muted">${min > 90 ? "" : `⏱ ${min} min · `}séance n° ${e.seances.length}${neuf ? "" : ` du ${dateCourte(sc.d)}`}${rep ? ` · 🔍 ${plural(rep, "erreur retrouvée", "erreurs retrouvées")} ${TH.toutSeul}` : ""}</p>
-      <ul class="card e-bilan"><li class="e-tete" aria-hidden="true"><span class="e-t"></span><span class="e-auj">${quand}</span><span class="e-ch">Mon chemin</span></li>${lignes.map((l) => `<li><span class="kicon">${KIND[l.n.mat.kind]}</span><span class="e-t"><bdi>${rich(l.n.titre)}</bdi>${l.n.mat.rtl || l.n.mat.kind === "en" ? `<small>${esc(nomNotion(l.n))}</small>` : ""}</span>
+    const el = screen(T`<h1 class="center">${neuf ? T("Séance terminée") : T("Mon dernier bilan")} 🏋️</h1>${ENC.html(fete)}
+      <p class="center muted">${min > 90 ? "" : T`⏱ ${min} min · `}séance n° ${e.seances.length}${neuf ? "" : T` du ${dateCourte(sc.d)}`}${rep ? ` · 🔍 ${plural(rep, "erreur retrouvée", "erreurs retrouvées")} ${TH.toutSeul}` : ""}</p>
+      <ul class="card e-bilan"><li class="e-tete" aria-hidden="true"><span class="e-t"></span><span class="e-auj">${quand}</span><span class="e-ch">Mon chemin</span></li>${lignes.map((l) => T`<li><span class="kicon">${KIND[l.n.mat.kind]}</span><span class="e-t"><bdi>${rich(l.n.titre)}</bdi>${l.n.mat.rtl || l.n.mat.kind === "en" ? `<small>${esc(nomNotion(l.n))}</small>` : ""}</span>
         <span class="e-auj"><small class="e-lab">${quand}</small><span>${jourDit(l.ok1, l.ok2, l.tot)}</span></span><span class="e-ch"><small class="e-lab">Mon chemin</small>${chemin(l.s)}<span>${CHEMIN[l.effet](l.s)}</span></span></li>`).join("")}</ul>
       <div class="actions"><button class="btn ghost" data-carte="1">🗺️ Carte des missions</button><button class="btn primary big" data-entr="1">Mon entraînement ➜</button></div>`, "e-fin");
     if (neuf) ENC.jouer(fete.genre);
@@ -3267,13 +4531,13 @@
   }
   var etoiles = (s) => {
     const k = !commencee(s) ? 0 : s.acq ? 3 : s.niv - 1;
-    return `<span class="e-etoiles" aria-label="${k} sur 3">${"★".repeat(k)}<i>${"★".repeat(3 - k)}</i></span>`;
+    return T`<span class="e-etoiles" aria-label="${k} sur 3">${"★".repeat(k)}<i>${"★".repeat(3 - k)}</i></span>`;
   };
   var nomsTrimestres = () => {
-    const L = TRIS.map((t) => t.trimestre), court = L.slice(0, -1).map((x) => x.replace(/ trimestre$/, ""));
-    return court.length ? `${court.join(", ")} et ${L[L.length - 1]}` : L[0];
+    const L = TRIS.map((t) => t.trimestre);
+    return enumerer(L.map((x, i) => i && /^الثّلاثيّ /.test(x) ? x.slice(10) : x).map((x, i) => i < L.length - 1 ? x.replace(/ trimestre$/, "") : x));
   };
-  var onglets = (actif3) => `<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif3 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif3 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button></nav>`;
+  var onglets = (actif3) => T`<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif3 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif3 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button></nav>`;
   function brancherOnglets(el) {
     el.querySelectorAll("[data-ong]").forEach((b) => {
       b.onclick = (ev) => {
@@ -3283,19 +4547,19 @@
       };
     });
   }
-  var sousOnglets = () => TRIS.length < 2 ? "" : `<nav class="tris" aria-label="Trimestre">${TRIS.map((t) => `<button type="button" class="${t === triVu() ? "on" : ""}" data-tri="${t.id}">${esc(t.trimestre)}${t === triCourant() ? "<small>en ce moment</small>" : ""}</button>`).join("")}</nav>`;
+  var sousOnglets = () => TRIS.length < 2 ? "" : T`<nav class="tris" aria-label="Trimestre">${TRIS.map((t) => `<button type="button" class="${t === triVu() ? "on" : ""}" data-tri="${t.id}">${esc(t.trimestre)}${t === triCourant() ? T("<small>en ce moment</small>") : ""}</button>`).join("")}</nav>`;
   function accueilEntrainement() {
     if (run && !run.fini) leaveRunOk();
     poserRun(null);
     route("entrainement" + (triVu() === triCourant() ? "" : "/" + triVu().id));
     const e = suivi(), c = seanceEnCours(), fait = faitesAujourdhui(), tri = triVu(), ND = NOTIONS.filter((n) => n.tri === tri), acq = ND.filter((n) => (e.n[n.id] || {}).acq).length, jours = new Set(e.seances.map((s) => s.d)).size;
-    const el = screen(`${onglets("entr")}
-      <div class="map-head"><h1>Mon entraînement du ${esc(tri.trimestre)}</h1><p>${e.seances.length ? `📅 <b>${plural(jours, "jour")}</b> d'entraînement · 🏆 <b>${acq}</b> notion${acq > 1 ? "s" : ""} maîtrisée${acq > 1 ? "s" : ""} sur ${ND.length}` : `Une petite séance par jour, environ 10 minutes, pour travailler les leçons du trimestre et devenir expert${TH.e}.`}</p></div>
-      ${sousOnglets()}<div class="actions">${c ? `<button class="btn primary big" data-rep="1">▶ Reprendre ma séance</button>` : fait ? `<span class="e-fait">✅ Séance du jour faite. À demain !</span><button class="btn ghost" data-jour="1">Encore une séance</button>` : '<button class="btn primary big" data-jour="1">▶ Ma séance du jour</button>'}${e.seances.length ? '<button class="btn ghost" data-bilan="1">📋 Mon dernier bilan</button>' : ""}</div>${tri === triCourant() ? "" : `<p class="center muted">${tri.id < triCourant().id ? "🔁 Ici, tu revois un trimestre déjà passé." : "🚀 Ici, tu prends de l'avance."}</p>`}
-      ${e.seances.length ? '<p class="center muted e-legende">Mon chemin vers la maîtrise : <b>★</b> niveau 1 réussi · <b>★★</b> niveau 2 réussi · <b>★★★</b> notion maîtrisée</p>' : ""}
+    const el = screen(T`${onglets("entr")}
+      <div class="map-head"><h1>Mon entraînement du ${esc(tri.trimestre)}</h1><p>${e.seances.length ? T`📅 <b>${plural(jours, "jour")}</b> d'entraînement · 🏆 <b>${acq}</b> notion${acq > 1 ? "s" : ""} maîtrisée${acq > 1 ? "s" : ""} sur ${ND.length}` : T`Une petite séance par jour, environ 10 minutes, pour travailler les leçons du trimestre et devenir expert${TH.e}.`}</p></div>
+      ${sousOnglets()}<div class="actions">${c ? T`<button class="btn primary big" data-rep="1">▶ Reprendre ma séance</button>` : fait ? T`<span class="e-fait">✅ Séance du jour faite. À demain !</span><button class="btn ghost" data-jour="1">Encore une séance</button>` : T('<button class="btn primary big" data-jour="1">▶ Ma séance du jour</button>')}${e.seances.length ? T('<button class="btn ghost" data-bilan="1">📋 Mon dernier bilan</button>') : ""}</div>${tri === triCourant() ? "" : `<p class="center muted">${tri.id < triCourant().id ? T("🔁 Ici, tu revois un trimestre déjà passé.") : T("🚀 Ici, tu prends de l'avance.")}</p>`}
+      ${e.seances.length ? T('<p class="center muted e-legende">Mon chemin vers la maîtrise : <b>★</b> niveau 1 réussi · <b>★★</b> niveau 2 réussi · <b>★★★</b> notion maîtrisée</p>') : ""}
       ${tri.MATIERES.map((m) => `<section class="card e-mat k-${m.kind}"><h3>${KIND[m.kind]} ${esc(m.nom)}</h3><div class="e-notions">${m.notions.map((n) => {
       const s = e.n[n.id], non = e.pri[n.id] === "non";
-      return `<button type="button" class="e-notion${commencee(s) ? "" : " neuve"}${s && s.acq ? " acq" : ""}" data-n="${n.id}"${non ? " disabled" : ""}><bdi ${sens(m.rtl ? "rtl" : "ltr")}>${rich(n.titre)}</bdi>${non ? "<small>🔒 plus tard</small>" : etoiles(s)}</button>`;
+      return `<button type="button" class="e-notion${commencee(s) ? "" : " neuve"}${s && s.acq ? " acq" : ""}" data-n="${n.id}"${non ? " disabled" : ""}><bdi ${sens(m.rtl ? "rtl" : "ltr")}>${rich(n.titre)}</bdi>${non ? T("<small>🔒 plus tard</small>") : etoiles(s)}</button>`;
     }).join("")}</div></section>`).join("")}`, "entr-screen");
     brancherOnglets(el);
     el.querySelectorAll("[data-tri]").forEach((x) => {
@@ -3317,21 +4581,21 @@
   function allerEntrainement(ou, id) {
     if (ou === "seance" && seanceEnCours()) return reprendreSeance();
     if (ou === "bilan") return bilanSeance(false);
-    const n = ou === "notion" && parId2(id);
+    const n = ou === "notion" && parId(id);
     poserVue(n ? n.tri : triId(ou) || null);
     return n && suivi().pri[id] !== "non" ? voirNotion(id) : accueilEntrainement();
   }
   function voirNotion(id) {
-    const n = parId2(id), s = etatNotion(id);
+    const n = parId(id), s = etatNotion(id);
     route("entrainement/notion/" + id);
-    const el = screen(`${htmlFiche(n)}<p class="center">${commencee(s) ? `Niveau ${s.niv} : <b>${NOM_NIV[s.niv]}</b>${s.acq ? " · 🏆 maîtrisée" : ""} · dernier résultat : ${dernier(s)} %` : "✨ Pas encore commencée"}</p>
-      <div class="actions"><button class="btn ghost" data-retour="1">← Mon entraînement</button><button class="btn primary big" data-go="1">▶ M'entraîner sur cette notion</button></div>`, "fiche-screen");
+    const el = screen(T`${htmlFiche(n)}<p class="center f-intro">${commencee(s) ? T`Niveau ${s.niv} : <b>${NOM_NIV[s.niv]}</b>${s.acq ? T(" · 🏆 maîtrisée") : ""} · dernier résultat : ${dernier(s)} %` : T("✨ Pas encore commencée")}</p>
+      <div class="actions"><button class="btn ghost" data-retour="1">← Mon entraînement</button><button class="btn primary big" data-go="1">▶ M'entraîner sur cette notion</button></div>`, "fiche-screen", cote(n.mat));
     brancherLecons(el);
     el.querySelector("[data-retour]").onclick = accueilEntrainement;
     el.querySelector("[data-go]").onclick = () => nouvelleSeance(() => {
       const st = suivi().n[id] || (suivi().n[id] = { niv: 1, serie: 0, acq: 0, due: today(), h: [], fiche: true, vus: {} });
       st.fiche = false;
-      lancerSeance([n], n.mat.nom + ", une notion");
+      lancerSeance([n], T`${n.mat.nom}, une notion`);
     });
   }
   ecrans.entrainement = accueilEntrainement;
@@ -3364,7 +4628,7 @@
       const opening = just != null && i === just + 1 && state === "open";
       const [x, y] = NODES[i];
       const stars = ms.done ? "★".repeat(ms.stars || 0) + "☆".repeat(3 - (ms.stars || 0)) : "";
-      svg += `<g class="node ${state}${opening ? " opening" : ""}" data-m="${i}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="Mission ${m.id} : ${esc(m.titre)}">
+      svg += T`<g class="node ${state}${opening ? " opening" : ""}" data-m="${i}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="Mission ${m.id} : ${esc(m.titre)}">
         <circle class="halo" r="50"/><circle class="disc" r="40"/>
         <text class="lieu" y="13">${m.lieu}</text>
         <text class="mnum" y="-50">${m.id}</text>
@@ -3377,12 +4641,12 @@
     const allDone = MISSIONS.every((m) => mState(m.id).done);
     const next = MISSIONS[cur];
     const ng = nextGrade();
-    const el = screen(`${ENTR ? onglets("map") : ""}
+    const el = screen(T`${ENTR ? onglets("map") : ""}
       <div class="map-head"><h1>${esc(TH.carteTitre)}</h1>
-        <p>Grade : <b>${grade().nom}</b> · ⭐ ${totalStars()}${ng ? ` · encore ${ng.min - totalStars()} ⭐ pour devenir <b>${ng.nom}</b>` : " · grade maximum atteint 🏅"}</p></div>
+        <p>Grade : <b>${grade().nom}</b> · ⭐ ${totalStars()}${ng ? T` · encore ${ng.min - totalStars()} ⭐ pour devenir <b>${ng.nom}</b>` : T(" · grade maximum atteint 🏅")}</p></div>
       <div class="map-wrap">${svg}</div>
-      ${ec ? `<div class="card reprise">💾 <b>Mission ${MISSIONS[ec.idx].id} en cours</b> : ${MISSIONS[ec.idx].lieu} ${esc(MISSIONS[ec.idx].titre)}, ${etapeEnCours(ec)}. Ton travail est sauvegardé.</div>` : ""}
-      <div class="actions">${ec ? `<button class="btn primary big" data-reprendre="1">▶ Reprendre la mission ${MISSIONS[ec.idx].id}</button>` : allDone ? `<button class="btn primary big" data-diplome="1">🏅 Voir mon diplôme</button><button class="btn ghost" data-m="${MISSIONS.length - 1}">Rejouer une mission</button>` : `<button class="btn primary big" data-m="${cur}">▶ Mission ${next.id} : ${esc(next.titre)}</button>`}</div>`, "map-screen");
+      ${ec ? T`<div class="card reprise">💾 <b>Mission ${MISSIONS[ec.idx].id} en cours</b> : ${MISSIONS[ec.idx].lieu} ${esc(MISSIONS[ec.idx].titre)}, ${etapeEnCours(ec)}. Ton travail est sauvegardé.</div>` : ""}
+      <div class="actions">${ec ? T`<button class="btn primary big" data-reprendre="1">▶ Reprendre la mission ${MISSIONS[ec.idx].id}</button>` : allDone ? T`<button class="btn primary big" data-diplome="1">🏅 Voir mon diplôme</button><button class="btn ghost" data-m="${MISSIONS.length - 1}">Rejouer une mission</button>` : T`<button class="btn primary big" data-m="${cur}">▶ Mission ${next.id} : ${esc(next.titre)}</button>`}</div>`, "map-screen");
     if (ENTR) brancherOnglets(el);
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-diplome]")) {
@@ -3397,7 +4661,7 @@
       if (!n) return;
       const i = +n.dataset.m;
       if (!unlocked(i)) {
-        toast(`🔒 Termine d'abord la mission ${i}.`, "warn");
+        toast(T`🔒 Termine d'abord la mission ${i}.`, "warn");
         return;
       }
       ecrans.briefing(i);
@@ -3433,14 +4697,14 @@
 
   // moteur-missions/src/ecrans/lignes-resultat.js
   function resRows(first, final, avecPremier, ar) {
-    const vide = (g) => g === "" ? '<i class="muted">vide</i>' : esc(g);
+    const vide = (g) => g === "" ? T('<i class="muted">vide</i>') : esc(g);
     return '<div class="res">' + final.map((r, j) => {
-      const r1 = first[j] || r, fixed = !r1.ok && r.ok, fl = r.dir === "rtl" ? "←" : "→";
-      const premier = avecPremier && !r1.ok && r1.given !== r.given ? `<span class="r1">1er essai : <s>${vide(r1.given)}</s></span>` : "";
-      return `<div class="res-row ${r.ok ? "ok" : "ko"}" ${sens(r.dir)}><span class="mark">${r.ok ? "✔" : "✘"}</span>
-            <span class="rq">${r.fig || ""}${rich(r.q)}</span>
-            <span class="ra">${r.ok ? `<b>${esc(r.exp)}</b>` : `<s>${vide(r.given)}</s> ${fl} <b>${esc(r.exp)}</b>`}</span>
-            ${avecPremier && ERR2 && r1.err ? `<span class="r1" dir="ltr" lang="fr">🔎 ${esc(ERR2.nom(r1.err))}</span>` : ""}${premier}${fixed ? `<span class="badge ok">🔍 réparée ${TH.seul}</span>` : ""}</div>${!avecPremier && ERR2 && !r.ok && r.err ? `<p class="indice" ${sens(ar ? "rtl" : "ltr")}>👉 ${ERR2.indice(r.err, ar)}</p>` : ""}`;
+      const r1 = first[j] || r, fixed = !r1.ok && r.ok, c = cote({ rtl: ar }), fl = ar ? "←" : "→", d = r.dir === c ? "" : ` dir="${r.dir}"`, qui = { rtl: ar, dir: r.dir };
+      const premier = avecPremier && !r1.ok && r1.given !== r.given ? T`<span class="r1">1er essai : <s${d}>${vide(r1.given)}</s></span>` : "";
+      return `<div class="res-row ${r.ok ? "ok" : "ko"}" ${sens(c)}><span class="mark">${r.ok ? "✔" : "✘"}</span>
+            <span class="rq">${r.fig || ""}${enSens(rich(r.q), sensDe(qui, r.q, { ltr: r.dir === "ltr" && ar }), c)}</span>
+            <span class="ra">${r.ok ? `<b${d}>${esc(r.exp)}</b>` : `<s${d}>${vide(r.given)}</s> ${fl} <b${d}>${esc(r.exp)}</b>`}</span>
+            ${avecPremier && ERR2 && r1.err ? `<span class="r1">🔎 ${esc(ERR2.nom(r1.err))}</span>` : ""}${premier}${fixed ? T`<span class="badge ok">🔍 réparée ${TH.seul}</span>` : ""}</div>${!avecPremier && ERR2 && !r.ok && r.err ? `<p class="indice" ${sens(ar ? "rtl" : "ltr")}>👉 ${ERR2.indice(r.err, ar)}</p>` : ""}`;
     }).join("") + "</div>";
   }
 
@@ -3451,24 +4715,24 @@
     routeRun();
     saveRun();
     const cards = m.exercices.map((ex, k) => {
-      const dir = ex.rtl ? "rtl" : "ltr";
+      const dir = cote(ex);
       let inner = "";
       if (GRADED(ex.type)) {
         inner = resRows(run.first[k], run.final[k], false, ex.rtl);
       } else if (ex.type === "reading") {
         const n = S.fluence[m.id];
-        inner = `<p>${n ? `Score : <b>${n} mots</b> en 1 minute. ${n >= TH.fluence[1] ? "🏆 Objectif de fin d'année atteint !" : n >= TH.fluence[0] ? "🎯 Objectif du moment atteint !" : `Objectif : ${TH.fluence[0]} mots.`}` : "Score non saisi (zone parent de la lecture chrono)."}</p>`;
+        inner = `<p>${n ? T`Score : <b>${n} mots</b> en 1 minute. ${n >= TH.fluence[1] ? T("🏆 Objectif de fin d'année atteint !") : n >= TH.fluence[0] ? T("🎯 Objectif du moment atteint !") : T`Objectif : ${TH.fluence[0]} mots.`}` : T("Score non saisi (zone parent de la lecture chrono).")}</p>`;
       } else {
         const a = run.answers[k] || {};
-        inner = `<p>${a.done ? "✅ Fait sur le cahier." : "⏳ Pas encore fait sur le cahier."}</p><div class="solution" ${sens(dir)}><b>Corrigé pour le parent :</b> ${rich(ex.solution || "")}</div>`;
+        inner = T`<p>${a.done ? T("✅ Fait sur le cahier.") : T("⏳ Pas encore fait sur le cahier.")}</p><div class="solution" ${sens(dir)}><b>Corrigé pour le parent :</b> ${rich(ex.solution || "")}</div>`;
       }
       const notes = [ex.note].concat(GRADED(ex.type) && ex.items ? ex.items.map((it) => it.note) : []).filter(Boolean);
-      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
-        ${inner}${ex.aide ? `<div class="aide" ${sens(dir)}>${rich(ex.aide)}</div>` : ""}${boutonLecon(ex)}${ex.solution && GRADED(ex.type) ? `<div class="solution" ${sens(dir)}>${rich(ex.solution)}</div>` : ""}
-        ${notes.length ? `<details class="parent"><summary>👨 Pour le parent</summary>${notes.map((n) => `<p>${esc(n)}</p>`).join("")}</details>` : ""}</article>`;
+      return `<article class="card corr k-${ex.kind}" dir="${dir}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${richSens(ex, ex.titre)}</h2></header>
+        ${inner}${ex.aide ? `<div class="aide" ${sens(dir)}>${richSens(ex, ex.aide)}</div>` : ""}${boutonLecon(ex)}${ex.solution && GRADED(ex.type) ? `<div class="solution" ${sens(dir)}>${richSens(ex, ex.solution)}</div>` : ""}
+        ${notes.length ? T`<details class="parent"><summary>👨 Pour le parent</summary>${notes.map((n) => `<p>${esc(n)}</p>`).join("")}</details>` : ""}</article>`;
     }).join("");
-    const el = screen(`<div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">${nomRun(m)}</div><h1>La correction</h1></div></div>
-      ${cards}<div class="actions"><button class="btn primary big" data-reward="1">${m.entr ? "🏋️ Mes progrès" : "🎁 Mes récompenses"}</button></div>`, "corr-screen");
+    const el = screen(T`<div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">${nomRun(m)}</div><h1>La correction</h1></div></div>
+      ${cards}<div class="actions"><button class="btn primary big" data-reward="1">${m.entr ? T("🏋️ Mes progrès") : T("🎁 Mes récompenses")}</button></div>`, "corr-screen");
     el.querySelector("[data-reward]").onclick = ecrans.recompense;
     brancherLecons(el);
   }
@@ -3478,10 +4742,10 @@
   function showDiplome() {
     route("diplome");
     const allDone = MISSIONS.every((m) => mState(m.id).done);
-    const el = screen(`<div class="diplome">
-        <div class="d-medal">🏅</div><div class="d-big">Diplôme ${/^[aeiouyhéèêàâîôû]/i.test(grade().nom) ? "d'" : "de "}${grade().nom}</div>
+    const el = screen(T`<div class="diplome">
+        <div class="d-medal">🏅</div><div class="d-big">${/^[aeiouyhéèêàâîôû]/i.test(grade().nom) ? T`Diplôme d'${grade().nom}` : T`Diplôme de ${grade().nom}`}</div>
         <p class="d-name">décerné à <b>${esc(TH.prenom)}</b></p>
-        <p>${allDone ? TH.diplomeTexte : `Missions accomplies : ${MISSIONS.filter((m) => mState(m.id).done).length} sur 10. ${TH.diplomeEncore}`}</p>
+        <p>${allDone ? TH.diplomeTexte : T`Missions accomplies : ${MISSIONS.filter((m) => mState(m.id).done).length} sur 10. ${TH.diplomeEncore}`}</p>
         <p class="d-stats">⭐ Étoiles gagnées : <b>${totalStars()}</b> · 📖 Meilleur record de lecture : <b>${bestFluence() || "-"}</b> mots/min</p>
         <div class="d-gadgets">${MISSIONS.filter((m) => mState(m.id).done).map((m) => m.gadget.emoji).join(" ")}</div>
         <p class="d-sign">${TH.signature} : ..........................................</p></div>
@@ -3561,19 +4825,19 @@
   var lectureActive = (ex) => reglage("voix") && ex.type !== "reading";
   function showLecture(idx, etatDemo) {
     const m = run.m, ex = m.exercices[idx];
-    const dir = ex.rtl ? "rtl" : "ltr";
-    const parts = lectureParts(ex), mots = countWords(parts), requis = voixRequise(mots);
-    const el = screen(`${missionBar()}
+    const dir = cote(ex);
+    const parts = lectureParts(ex), mots2 = countWords(parts), requis = voixRequise(mots2);
+    const el = screen(T`${missionBar()}
       <article class="card lire k-${ex.kind}">
-        <header class="ex-head" ${sens(dir)}><span class="kicon">🎙️</span><h2>${rich(ex.titre)}</h2></header>
+        <header class="ex-head" ${sens(dir)}><span class="kicon">🎙️</span><h2>${richSens(ex, ex.titre)}</h2></header>
         <p class="lire-intro">${TH.regle1} Lis-la à voix haute, doucement et en entier, avant de jouer.</p>
-        <div class="lire-texte" ${sens(dir)}>${parts.map((p) => `<p>${rich(p)}</p>`).join("")}</div>
+        <div class="lire-texte" ${sens(dir)}>${parts.map((p) => `<p>${richSens(ex, p)}</p>`).join("")}</div>
         <div class="lire-zone">
           <div class="vu" aria-hidden="true">${"<span></span>".repeat(14)}</div>
           <p class="lire-msg" role="status"></p>
           <button type="button" class="btn primary big" data-lire="1"></button>
         </div>
-      </article>`, "lire-screen");
+      </article>`, "lire-screen", dir);
     startClock();
     const btn = el.querySelector("[data-lire]"), msg = el.querySelector(".lire-msg"), zone = el.querySelector(".lire-zone");
     const bars = [...el.querySelectorAll(".vu span")];
@@ -3596,13 +4860,14 @@
       btn.disabled = false;
       if (st !== "ecoute") meter(0, false);
       btn.textContent = {
-        attente: "🎙️ Je lis à voix haute",
-        ecoute: "✅ J'ai fini de lire",
-        echec: "🎙️ Je relis (2e essai)",
-        force: "Jouer ➜",
-        ok: "👍 Consigne lue !",
-        sansmicro: "✅ J'ai lu à voix haute"
+        attente: T("🎙️ Je lis à voix haute"),
+        ecoute: T("✅ J'ai fini de lire"),
+        echec: T("🎙️ Je relis (2e essai)"),
+        force: T("Jouer ➜"),
+        ok: T("👍 Consigne lue !"),
+        sansmicro: T("✅ J'ai lu à voix haute")
       }[st];
+      fleches(btn);
     };
     const arreter = () => {
       if (stopAuto) {
@@ -3622,20 +4887,20 @@
         btn.disabled = true;
         finir("ok");
       } else if (essais < ESSAIS_LECTURE) {
-        set("echec", "Je ne t'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute.");
+        set("echec", T("Je ne t'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute."));
       } else {
-        set("force", `D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : ${TH.regle1Rappel}`);
+        set("force", T`D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : ${TH.regle1Rappel}`);
       }
     };
     const sansMicro = () => {
-      set("sansmicro", "Le micro n'est pas disponible. Lis la consigne à voix haute à un adulte, puis appuie sur le bouton.");
+      set("sansmicro", T("Le micro n'est pas disponible. Lis la consigne à voix haute à un adulte, puis appuie sur le bouton."));
       btn.disabled = true;
       later(() => {
         btn.disabled = false;
-      }, Math.min(30, mots * 0.4) * 1e3);
+      }, Math.min(30, mots2 * 0.4) * 1e3);
     };
     const ecouter = () => {
-      set("ecoute", "Je t'écoute… Lis toute la consigne, puis appuie sur le bouton.");
+      set("ecoute", T("Je t'écoute… Lis toute la consigne, puis appuie sur le bouton."));
       btn.disabled = true;
       let res;
       try {
@@ -3681,24 +4946,24 @@
     }
     if (etatDemo === "sansmicro") return sansMicro();
     if (etatDemo === "ecoute") {
-      set("ecoute", "Je t'écoute… Lis toute la consigne, puis appuie sur le bouton.");
+      set("ecoute", T("Je t'écoute… Lis toute la consigne, puis appuie sur le bouton."));
       meter(0.7, true);
       return;
     }
-    set("attente", `${plural(mots, "mot")} à lire. Quand tu es prêt${TH.e}, appuie sur le bouton et lis.`);
+    set("attente", T`${plural(mots2, "mot")} à lire. Quand tu es prêt${TH.e}, appuie sur le bouton et lis.`);
   }
   function showQuestion(idx, etatDemo) {
     const m = run.m, ex = m.exercices[idx], q = ex.question;
-    const dir = ex.rtl ? "rtl" : "ltr";
-    const el = screen(`${missionBar()}
+    const dir = cote(ex);
+    const el = screen(T`${missionBar()}
       <article class="card question k-${ex.kind}">
         <header class="ex-head"><span class="kicon">🤔</span><h2>Qu'est-ce qu'on te demande ?</h2></header>
-        <div class="lire-texte small" ${sens(dir)}>${lectureParts(ex).map((p) => `<p>${rich(p)}</p>`).join("")}</div>
-        <h3 class="q-titre" ${sens(dir)}>${rich(q.q)}</h3>
-        <div class="opts long q-opts" ${sens(dir)}>${q.opts.map((o, k) => `<button type="button" class="opt" data-o="${k}">${rich(o)}</button>`).join("")}</div>
+        <div class="lire-texte small" ${sens(dir)}>${lectureParts(ex).map((p) => `<p>${richSens(ex, p)}</p>`).join("")}</div>
+        <h3 class="q-titre" ${sens(dir)}>${richSens(ex, q.q)}</h3>
+        <div class="opts long q-opts" ${sens(dir)}>${q.opts.map((o, k) => `<button type="button" class="opt" data-o="${k}">${richSens(ex, o)}</button>`).join("")}</div>
         <p class="lire-msg" role="status"></p>
         <div class="actions"><button type="button" class="btn primary big" data-q-next="1" hidden>À toi de jouer ➜</button></div>
-      </article>`, "question-screen");
+      </article>`, "question-screen", dir);
     startClock();
     const msg = el.querySelector(".lire-msg"), next = el.querySelector("[data-q-next]");
     const btns = [...el.querySelectorAll("[data-o]")];
@@ -3712,7 +4977,7 @@
     };
     const montrer = () => {
       bonne().classList.add("good");
-      msg.innerHTML = "Voilà ce qu'on te demande. Relis l'énoncé avec cette idée en tête, puis à toi de jouer !";
+      msg.innerHTML = T("Voilà ce qu'on te demande. Relis l'énoncé avec cette idée en tête, puis à toi de jouer !");
       fin(false);
       next.hidden = false;
     };
@@ -3721,7 +4986,7 @@
         essais++;
         if (q.opts[+b.dataset.o] === q.a) {
           b.classList.add("good");
-          msg.innerHTML = "✔ C'est bien ça ! Maintenant, calcule.";
+          msg.innerHTML = T("✔ C'est bien ça ! Maintenant, calcule.");
           fin(true);
           later(() => {
             if (run && run.m === m) ecrans.exercice();
@@ -3729,7 +4994,7 @@
         } else {
           b.classList.add("bad");
           b.disabled = true;
-          if (essais < 2) msg.innerHTML = "Non : ça, l'énoncé te le donne déjà. Relis et cherche ce qu'il faut <b>trouver</b>.";
+          if (essais < 2) msg.innerHTML = T("Non : ça, l'énoncé te le donne déjà. Relis et cherche ce qu'il faut <b>trouver</b>.");
           else montrer();
         }
       };
@@ -3758,25 +5023,25 @@
     if (run.entr && porteFiche(run, idx)) return;
     if (run.phase === "play" && lectureActive(ex) && !run.lu[idx]) return ecrans.lecture(idx);
     if (run.phase === "play" && questionActive(ex) && !run.comp[idx]) return ecrans.question(idx);
-    const dir = ex.rtl ? "rtl" : "ltr";
+    const dir = cote(ex);
     const lang = ex.rtl ? "ar" : ex.kind === "en" ? "en" : "fr";
     const nErr = run.phase === "hunt" ? run.first[idx].filter((r) => !r.ok).length : 0;
     const total = run.phase === "play" ? m.exercices.length : run.hunt.length;
     const pos = run.phase === "play" ? run.ex : run.hp;
     const el = screen(`${missionBar()}
-      ${run.phase === "hunt" ? `<div class="hunt-banner">🔍 <b>Chasse aux erreurs</b> : ${plural(nErr, "erreur cachée", "erreurs cachées")} dans cet exercice. Relis, trouve et répare !</div>` : ""}
+      ${run.phase === "hunt" ? T`<div class="hunt-banner">🔍 <b>Chasse aux erreurs</b> : ${plural(nErr, "erreur cachée", "erreurs cachées")} dans cet exercice. Relis, trouve et répare !</div>` : ""}
       <article class="card ex k-${ex.kind}">${CPT.etiquette(ex)}
-        <header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2>
-          ${TTS && ex.type !== "reading" ? `<button type="button" class="btn tiny ghost" data-speak="${lang}"${canSpeak(lang) ? "" : " hidden"} title="Écouter la consigne">🔊</button>` : ""}</header>
-        ${ex.histoire ? `<div class="histoire"${ex.rtl ? ' dir="rtl" lang="ar"' : ""}>${rich(ex.histoire)}</div>` : ""}
-        ${ex.consigne ? `<div class="consigne" ${sens(dir)}>${rich(ex.consigne)}</div>` : ""}
-        ${ex.aide ? `<div class="aide" ${sens(dir)}>${rich(ex.aide)}</div>` : ""}${boutonLecon(ex)}
+        <header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${richSens(ex, ex.titre)}</h2>
+          ${TTS && ex.type !== "reading" ? T`<button type="button" class="btn tiny ghost" data-speak="${lang}"${canSpeak(lang) ? "" : " hidden"} title="Écouter la consigne">🔊</button>` : ""}</header>
+        ${ex.histoire ? `<div class="histoire" ${sens(dir)}>${rich(ex.histoire)}</div>` : ""}
+        ${ex.consigne ? `<div class="consigne" ${sens(dir)}>${richSens(ex, ex.consigne)}</div>` : ""}
+        ${ex.aide ? `<div class="aide" ${sens(dir)}>${richSens(ex, ex.aide)}</div>` : ""}${boutonLecon(ex)}
         <div class="ex-body" ${sens(dir)}></div>
       </article>
-      <div class="actions">${run.phase === "play" && run.ex > 0 ? '<button class="btn ghost" data-prev="1">← Précédent</button>' : ""}
-        <button class="btn primary big" data-ok="1">${pos + 1 < total ? "Valider ➜" : run.phase === "play" ? run.entr ? "Terminer la séance 🏁" : "Terminer la mission 🏁" : "Fin de la chasse 🔍"}</button></div>`, "ex-screen");
+      <div class="actions">${run.phase === "play" && run.ex > 0 ? T('<button class="btn ghost" data-prev="1">← Précédent</button>') : ""}
+        <button class="btn primary big" data-ok="1">${pos + 1 < total ? T("Valider ➜") : run.phase === "play" ? run.entr ? T("Terminer la séance 🏁") : T("Terminer la mission 🏁") : T("Fin de la chasse 🔍")}</button></div>`, "ex-screen", dir);
     const body = el.querySelector(".ex-body");
-    const collect = T[ex.type].render(ex, run.answers[idx], body, { mission: m });
+    const collect = TYPES[ex.type].render(ex, run.answers[idx], body, { mission: m });
     poserCollectCourant(() => ({ idx, val: collect() }));
     const sp = el.querySelector("[data-speak]");
     if (sp) sp.onclick = () => speak(plain(ex.titre + ". " + (ex.consigne || "")), lang);
@@ -3791,10 +5056,10 @@
     const okBtn = el.querySelector("[data-ok]");
     okBtn.onclick = () => {
       const ans = collect();
-      const msg = T[ex.type].empty(ex, ans);
+      const msg = TYPES[ex.type].empty(ex, ans);
       if (msg && !okBtn.dataset.force) {
         okBtn.dataset.force = "1";
-        toast(`${msg}<br><small>Appuie encore sur le bouton pour continuer quand même.</small>`, "warn");
+        toast(T`${msg}<br><small>Appuie encore sur le bouton pour continuer quand même.</small>`, "warn");
         return;
       }
       run.answers[idx] = ans;
@@ -3809,7 +5074,7 @@
           ENC.exerciceFait(run.ex, m.exercices.length, !msg);
         } else endPlay();
       } else {
-        const g = T[ex.type].grade(ex, ans), reste = g.filter((r) => !r.ok).length;
+        const g = TYPES[ex.type].grade(ex, ans), reste = g.filter((r) => !r.ok).length;
         run.hp++;
         if (run.hp < run.hunt.length) showExercise();
         else endHunt();
@@ -3823,16 +5088,16 @@
   function carteEntrainement() {
     const e = suivi(), rouges = NOTIONS.filter((n) => commencee(e.n[n.id]) && ["rouge", "jaune"].includes(diagnostic(e.n[n.id]).cls));
     const tc = triCourant(), suite = composer(today(), tc);
-    return `<div class="card e-parent"><h3>🏋️ Entraînement au quotidien</h3>
+    return T`<div class="card e-parent"><h3>🏋️ Entraînement au quotidien</h3>
       <p><label><b>Trimestre en cours :</b> <select data-tri-parent="1"><option value="">Automatique, d'après la date (${esc((triId(triDate(today())) || tc).trimestre)})</option>${TRIS.map((t) => `<option value="${t.id}"${e.tri === t.id ? " selected" : ""}>${esc(t.trimestre)}</option>`).join("")}</select></label></p>
-      <p>${e.seances.length ? `${plural(e.seances.length, "séance")} en ${plural(new Set(e.seances.map((s) => s.d)).size, "jour")}. Les résultats sont plus haut, dans l'évaluation par compétence ; ici, l'organisation des séances et le détail de chaque notion.` : "Pas encore de séance. La première fait découvrir quatre notions, avec leur fiche de cours."}</p>
-      ${rouges.length ? `<p><b>À reprendre ensemble :</b> ${rouges.map((n) => `<bdi>${esc(n.titre)}</bdi> (${esc(n.mat.nom)})`).join(", ")}.</p>` : ""}
-      <p><b>Prochaine séance :</b> ${suite.map((n) => `<bdi>${esc(n.titre)}</bdi>`).join(" · ") || "aucune notion ouverte"}.</p>
-      ${TRIS.map((t) => `<details class="e-tri"${t === tc ? " open" : ""}><summary><b>${esc(t.trimestre)}</b></summary>${t.MATIERES.map((m) => `<details class="e-det"><summary>${KIND[m.kind]} <b>${esc(m.nom)}</b> : ${m.notions.filter((n) => (e.n[n.id] || {}).acq).length} maîtrisée(s), ${m.notions.filter((n) => commencee(e.n[n.id])).length} commencée(s) sur ${m.notions.length}</summary>
+      <p>${e.seances.length ? T`${plural(e.seances.length, "séance")} en ${plural(new Set(e.seances.map((s) => s.d)).size, "jour")}. Les résultats sont plus haut, dans l'évaluation par compétence ; ici, l'organisation des séances et le détail de chaque notion.` : T("Pas encore de séance. La première fait découvrir quatre notions, avec leur fiche de cours.")}</p>
+      ${rouges.length ? T`<p><b>À reprendre ensemble :</b> ${rouges.map((n) => `<bdi>${esc(n.titre)}</bdi> (${esc(n.mat.nom)})`).join(virgule())}.</p>` : ""}
+      <p><b>Prochaine séance :</b> ${suite.map((n) => `<bdi>${esc(n.titre)}</bdi>`).join(" · ") || T("aucune notion ouverte")}.</p>
+      ${TRIS.map((t) => `<details class="e-tri"${t === tc ? " open" : ""}><summary><b>${esc(t.trimestre)}</b></summary>${t.MATIERES.map((m) => T`<details class="e-det"><summary>${KIND[m.kind]} <b>${esc(m.nom)}</b> : ${m.notions.filter((n) => (e.n[n.id] || {}).acq).length} maîtrisée(s), ${m.notions.filter((n) => commencee(e.n[n.id])).length} commencée(s) sur ${m.notions.length}</summary>
         <div class="tscroll"><table class="ptable"><tr><th>Notion</th><th>Niveau</th><th>1er essai, puis après la chasse</th><th>État</th><th>Revient le</th><th>En classe</th></tr>
         ${m.notions.map((n) => {
       const s = e.n[n.id], g = diagnostic(s), h = s && s.h[s.h.length - 1], v = e.pri[n.id] || "";
-      return `<tr><td><bdi>${esc(n.titre)}</bdi><br><span class="muted small">${esc(n.src)}</span></td><td>${commencee(s) ? s.niv + " / 3" : "-"}</td><td>${h ? `${pct(h)} %, puis ${pc(h[3], h[4])} %` : "-"}</td><td><span class="obj-etat ${g.cls}">${g.txt}</span></td><td>${commencee(s) ? dateCourte(s.due) : "-"}</td>
+      return T`<tr><td><bdi>${esc(n.titre)}</bdi><br><span class="muted small">${esc(n.src)}</span></td><td>${commencee(s) ? `<span dir="ltr">${s.niv} / 3</span>` : "-"}</td><td>${h ? T`${pct(h)} %, puis ${pc(h[3], h[4])} %` : "-"}</td><td><span class="obj-etat ${g.cls}">${g.txt}</span></td><td>${commencee(s) ? dateCourte(s.due) : "-"}</td>
           <td><select data-pri="${n.id}" aria-label="Avancement en classe"><option value="">Automatique</option><option value="oui"${v === "oui" ? " selected" : ""}>Vue en classe : priorité</option><option value="non"${v === "non" ? " selected" : ""}>Pas encore : attendre</option></select></td></tr>`;
     }).join("")}</table></div></details>`).join("")}</details>`).join("")}
       <p class="muted small">Le jeu choisit seul : une notion ratée revient le lendemain, une notion réussie revient plus tard à un niveau plus élevé. 80 % du premier coup deux fois de suite (ou 100 % une fois, sur 4 questions au moins) fait monter d'un niveau. Sous 50 % sans réparation, le niveau descend et le cours est remontré. La colonne « En classe » sert à suivre le rythme de l'école. ${plural(reglage("seancesMax"), "séance")} par jour au plus (voir Réglages).</p></div>`;
@@ -3841,10 +5106,10 @@
     const e = suivi(), K = COMPETENCES_NOTIONS;
     return NOTIONS.filter((n) => K[n.id] && commencee(e.n[n.id])).flatMap((n) => {
       const s = e.n[n.id];
-      return s.h.map((h) => ({ comp: K[n.id][0], nom: K[n.id][1], d: h[0], n: h[4], ok1: h[2], ok2: h[3], suivi: s.acq ? "🏆 maîtrisée" : `niveau ${s.niv} sur 3` }));
+      return s.h.map((h) => ({ comp: K[n.id][0], nom: K[n.id][1], d: h[0], n: h[4], ok1: h[2], ok2: h[3], suivi: s.acq ? T("🏆 maîtrisée") : T`niveau ${s.niv} sur 3` }));
     });
   };
-  var erreursEntrainement = () => suivi().err.map(([d, id0, id, q, given, exp]) => ({ d, id, q, given, exp, n: (parId2(id0) || {}).titre }));
+  var erreursEntrainement = () => suivi().err.map(([d, id0, id, q, given, exp]) => ({ d, id, q, given, exp, n: (parId(id0) || {}).titre }));
   function brancherCarteEntrainement(el) {
     const t = el.querySelector("[data-tri-parent]");
     if (t) t.onchange = () => {
@@ -3864,18 +5129,123 @@
     });
   }
 
+  // moteur-missions/src/noyau/prenoms.js
+  var LISTE = {
+    m: "Adam آدم,Ahmed أحمد,Ali علي,Amine أمين,Anas أنس,Aymen أيمن,Ayoub أيّوب,Aziz عزيز,Bilel بلال,Chahine شاهين,Elyes إلياس,Fares فارس,Firas فراس,Ghaith غيث,Hamza حمزة,Haroun هارون,Hedi الهادي,Houssem حسام,Ibrahim إبراهيم,Idris إدريس,Iyed إياد,Jad جاد,Kais قيس,Karim كريم,Khalil خليل,Louay لؤي,Mahdi مهدي,Malek مالك,Marwan مروان,Mehdi مهدي,Mohamed محمّد,Moez معزّ,Montassar منتصر,Nassim نسيم,Omar عمر,Rami رامي,Rayan ريّان,Salah صلاح,Sami سامي,Seif سيف,Skander إسكندر,Slim سليم,Taha طه,Tarek طارق,Wassim وسيم,Yahia يحيى,Yassine ياسين,Youssef يوسف,Zakaria زكريّا,Zied زياد",
+    f: "Aicha عائشة,Alia علياء,Amal أمل,Amira أميرة,Arij أريج,Asma أسماء,Aya آية,Baya بيّة,Chaima شيماء,Dorra درّة,Emna آمنة,Eya آية,Farah فرح,Fatma فاطمة,Ghada غادة,Hana هناء,Hiba هبة,Ines إيناس,Imen إيمان,Jana جنى,Kenza كنزة,Khadija خديجة,Lamia لمياء,Leila ليلى,Lilia ليليا,Lina لينا,Lyna لينا,Malak ملاك,Mariem مريم,Maya مايا,Meriem مريم,Meryem مريم,Mouna منى,Nada ندى,Nour نور,Rahma رحمة,Rania رانية,Rim ريم,Rym ريم,Sabrine صابرين,Salma سلمى,Sandra ساندرا,Sara سارة,Selma سلمى,Sirine سيرين,Sonia سنية,Syrine سيرين,Tasnim تسنيم,Yasmine ياسمين,Zeineb زينب"
+  };
+  var PRENOMS = Object.entries(LISTE).flatMap(([genre2, t]) => t.split(",").map((x) => {
+    const i = x.indexOf(" ");
+    return { fr: x.slice(0, i), ar: x.slice(i + 1), genre: genre2 };
+  }));
+  var prenomConnu = (fr) => PRENOMS.find((p) => memePersonne(p, { fr: String(fr).trim() })) || null;
+
+  // moteur-missions/src/ecrans/profil.js
+  var genres = (g, ami) => `<select data-p="genre" aria-label="${ami ? T("ami ou amie") : T("fille ou garçon")}">${[["m", ami ? T("ami") : T("garçon")], ["f", ami ? T("amie") : T("fille")]].map(([v, n]) => `<option value="${v}"${g === v ? " selected" : ""}>${n}</option>`).join("")}</select>`;
+  var personne2 = (p, i) => T`<div class="qui" data-qui="${i}">
+    <label>${i ? T`Ami ${i}` : T("Prénom de votre enfant")}<input data-p="fr" list="prenoms" maxlength="18" autocomplete="off" spellcheck="false" value="${esc(p.fr || "")}"></label>
+    <label>En arabe<input data-p="ar" dir="rtl" lang="ar" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(p.ar || "")}"></label>
+    ${!i && TH.genreFixe ? "" : genres(p.genre, i)}${i ? T`<button type="button" class="btn tiny" data-retirer="${i}" aria-label="Retirer ${esc(p.fr || T("cet ami"))}">✕</button>` : ""}</div>`;
+  var MODELE = { m: [T("Aziz a acheté un ballon pour l'anniversaire d'Emna."), "اشترى عزيز كرةً لآمنة، ثمّ لعب معها."], f: [T("Aziz a acheté un ballon pour l'anniversaire d'Emna."), "اشترت عزيز كرةً لآمنة، ثمّ لعبت معها."] };
+  var apercu = (p) => {
+    const ami = p.amis.find((a) => a.fr && a.ar) || ROLES.find((r) => !r.heros), t = [{ de: { fr: "Aziz", ar: "عزيز" }, vers: p.prenom }, { de: { fr: "Emna", ar: "آمنة" }, vers: ami }];
+    if (!p.prenom.fr || !p.prenom.ar) return "";
+    const [fr, ar] = MODELE[p.genre];
+    return `<p>${esc(remplacer(fr, t))}</p><p dir="rtl" lang="ar">${esc(remplacer(ami.genre === "f" ? ar : ar.replace("معها", "معه"), t))}</p>`;
+  };
+  function carteProfil() {
+    if (!ROLES.length) return "";
+    const p = profilAffiche();
+    return T`<div class="card profil"><h3>👧🧒 Mon enfant et son monde</h3>
+      <p>Les questions mettent en scène votre enfant et ses amis. Seuls les prénoms changent : les nombres, les réponses et la difficulté restent les mêmes.</p>
+      <datalist id="prenoms">${PRENOMS.map((x) => `<option value="${x.fr}">`).join("")}</datalist>
+      <div data-gens="1">${[{ ...p.prenom, genre: p.genre }, ...p.amis].map(personne2).join("")}</div>
+      <button type="button" class="btn small" data-ajouter="1">➕ Ajouter un ami</button>
+      <h4>Ce qu'${TH.il} aime</h4><p class="muted small">Quand plusieurs questions se valent, celles-ci passent en premier.</p>
+      <div class="gouts">${GOUTS.map((g) => `<label class="chk"><input type="checkbox" data-gout="${g.id}"${p.gouts.includes(g.id) ? " checked" : ""}> ${T(g.nom)}</label>`).join("")}</div>
+      <h4>Ce que cela donne</h4><div class="apercu" data-apercu="1">${apercu(p)}</div>
+      <div class="defauts" data-defauts="1" role="alert"></div>
+      <div class="actions"><button type="button" class="btn ghost" data-origine="1"${S.profil ? "" : " hidden"}>Revenir aux prénoms du jeu</button><button type="button" class="btn primary" data-enregistrer="1">Enregistrer</button></div>
+      <p class="muted small">🔒 Ces prénoms restent sur cet appareil : ils ne sont envoyés nulle part. Une séance déjà commencée garde ses prénoms jusqu'à la fin.</p></div>`;
+  }
+  function brancherProfil(el) {
+    const carte2 = el.querySelector(".profil");
+    if (!carte2) return;
+    const gens = carte2.querySelector("[data-gens]"), $ = (s) => carte2.querySelector(s);
+    const lire = () => {
+      const [moi, ...amis] = [...gens.querySelectorAll(".qui")].map((q) => {
+        const v = (n) => {
+          const x = q.querySelector(`[data-p="${n}"]`);
+          return x ? x.value : "";
+        };
+        return { fr: v("fr").trim(), ar: v("ar").trim(), genre: v("genre") || TH.genreFixe };
+      });
+      return { prenom: { fr: moi.fr, ar: moi.ar }, genre: moi.genre, amis: amis.filter((a) => a.fr || a.ar), gouts: [...carte2.querySelectorAll("[data-gout]:checked")].map((x) => x.dataset.gout) };
+    };
+    const montrer = () => {
+      $("[data-apercu]").innerHTML = apercu(lire());
+      $("[data-defauts]").innerHTML = "";
+      $("[data-ajouter]").hidden = gens.children.length > AMIS_MAX;
+    };
+    const redessiner = (L) => {
+      gens.innerHTML = L.map(personne2).join("");
+      montrer();
+    };
+    const lignes = () => {
+      const p = lire();
+      return [{ ...p.prenom, genre: p.genre }, ...p.amis];
+    };
+    const garder = (brut) => {
+      const P = enregistrerProfil(brut);
+      if (P.length) {
+        $("[data-defauts]").innerHTML = P.map((x) => `<p>${esc(x)}</p>`).join("");
+        return;
+      }
+      if (DEMO) return toast(T("Enregistré."), "info");
+      route("carte");
+      location.reload();
+    };
+    gens.addEventListener("input", montrer);
+    gens.addEventListener("change", (e) => {
+      if (e.target.dataset.p !== "fr") return;
+      const q = e.target.closest(".qui"), ar = q.querySelector('[data-p="ar"]'), g = q.querySelector('[data-p="genre"]'), k = prenomConnu(e.target.value);
+      if (k && (!ar.value.trim() || ar.dataset.propose === ar.value)) {
+        ar.value = ar.dataset.propose = k.ar;
+        if (g) g.value = k.genre;
+        montrer();
+      }
+    });
+    carte2.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.ajouter) {
+        redessiner([...lignes(), { genre: "m" }]);
+        gens.lastElementChild.querySelector("input").focus();
+      } else if (b.dataset.retirer) redessiner([...gens.querySelectorAll(".qui")].map((q) => Object.fromEntries([...q.querySelectorAll("[data-p]")].map((x) => [x.dataset.p, x.value]))).filter((_, i) => i !== +b.dataset.retirer));
+      else if (b.dataset.enregistrer && leaveRunOk()) garder(lire());
+      else if (b.dataset.origine && window.confirm(T("Reprendre les prénoms du jeu ? Ceux que vous avez saisis seront effacés de cet appareil."))) garder(null);
+    });
+    montrer();
+  }
+
   // moteur-missions/src/ecrans/reglages.js
-  var ligne2 = (p) => p.type === "oui-non" ? `<label class="chk"><input type="checkbox" data-set="${p.id}"${reglage(p.id) ? " checked" : ""}> ${esc(p.libelle)}</label>` : `<label class="chk choix">${esc(p.libelle)} <select data-set="${p.id}">${p.choix.map(([v, nom2]) => `<option value="${v}"${reglage(p.id) === v ? " selected" : ""}>${esc(nom2)}</option>`).join("")}</select></label>`;
+  var AUTRE = langue() === "ar" ? ' · <span lang="fr" dir="ltr">Langue</span>' : ' · <bdi lang="ar" dir="rtl">اللّغة</bdi>';
+  var ligne2 = (p) => p.type === "oui-non" ? `<label class="chk"><input type="checkbox" data-set="${p.id}"${reglage(p.id) ? " checked" : ""}> ${esc(T(p.libelle))}</label>` : `<label class="chk choix">${esc(T(p.libelle))} <select data-set="${p.id}">${p.choix.map(([v, nom2]) => `<option value="${v}"${reglage(p.id) === v ? " selected" : ""}>${esc(p.id === "langue" ? nom2 : T(nom2))}</option>`).join("")}</select></label>`;
   function carteReglages() {
     const L = PARAMETRES.filter((p) => ENTR || p.id !== "seancesMax"), groupes = [...new Set(L.map((p) => p.groupe))];
-    return `<div class="card reglages"><h3>Réglages</h3>${groupes.map((g) => `<h4>${esc(g)}</h4>${L.filter((p) => p.groupe === g).map(ligne2).join("")}`).join("")}</div>`;
+    return T`<div class="card reglages"><h3>Réglages</h3>${groupes.map((g) => `<h4>${esc(T(g))}${g.startsWith("Langue") ? AUTRE : ""}</h4>${L.filter((p) => p.groupe === g).map(ligne2).join("")}`).join("")}</div>`;
   }
   function brancherReglages(el) {
     el.addEventListener("change", (e) => {
       const id = e.target.dataset.set;
       if (!id) return;
-      regler(id, parametre(id).type === "oui-non" ? e.target.checked : +e.target.value);
+      const p = parametre(id);
+      regler(id, p.type === "oui-non" ? e.target.checked : p.choix[e.target.selectedIndex][0]);
       updateHeader();
+      if (id === "langue" && !AUTO) {
+        route("carte");
+        location.reload();
+      }
     });
   }
 
@@ -3897,18 +5267,18 @@
     const r = travailResume(), ec = enCours(), imp = impactObjectifs();
     const tuile = (ico, val, lab) => `<div class="tuile"><span class="t-ico">${ico}</span><b>${val}</b><small>${lab}</small></div>`;
     const sansDetail = MISSIONS.filter((m) => mState(m.id).done && !essaisDe(m).length).map((m) => m.id);
-    const voir = (m) => essaisDe(m).length || ec && ec.id === m.id ? `<button type="button" class="btn tiny" data-voir="${m.id}">👁 Voir</button>` : mState(m.id).done ? '<span class="muted small">non gardées</span>' : "-";
-    const el = screen(`<h1>⚙️ Zone parent</h1>
+    const voir = (m) => essaisDe(m).length || ec && ec.id === m.id ? T`<button type="button" class="btn tiny" data-voir="${m.id}">👁 Voir</button>` : mState(m.id).done ? T('<span class="muted small">non gardées</span>') : "-";
+    const el = screen(T`<h1>⚙️ Zone parent</h1>
       <div class="card"><h3>📊 Vue d'ensemble</h3><div class="tuiles">
-        ${tuile("🏁", `${r.finies} / 10`, "missions terminées")}${tuile("✏️", r.exos, "exercices faits")}${tuile("📅", r.jours, "jours de travail")}
-        ${tuile("⏱", duree(r.ms), "de travail")}${tuile("⭐", totalStars(), "étoiles · " + grade().nom)}${tuile("📖", bestFluence() ? bestFluence() + " mots" : "-", "meilleure lecture en 1 min")}</div>
-        ${ec ? `<p class="reprise-note">⏸ Mission ${ec.id} en cours : ${etapeEnCours(ec)}.</p>` : ""}</div>
+        ${tuile("🏁", `<span dir="ltr">${r.finies} / 10</span>`, T("missions terminées"))}${tuile("✏️", r.exos, T("exercices faits"))}${tuile("📅", r.jours, T("jours de travail"))}
+        ${tuile("⏱", duree(r.ms), T("de travail"))}${tuile("⭐", totalStars(), T`étoiles · ${grade().nom}`)}${tuile("📖", bestFluence() ? plural(bestFluence(), "mot") : "-", T("meilleure lecture en 1 min"))}</div>
+        ${ec ? T`<p class="reprise-note">⏸ Mission ${ec.id} en cours : ${etapeEnCours(ec)}.</p>` : ""}</div>
       ${CPT.evaluation(seriesMissions().concat(ENTR ? seriesEntrainement() : []), lectureEval(imp))}
       ${ERR2 ? ERR2.carte(erreursRecentes()) : ""}
       ${ENTR ? carteEntrainement() : ""}
       <div class="card"><h3>${TH.objTitre}</h3>
         <p>${TH.objIntro} Pour chacun : les réponses justes du premier coup, puis après la chasse aux erreurs, et l'évolution mission par mission.</p>
-        ${sansDetail.length ? `<p class="muted small">Mission${sansDetail.length > 1 ? "s" : ""} ${sansDetail.join(", ")} : terminée${sansDetail.length > 1 ? "s" : ""} avant cette version du jeu, réponses non gardées. Elle${sansDetail.length > 1 ? "s" : ""} ne compte${sansDetail.length > 1 ? "nt" : ""} pas dans les pourcentages ; étoiles, premier coup et lecture restent dans le tableau des missions.</p>` : ""}
+        ${sansDetail.length ? T`<p class="muted small">Mission${sansDetail.length > 1 ? "s" : ""} ${enumerer(sansDetail)} : terminée${sansDetail.length > 1 ? "s" : ""} avant cette version du jeu, réponses non gardées. Elle${sansDetail.length > 1 ? "s" : ""} ne compte${sansDetail.length > 1 ? "nt" : ""} pas dans les pourcentages ; étoiles, premier coup et lecture restent dans le tableau des missions.</p>` : ""}
         ${bilanObjectifs(imp)}
         ${["haute", "moyenne", "basse"].map((p) => `<h4 class="obj-prio ${p}">${PRIO[p]}</h4><div class="obj-grid">${imp.filter((x) => x.o.priorite === p).map(carteObjectif).join("")}</div>`).join("")}
         <p class="muted small">L'état se calcule sur les deux dernières missions qui travaillent l'objectif. 🟢 réussi : au moins 85 % juste du premier coup, sans mission sous 60 % · 🟡 encore fragile : au moins 60 % · 🔴 à retravailler : moins de 60 %. Les tâches sur papier comptent quand vous avez coché leur vérification.</p></div>
@@ -3916,34 +5286,36 @@
         <div class="tscroll"><table class="ptable"><tr><th>Mission</th><th>Réponses</th><th>Étoiles</th><th>Premier coup, par compétence</th><th>Lecture</th><th>Consignes lues</th><th>Questions comprises</th></tr>
         ${MISSIONS.map((m) => {
       const s = mState(m.id), l = s.lecture;
-      return `<tr><td>${m.id}. ${esc(m.titre)}</td><td>${voir(m)}</td><td>${s.done ? "★".repeat(s.stars) + (s.bonus ? ` +${s.bonus}` : "") : ec && ec.id === m.id ? "⏸ en cours" : "-"}</td><td>${s.done ? ((e) => e ? CPT.pastilles(CPT.resultats(m.exercices, gradeEssai(m, e.a1), gradeEssai(m, e.a2))) : `${s.pct} % <span class="muted small">(réponses non gardées)</span>`)(essaisDe(m)[0]) : "-"}</td><td>${S.fluence[m.id] || "-"}</td><td>${l && l.total ? `${l.lues}/${l.total}${l.forcees ? ` <span class="muted small">(${l.forcees} passée${l.forcees > 1 ? "s" : ""})</span>` : ""}${l.sansMicro ? ` <span class="muted small">(${l.sansMicro} sans micro)</span>` : ""}` : "-"}</td><td>${l && l.questions ? `${l.comprises}/${l.questions}` : "-"}</td></tr>`;
+      return `<tr><td>${m.id}. ${esc(m.titre)}</td><td>${voir(m)}</td><td>${s.done ? "★".repeat(s.stars) + (s.bonus ? ` +${s.bonus}` : "") : ec && ec.id === m.id ? T("⏸ en cours") : "-"}</td><td>${s.done ? ((e) => e ? CPT.pastilles(CPT.resultats(m.exercices, gradeEssai(m, e.a1), gradeEssai(m, e.a2))) : T`${s.pct} % <span class="muted small">(réponses non gardées)</span>`)(essaisDe(m)[0]) : "-"}</td><td>${S.fluence[m.id] || "-"}</td><td>${l && l.total ? `${l.lues}/${l.total}${l.forcees ? T` <span class="muted small">(${l.forcees} passée${l.forcees > 1 ? "s" : ""})</span>` : ""}${l.sansMicro ? T` <span class="muted small">(${l.sansMicro} sans micro)</span>` : ""}` : "-"}</td><td>${l && l.questions ? `${l.comprises}/${l.questions}` : "-"}</td></tr>`;
     }).join("")}</table></div>
         <p class="muted small">« 👁 Voir » : chaque exercice avec sa réponse, celle du premier essai et la bonne réponse. «&nbsp;Consignes lues&nbsp;» : lues assez longtemps au micro. «&nbsp;Passée&nbsp;» : deux essais trop courts, l'exercice s'est ouvert quand même. «&nbsp;Questions comprises&nbsp;» : bonne réponse à «&nbsp;Qu'est-ce qu'on te demande&nbsp;?&nbsp;» en deux essais au plus.</p></div>
       <div class="card"><h3>🗓️ Travail réalisé</h3>
         <div class="tscroll">${travailTable(60)}</div>
         <p class="muted small">Tout est enregistré sur cet appareil au fil de l'eau : une mission interrompue (appli fermée, retour à la carte) reprend là où elle s'était arrêtée. Le temps compte les minutes passées dans les missions (une pause de plus de 5 minutes n'est pas comptée).</p></div>
+      ${carteProfil()}
       ${carteReglages()}
     <div class="card"><h3>Comment ça marche</h3>
         <p>Une mission par jour pendant les vacances, puis deux ou trois par semaine. Compter 15 à 20 minutes. Les rédactions, la dictée et la copie se font sur le cahier papier : l'écran sert aux exercices qui se corrigent seuls.</p>
         <p>À la fin d'une mission, le jeu annonce seulement le nombre d'erreurs par exercice. ${TH.prenom} part à leur recherche (chasse aux erreurs) ; chaque erreur retrouvée ${TH.seul} rapporte une étoile bonus (2 au maximum par mission, pour qu'il ne soit jamais rentable de se tromper exprès). Puis la correction complète s'affiche, avec des notes pour vous.</p>
-        <p>Étoiles : 1 pour la mission terminée, 1 si 70 % est juste du premier coup, 1 si tout est réparé à la fin. Grades : ${D.GRADES.slice(1).map((g) => `${g.min} ⭐ ${g.nom}`).join(", ")}.</p>
+        <p>Étoiles : 1 pour la mission terminée, 1 si 70 % est juste du premier coup, 1 si tout est réparé à la fin. Grades : ${D.GRADES.slice(1).map((g) => `${g.min} ⭐ ${g.nom}`).join(virgule())}.</p>
         <p>🎙️ Lecture des consignes : avant chaque exercice, ${TH.prenom} lit la consigne à voix haute. Le micro mesure seulement qu'${TH.il} parle assez longtemps pour la longueur du texte : <b>aucun son n'est enregistré ni conservé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, ${TH.il} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'${TH.il} a compris ce qu'il faut trouver.</p>
         <p>Lecture chrono : lancez le chrono, comptez les mots lus correctement (le nombre gris en fin de ligne aide) et saisissez le score dans la zone parent de l'exercice.</p></div>
       <div class="card"><button class="btn danger" data-reset="1">Effacer toute la progression</button></div>
       <p class="center muted small" data-version="1">${versionJeu()}</p>
       <div class="actions"><button class="btn primary" data-map="1">🗺️ Carte</button></div>`, "parent-screen");
     brancherReglages(el);
+    brancherProfil(el);
     if (ENTR) brancherCarteEntrainement(el);
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-voir]");
       if (b) ecrans.travail(+b.dataset.voir);
     });
     el.querySelector("[data-reset]").onclick = () => {
-      if (window.confirm("Effacer toutes les étoiles, missions, scores de lecture et tout le travail enregistré ?")) {
-        poserS(fresh());
+      if (window.confirm(T("Effacer toutes les étoiles, missions, scores de lecture et tout le travail enregistré ?"))) {
+        poserS(Object.assign(fresh(), { profil: S.profil }));
         save();
         ecrans.carte();
-        toast("Progression effacée.", "info");
+        toast(T("Progression effacée."), "info");
       }
     };
     el.querySelector("[data-map]").onclick = () => ecrans.carte();
@@ -3959,7 +5331,7 @@
     ensuite = ensuite || "parent";
     route(ensuite);
     const [a0, a1, b0, b1] = TH.porte, a = a0 + Math.floor(Math.random() * (a1 - a0 + 1)), b = b0 + Math.floor(Math.random() * (b1 - b0 + 1));
-    const el = screen(`<h1>⚙️ Zone parent</h1>
+    const el = screen(T`<h1>⚙️ Zone parent</h1>
       <div class="card porte"><p>Cette zone est réservée aux adultes : on y trouve les réponses, le suivi et les réglages.</p>
         <p class="porte-q">Pour entrer : <b>${a} × ${b}</b> = <input class="in-num" inputmode="numeric" autocomplete="off" data-porte="1" aria-label="résultat"></p>
         <div class="actions"><button class="btn ghost" data-map="1">🗺️ Carte</button><button class="btn primary" data-entrer="1">Entrer</button></div></div>`, "porte-screen");
@@ -3970,7 +5342,7 @@
         ecranParent(ensuite);
         return;
       }
-      toast("Ce n'est pas le bon résultat.", "warn");
+      toast(T("Ce n'est pas le bon résultat."), "warn");
       showPorteParent(ensuite);
     };
     el.querySelector("[data-entrer]").onclick = go;
@@ -3992,19 +5364,19 @@
     const tot = errs.reduce((a, b) => a + b, 0);
     const rows = m.exercices.map((ex, k) => {
       let badge;
-      if (ex.type === "reading") badge = `<span class="badge info">📖 ${S.fluence[m.id] ? S.fluence[m.id] + " mots" : "lecture"}</span>`;
-      else if (ex.type === "paper") badge = `<span class="badge info">📝 cahier</span>`;
-      else badge = errs[k] ? `<span class="badge err">🔍 ${plural(errs[k], "erreur")}</span>` : `<span class="badge ok">✔ 0 erreur</span>`;
+      if (ex.type === "reading") badge = `<span class="badge info">📖 ${S.fluence[m.id] ? plural(S.fluence[m.id], "mot") : T("lecture")}</span>`;
+      else if (ex.type === "paper") badge = T`<span class="badge info">📝 cahier</span>`;
+      else badge = errs[k] ? `<span class="badge err">🔍 ${plural(errs[k], "erreur")}</span>` : T`<span class="badge ok">✔ 0 erreur</span>`;
       return `<li class="rep-row"><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><span class="rep-t"><bdi ${sens(ex.rtl ? "rtl" : "ltr")}>${rich(ex.titre)}</bdi>${CPT.etiquette(ex)}</span>${badge}</li>`;
     }).join("");
     const bilan = ENC.rapport(CPT.trier(CPT.resultats(m.exercices, run.first), 100));
-    const line = tot === 0 ? m.entr ? "Rapport de séance : aucune erreur, bravo ! 🎉" : TH.zeroErreur : `Rapport de ${m.entr ? "séance" : "mission"} : il reste ${plural(tot, "erreur cachée", "erreurs cachées")}. ${TH.chercheSeul}${m.entr ? "" : " Chaque erreur retrouvée vaut une étoile bonus."}`;
+    const line = tot === 0 ? m.entr ? T("Rapport de séance : aucune erreur, bravo ! 🎉") : TH.zeroErreur : m.entr ? T`Rapport de séance : il reste ${plural(tot, "erreur cachée", "erreurs cachées")}. ${TH.chercheSeul}` : T`Rapport de mission : il reste ${plural(tot, "erreur cachée", "erreurs cachées")}. ${TH.chercheSeul} Chaque erreur retrouvée vaut une étoile bonus.`;
     const el = screen(`
-      <div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">${nomRun(m)}</div><h1>${m.entr ? "Rapport de séance" : "Rapport de mission"}</h1></div></div>
+      <div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">${nomRun(m)}</div><h1>${m.entr ? T("Rapport de séance") : T("Rapport de mission")}</h1></div></div>
       ${ENC.html(bilan)}
       <div class="briefing"><div class="guide"><div class="guide-av">${g.emoji}</div><div class="guide-name">${g.nom}</div></div><div class="bubble">${esc(line)}</div></div>
       <ul class="card report">${rows}</ul>
-      <div class="actions">${tot ? '<button class="btn ghost" data-skip="1">Voir la correction sans chercher</button><button class="btn primary big" data-hunt="1">🔍 Chasser les erreurs</button>' : '<button class="btn primary big" data-skip="1">Voir la correction ➜</button>'}</div>`, "report-screen");
+      <div class="actions">${tot ? T('<button class="btn ghost" data-skip="1">Voir la correction sans chercher</button><button class="btn primary big" data-hunt="1">🔍 Chasser les erreurs</button>') : T('<button class="btn primary big" data-skip="1">Voir la correction ➜</button>')}</div>`, "report-screen");
     if (fete) ENC.jouer(bilan.genre);
     const h = el.querySelector("[data-hunt]");
     if (h) h.onclick = () => {
@@ -4074,19 +5446,19 @@
   function ecranRecompense(R) {
     const { crit, found, bonus, lec, firstTime, promo, t, fete } = R, idx = MISSIONS.findIndex((x) => x.id === R.id), m = MISSIONS[idx], gAfter = grade(), ng = nextGrade();
     route(`mission/${m.id}/recompense`, R);
-    const labels = ["Mission terminée", "70 % juste du premier coup", "Tout est réparé à la fin"];
-    const el = screen(`
+    const labels = [T("Mission terminée"), T("70 % juste du premier coup"), T("Tout est réparé à la fin")];
+    const el = screen(T`
       <h1 class="center">${esc(TH.felicitations)}</h1>${ENC.html(fete)}
       <div class="big-stars">${crit.map((c, k) => `<span class="bstar${c ? " won" : ""}" style="--d:${0.3 + k * 0.45}s">★</span>`).join("")}</div>
       <ul class="card crit">${crit.map((c, k) => `<li class="${c ? "ok" : ""}">${c ? "⭐" : "☆"} ${esc(labels[k])}</li>`).join("")}
-        ${found ? `<li class="ok bonus">✨ +${plural(bonus, "étoile bonus", "étoiles bonus")} : ${plural(found, "erreur retrouvée", "erreurs retrouvées")} ${TH.toutSeul} !${found > bonus ? ` <span class="muted small">(2 étoiles bonus au maximum par mission)</span>` : ""}</li>` : ""}
-        ${lec && lec.total ? `<li class="${lec.lues === lec.total ? "ok" : ""}">🎙️ Consignes lues à voix haute : ${lec.lues} sur ${lec.total}${lec.questions ? ` · 🤔 Questions comprises : ${lec.comprises} sur ${lec.questions}` : ""}</li>` : ""}</ul>
+        ${found ? `<li class="ok bonus">${T`✨ +${plural(bonus, "étoile bonus", "étoiles bonus")} : ${plural(found, "erreur retrouvée", "erreurs retrouvées")} ${TH.toutSeul} !`}${found > bonus ? T` <span class="muted small">(2 étoiles bonus au maximum par mission)</span>` : ""}</li>` : ""}
+        ${lec && lec.total ? T`<li class="${lec.lues === lec.total ? "ok" : ""}">🎙️ Consignes lues à voix haute : ${lec.lues} sur ${lec.total}${lec.questions ? T` · 🤔 Questions comprises : ${lec.comprises} sur ${lec.questions}` : ""}</li>` : ""}</ul>
       ${firstTime ? `<div class="gadget"><div class="gadget-card"><div class="g-emoji">${m.gadget.emoji}</div><div>${TH.nouveauGadget}<br><b>${esc(m.gadget.nom)}</b></div></div></div>` : ""}
-      ${promo ? `<div class="card promo">🎖️ Nouveau grade : <b>${gAfter.nom}</b> !</div>` : ""}
+      ${promo ? T`<div class="card promo">🎖️ Nouveau grade : <b>${gAfter.nom}</b> !</div>` : ""}
       <div class="card"><div>⭐ Total : <b>${totalStars()}</b> étoiles · Grade : <b>${gAfter.nom}</b></div>
         <div class="bar"><span style="width:${Math.min(100, Math.round(100 * totalStars() / 30))}%"></span></div>
-        <p class="muted small">${ng ? `Encore ${ng.min - totalStars()} ⭐ pour devenir ${ng.nom}.` : `Grade maximum : ${D.GRADES[D.GRADES.length - 1].nom} 🏅`} Temps de la mission : ${t} min.</p></div>
-      <div class="actions">${m.id === MISSIONS.length ? '<button class="btn primary big" data-diplome="1">🏅 Mon diplôme</button>' : ""}
+        <p class="muted small">${ng ? T`Encore ${ng.min - totalStars()} ⭐ pour devenir ${ng.nom}.` : T`Grade maximum : ${D.GRADES[D.GRADES.length - 1].nom} 🏅`} Temps de la mission : ${t} min.</p></div>
+      <div class="actions">${m.id === MISSIONS.length ? T('<button class="btn primary big" data-diplome="1">🏅 Mon diplôme</button>') : ""}
         <button class="btn ${m.id === MISSIONS.length ? "ghost" : "primary big"}" data-map="1">🗺️ Retour à la carte</button></div>`, "reward-screen");
     el.querySelector("[data-map]").onclick = () => {
       poserRun(null);
@@ -4115,7 +5487,7 @@
       a1 = ec.firstAnswers || a2;
       flu = S.fluence[mid];
       if (!ec.first) valides = ec.valides || {};
-      entete = `<p>⏸ <b>Mission en cours</b> : ${etapeEnCours(ec)}. Réponses provisoires : la mission n'est pas terminée.</p>`;
+      entete = T`<p>⏸ <b>Mission en cours</b> : ${etapeEnCours(ec)}. Réponses provisoires : la mission n'est pas terminée.</p>`;
     } else {
       const e = essais[quel];
       if (!e) return ecrans.parent();
@@ -4123,32 +5495,32 @@
       a2 = e.a2;
       flu = e.flu;
       const g = gradeEssai(m, a2).filter(Boolean).flat();
-      entete = `<p>✅ Terminée le <b>${dateCourte(e.d)}</b> · ⭐ ${e.etoiles} · ⏱ ${duree(e.ms)} · erreurs restantes après la chasse : <b>${g.filter((x) => !x.ok).length}</b></p><p>Premier coup, par compétence : ${CPT.pastilles(CPT.resultats(m.exercices, gradeEssai(m, a1), gradeEssai(m, a2)))}</p>`;
+      entete = T`<p>✅ Terminée le <b>${dateCourte(e.d)}</b> · ⭐ ${e.etoiles} · ⏱ ${duree(e.ms)} · erreurs restantes après la chasse : <b>${g.filter((x) => !x.ok).length}</b></p><p>Premier coup, par compétence : ${CPT.pastilles(CPT.resultats(m.exercices, gradeEssai(m, a1), gradeEssai(m, a2)))}</p>`;
     }
-    const onglets2 = essais.map((e, i) => ({ k: i, lab: `${i === 0 ? "1re fois" : "Rejouée"} · ${dateCourte(e.d)}` })).concat(ec ? [{ k: "encours", lab: "⏸ En cours" }] : []);
+    const onglets2 = essais.map((e, i) => ({ k: i, lab: `${i === 0 ? T("1re fois") : T("Rejouée")} · ${dateCourte(e.d)}` })).concat(ec ? [{ k: "encours", lab: T("⏸ En cours") }] : []);
     const g1 = gradeEssai(m, a1), g2 = gradeEssai(m, a2);
     const cards = m.exercices.map((ex, k) => {
       const dir = ex.rtl ? "rtl" : "ltr";
       const objs = ex.obj.map((id) => OBJ.find((o) => o.id === id)).filter(Boolean).map((o) => `<span class="tag obj">🎯 ${o.id}. ${esc(o.titre)}</span>`).join("");
       let inner, bilan = "";
-      if (valides && !valides[k]) inner = '<p class="muted">Pas encore fait.</p>';
+      if (valides && !valides[k]) inner = T('<p class="muted">Pas encore fait.</p>');
       else if (GRADED(ex.type)) {
         const e1 = g1[k].filter((r) => !r.ok).length, e2 = g2[k].filter((r) => !r.ok).length;
         const provisoire = quel === "encours" && !ec.first;
-        bilan = provisoire ? e2 ? `<span class="badge err">${plural(e2, "erreur")} pour l'instant</span>` : `<span class="badge ok">✔ tout juste pour l'instant</span>` : !e1 ? '<span class="badge ok">✔ tout juste du premier coup</span>' : `<span class="badge ${e2 ? "err" : "ok"}">${plural(e1, "erreur")} au premier essai · ${e2 ? `${e2} restante${e2 > 1 ? "s" : ""}` : "toutes réparées"}</span>`;
-        inner = resRows(g1[k], g2[k], true);
+        bilan = provisoire ? e2 ? T`<span class="badge err">${plural(e2, "erreur")} pour l'instant</span>` : T(`<span class="badge ok">✔ tout juste pour l'instant</span>`) : !e1 ? T('<span class="badge ok">✔ tout juste du premier coup</span>') : T`<span class="badge ${e2 ? "err" : "ok"}">${plural(e1, "erreur")} au premier essai · ${e2 ? T`${e2} restante${e2 > 1 ? "s" : ""}` : T("toutes réparées")}</span>`;
+        inner = resRows(g1[k], g2[k], true, ex.rtl);
       } else if (ex.type === "reading") {
-        inner = `<p>${flu ? `Score : <b>${flu} mots</b> en 1 minute.` : "Score non saisi."}</p>`;
+        inner = `<p>${flu ? T`Score : <b>${flu} mots</b> en 1 minute.` : T("Score non saisi.")}</p>`;
       } else {
         const a = a2[k] || {}, checks = Array.isArray(a.checks) ? a.checks : [];
-        inner = `<p>${a.done ? "✅ Fait sur le cahier." : "⏳ Pas indiqué comme fait."}</p>` + (checks.some(Boolean) ? `<div class="checks" ${sens(dir)}>${ex.checklist.map((c, j) => `<span class="${checks[j] ? "ok" : "ko"}">${checks[j] ? "✔" : "✘"} ${esc(c)}</span>`).join("")}</div>` : '<p class="muted small">Vérification du parent pas encore cochée.</p>');
+        inner = `<p>${a.done ? T("✅ Fait sur le cahier.") : T("⏳ Pas indiqué comme fait.")}</p>` + (checks.some(Boolean) ? `<div class="checks" ${sens(dir)}>${ex.checklist.map((c, j) => `<span class="${checks[j] ? "ok" : "ko"}">${checks[j] ? "✔" : "✘"} ${esc(c)}</span>`).join("")}</div>` : T('<p class="muted small">Vérification du parent pas encore cochée.</p>'));
       }
       const notes = [ex.note].concat(GRADED(ex.type) && ex.items ? ex.items.map((it) => it.note) : []).filter(Boolean);
-      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
-        <div class="bilan-ex" dir="ltr">${bilan}<span class="obj-tags">${objs}</span></div>${inner}
-        ${notes.length ? `<details class="parent"><summary>👨 Pièges fréquents</summary>${notes.map((n) => `<p>${esc(n)}</p>`).join("")}</details>` : ""}</article>`;
+      return `<article class="card corr k-${ex.kind}" dir="${dir}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === "paper" ? "📝" : KIND[ex.kind]}</span><h2>${richSens(ex, ex.titre)}</h2></header>
+        <div class="bilan-ex">${bilan}<span class="obj-tags">${objs}</span></div>${inner}
+        ${notes.length ? T`<details class="parent"><summary>👨 Pièges fréquents</summary>${notes.map((n) => `<p>${esc(n)}</p>`).join("")}</details>` : ""}</article>`;
     }).join("");
-    const el = screen(`<div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">Mission ${m.id} · ${TH.travailDe}</div><h1>${esc(m.titre)}</h1></div></div>
+    const el = screen(T`<div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">Mission ${m.id} · ${TH.travailDe}</div><h1>${esc(m.titre)}</h1></div></div>
       <div class="card travail-entete">${entete}
         ${onglets2.length > 1 ? `<div class="onglets">${onglets2.map((o) => `<button type="button" class="btn small${o.k === quel ? " primary" : " ghost"}" data-essai="${o.k}">${o.lab}</button>`).join("")}</div>` : ""}
         <p class="muted small">✔ juste · ✘ faux, avec la bonne réponse · « 1er essai » : sa réponse avant la chasse aux erreurs.</p></div>
@@ -4164,7 +5536,7 @@
 
   // moteur-missions/src/demo/reponses.js
   function demoAnswers(ex) {
-    const a = deepCopy(T[ex.type].correct(ex));
+    const a = deepCopy(TYPES[ex.type].correct(ex));
     if (!GRADED(ex.type)) return a;
     switch (ex.type) {
       case "number":
@@ -4222,15 +5594,15 @@
     if (p.has("jours")) simuler(+p.get("jours"), (n) => ({ maths: 0.75, arabe: 0.85, eveil: 0.92, francais: 0.6, anglais: 0.95 })[n.mat.id], 0.5, r);
     if (quoi === "fiche") return voirNotion(p.get("n") || "m-sens");
     if (quoi === "ex") {
-      const n = parId2(p.get("n"));
-      poserRun({ idx: -1, entr: true, fiches: {}, m: { id: "E", entr: true, lieu: "🏋️", titre: "Démo", exercices: [fabriquer(n, +p.get("niv") || 1, hasard(+p.get("g") || 3), {})] }, ex: 0, answers: [], phase: "play", t0: Date.now(), warned: true, hunt: [], hp: 0, lu: { 0: { s: "ok" } }, comp: { 0: { ok: true } } });
+      const n = parId(p.get("n"));
+      poserRun({ idx: -1, entr: true, fiches: {}, m: { id: "E", entr: true, lieu: "🏋️", titre: "Démo", exercices: [pourEnfant(fabriquer(n, +p.get("niv") || 1, Object.assign(hasard(+p.get("g") || 3), { gouts: gouts() }), {}))] }, ex: 0, answers: [], phase: "play", t0: Date.now(), warned: true, hunt: [], hp: 0, lu: { 0: { s: "ok" } }, comp: { 0: { ok: true } } });
       return ecrans.exercice();
     }
     if (quoi === "fin") {
       lancerSeance(composer(today(), triVu()), "Démo");
-      run.answers = run.m.exercices.map((ex, k) => k % 2 ? demoAnswers(ex) : T[ex.type].correct(ex));
+      run.answers = run.m.exercices.map((ex, k) => k % 2 ? demoAnswers(ex) : TYPES[ex.type].correct(ex));
       run.first = gradeAll(run.answers);
-      run.final = gradeAll(run.m.exercices.map((ex) => T[ex.type].correct(ex)));
+      run.final = gradeAll(run.m.exercices.map((ex) => TYPES[ex.type].correct(ex)));
       return finirSeance();
     }
     if (quoi === "bilan") {
@@ -4247,9 +5619,9 @@
     }
     if (quoi === "erreurs" || quoi === "parent" && ERR2 && p.has("jours")) {
       const calcul2 = "m1-nombres:3,m1-addition:2,m1-soustraction:2,m-sens:1,m-tables:2,m-poser:3,m1-complement:2", autres = "m1-metre:2,m-problemes:2,m3-perimetre-rect:1,a1-madi:1,a3-kana:2,e1-corps:1,e1-plante:1,f1-sujet:3,f-gn:1,n-food:2";
-      const ex = (p.get("err") || (quoi === "parent" ? `${calcul2},${autres}` : calcul2)).split(",").map((x) => x.split(":")).filter(([id]) => parId2(id)).map(([id, k]) => fabriquer(parId2(id), +k || 1, r, {}));
+      const ex = (p.get("err") || (quoi === "parent" ? `${calcul2},${autres}` : calcul2)).split(",").map((x) => x.split(":")).filter(([id]) => parId(id)).map(([id, k]) => fabriquer(parId(id), +k || 1, r, {}));
       const rate = ex.map((x, k) => {
-        const a = deepCopy(T[x.type].correct(x));
+        const a = deepCopy(TYPES[x.type].correct(x));
         x.items.forEach((it, i) => {
           if (i > 1 || (k + i) % 4 === 3) return;
           const poss = x.type === "choice" ? it.opts : x.type === "classify" ? x.cats.map((c, j) => j) : x.type === "text" ? it.conj ? it.conj.F : [] : Array.from({ length: 9999 }, (_, g) => String(g)), par = {};
@@ -4294,7 +5666,7 @@
       S.fluence[m.id] = 62 + k * 3;
       S.journal.push({ d, m: m.id, exos: m.exercices.length, ms: (14 + k) * 6e4, fini: true, etoiles: (k % 3 === 2 ? 2 : 3) + k % 2 });
       if (k < ancien) continue;
-      const juste = (ex) => deepCopy(T[ex.type].correct(ex));
+      const juste = (ex) => deepCopy(TYPES[ex.type].correct(ex));
       S.travail[m.id] = [{
         d,
         nEx: m.exercices.length,
@@ -4316,7 +5688,7 @@
       S.journal.push({ d: "2026-12-21", m: m.id, exos: 3, ms: 7 * 6e4, fini: false });
     }
     const fakeRun = () => {
-      poserRun({ idx: mi, m: MISSIONS[mi], ex: 0, answers: MISSIONS[mi].exercices.map((ex) => params.has("juste") ? deepCopy(T[ex.type].correct(ex)) : demoAnswers(ex)), phase: "play", t0: Date.now() - 9 * 6e4, warned: true, hunt: [], hp: 0 });
+      poserRun({ idx: mi, m: MISSIONS[mi], ex: 0, answers: MISSIONS[mi].exercices.map((ex) => params.has("juste") ? deepCopy(TYPES[ex.type].correct(ex)) : demoAnswers(ex)), phase: "play", t0: Date.now() - 9 * 6e4, warned: true, hunt: [], hp: 0 });
       run.first = gradeAll(run.answers);
       run.firstAnswers = deepCopy(run.answers);
       const exs = MISSIONS[mi].exercices.map((ex, k) => [k, ex]);
@@ -4350,12 +5722,12 @@
         return ecrans.exercice();
       case "correction":
         fakeRun();
-        run.answers = MISSIONS[mi].exercices.map((ex, k) => k % 2 ? T[ex.type].correct(ex) : run.answers[k]);
+        run.answers = MISSIONS[mi].exercices.map((ex, k) => k % 2 ? TYPES[ex.type].correct(ex) : run.answers[k]);
         run.final = gradeAll(run.answers);
         return ecrans.correction();
       case "reward":
         fakeRun();
-        run.final = params.has("rate") ? run.first : gradeAll(MISSIONS[mi].exercices.map((ex) => T[ex.type].correct(ex)));
+        run.final = params.has("rate") ? run.first : gradeAll(MISSIONS[mi].exercices.map((ex) => TYPES[ex.type].correct(ex)));
         if (params.has("rate")) run.first.forEach((r) => r && r.forEach((x, j) => {
           if (j % 3 < 2) x.ok = false;
         }));
@@ -4419,6 +5791,11 @@
     });
   }
 
+  // moteur-missions/src/tests/affiche.js
+  var V2 = "";
+  var debut = (html2) => html2.replace(/<[^>]+>/g, "").split(V2)[0].trim();
+  var affiche = (texte2) => app.textContent.replace(/\s+/g, " ").includes(texte2);
+
   // moteur-missions/src/tests/autotest-entrainement.js
   function autotestEntrainement(check, outils) {
     const bac = document.createElement("div");
@@ -4453,9 +5830,9 @@
             if (ex.question) check(ex.question.opts.length === 3 && ex.question.opts.includes(ex.question.a), `${ou} : mini-question`);
             const b = document.createElement("div");
             bac.appendChild(b);
-            const juste = T[ex.type].grade(ex, T[ex.type].render(ex, T[ex.type].correct(ex), b, { mission: { id: "E" } })());
+            const juste = TYPES[ex.type].grade(ex, TYPES[ex.type].render(ex, TYPES[ex.type].correct(ex), b, { mission: { id: "E" } })());
             check(juste.every((x) => x.ok), `${ou} : réponse juste refusée`);
-            if (ex.type !== "order") check(!T[ex.type].grade(ex, demoAnswers(ex))[0].ok, `${ou} : réponse fausse acceptée`);
+            if (ex.type !== "order") check(!TYPES[ex.type].grade(ex, demoAnswers(ex))[0].ok, `${ou} : réponse fausse acceptée`);
             b.remove();
           } catch (err) {
             check(false, `${ou} : exception ${err.message}`);
@@ -4476,9 +5853,9 @@
       const acq = ND.filter((n) => (suivi().n[n.id] || {}).acq).length;
       check(acq === ND.length, `${ou} : élève parfait, ${acq} notions maîtrisées sur ${ND.length}`);
       check(C3.every((L) => L.length >= 4 && L.length <= 5), `${ou} : une séance compte 4 ou 5 exercices`);
-      check(C3.slice(0, 20).every((L) => new Set(L.map((x) => parId2(x[0]).mat.id)).size >= 3), `${ou} : au moins 3 matières par séance`);
+      check(C3.slice(0, 20).every((L) => new Set(L.map((x) => parId(x[0]).mat.id)).size >= 3), `${ou} : au moins 3 matières par séance`);
       check(C3.slice(1).every((L) => L.filter((x) => !x[1]).length <= 2), `${ou} : 2 nouvelles notions au plus par séance`);
-      check(C3.every((L) => L.every((x) => parId2(x[0]).tri === tri)), `${ou} : notion d'un autre trimestre jamais commencé`);
+      check(C3.every((L) => L.every((x) => parId(x[0]).tri === tri)), `${ou} : notion d'un autre trimestre jamais commencé`);
       neuf();
       simuler(30, () => 0, 0, hasard(2), tri);
       check(Object.values(suivi().n).every((s2) => s2.niv === 1 && !s2.acq && s2.fiche), `${ou} : élève en échec, il doit rester au niveau 1 avec le cours`);
@@ -4512,10 +5889,10 @@
     check(s.niv === 3, "Adaptation : 80 % deux fois fait monter");
     s = s0();
     ajuster(s, 2, 1, 5, 5, "2027-01-10");
-    check(s.niv === 2 && !s.fiche && /attention/.test(diagnostic(s).txt), "Adaptation : tout réparé, le niveau ne descend pas");
+    check(s.niv === 2 && !s.fiche && diagnostic(s).txt.includes(debut(T`surtout de l'attention : ${V2} répare ${V2}`)), "Adaptation : tout réparé, le niveau ne descend pas");
     s = s0();
     ajuster(s, 2, 1, 2, 5, "2027-01-10");
-    check(s.niv === 1 && s.fiche && s.due === "2027-01-11" && /réexpliquer/.test(diagnostic(s).txt), "Adaptation : échec, niveau plus bas et cours");
+    check(s.niv === 1 && s.fiche && s.due === "2027-01-11" && diagnostic(s).txt.includes(T("à réexpliquer")), "Adaptation : échec, niveau plus bas et cours");
     try {
       neuf();
       const { app: app2, click, lireSiBesoin } = outils;
@@ -4538,7 +5915,7 @@
         if (app2.querySelector("[data-compris]")) click("[data-compris]");
         lireSiBesoin();
         const k = run.phase === "play" ? run.ex : run.hunt[run.hp], ex = run.m.exercices[k];
-        run.answers[k] = faux ? demoAnswers(ex) : T[ex.type].correct(ex);
+        run.answers[k] = faux ? demoAnswers(ex) : TYPES[ex.type].correct(ex);
         ecrans.exercice();
         click("[data-ok]");
         if (app2.querySelector("[data-ok][data-force]")) click("[data-ok]");
@@ -4570,13 +5947,13 @@
       check(app2.querySelectorAll(".e-pas").length === nb && app2.querySelectorAll(".e-pas .fait").length === nb - 1, "Entraînement : chemin affiché au bilan");
       check(!Object.keys(S.missions).length && !S.encours, "Entraînement : la séance a touché aux missions");
       click("[data-entr]");
-      check(app2.textContent.includes("Séance du jour faite"), "Entraînement : séance du jour non signalée");
+      check(affiche(T("✅ Séance du jour faite. À demain !")), "Entraînement : séance du jour non signalée");
       delete e.seances[0].min;
       const avantBilan = JSON.stringify(S);
       poserS(chargerEtat(avantBilan));
       ecrans.entrainement();
       click("[data-bilan]");
-      check(app2.querySelectorAll(".e-bilan .e-pas").length === nb && app2.textContent.includes("Mon dernier bilan") && JSON.stringify(S) === avantBilan, "Entraînement : dernier bilan relu depuis l'historique");
+      check(app2.querySelectorAll(".e-bilan .e-pas").length === nb && affiche(T("Mon dernier bilan")) && JSON.stringify(S) === avantBilan, "Entraînement : dernier bilan relu depuis l'historique");
       allerEntrainement("seance");
       check(!!app2.querySelector("[data-jour]"), "Entraînement : séance finie, retour à l'accueil attendu");
       allerEntrainement("bilan");
@@ -4618,7 +5995,7 @@
     MISSIONS.forEach((m) => m.exercices.forEach((ex, k) => {
       const where = `M${m.id} ex${k + 1} (${ex.type})`;
       nEx++;
-      if (!T[ex.type]) {
+      if (!TYPES[ex.type]) {
         check(false, where + " : type inconnu");
         return;
       }
@@ -4636,20 +6013,20 @@
       const body = document.createElement("div");
       sandbox.appendChild(body);
       try {
-        const collect = T[ex.type].render(ex, T[ex.type].correct(ex), body, { mission: m });
+        const collect = TYPES[ex.type].render(ex, TYPES[ex.type].correct(ex), body, { mission: m });
         const got = collect();
         if (GRADED(ex.type)) {
-          const res = T[ex.type].grade(ex, got);
+          const res = TYPES[ex.type].grade(ex, got);
           nItems += res.length;
           check(res.length > 0 && res.every((r) => r.ok), `${where} : réponses justes refusées ${JSON.stringify(res.filter((r) => !r.ok).map((r) => r.q))}`);
-          const bad = T[ex.type].grade(ex, demoAnswers(ex));
+          const bad = TYPES[ex.type].grade(ex, demoAnswers(ex));
           check(!bad[0].ok || ex.type === "order", `${where} : réponse fausse acceptée`);
-          check(T[ex.type].empty(ex, got) === null, `${where} : réponses complètes jugées incomplètes`);
+          check(TYPES[ex.type].empty(ex, got) === null, `${where} : réponses complètes jugées incomplètes`);
         }
         const body2 = document.createElement("div");
         sandbox.appendChild(body2);
-        const empty = T[ex.type].render(ex, void 0, body2, { mission: m })();
-        if (GRADED(ex.type) && ex.type !== "repair") check(T[ex.type].empty(ex, empty) !== null, `${where} : exercice vide jugé complet`);
+        const empty = TYPES[ex.type].render(ex, void 0, body2, { mission: m })();
+        if (GRADED(ex.type) && ex.type !== "repair") check(TYPES[ex.type].empty(ex, empty) !== null, `${where} : exercice vide jugé complet`);
       } catch (e) {
         check(false, `${where} : exception ${e.message}`);
       }
@@ -4676,7 +6053,7 @@
       S.lecons = {};
       leconFinie(id, 3, 5);
       leconFinie(id, 5, 5);
-      check(S.lecons[id].n === 2 && impactObjectifs().some((r) => r.extra.includes("3 sur 5, puis 5 sur 5")), `leçon ${id} : suivi absent du bilan`);
+      check(S.lecons[id].n === 2 && impactObjectifs().some((r) => r.extra.includes(T`${3} sur ${5}` + T(", puis ") + T`${5} sur ${5}`)), `leçon ${id} : suivi absent du bilan`);
       S.lecons = avant;
     });
     try {
@@ -4685,7 +6062,7 @@
       const chiffres = (v) => String(v).padStart(nV, "0");
       const bV = document.createElement("div");
       sandbox.appendChild(bV);
-      const colV = T.vertical.render(exV, void 0, bV, { mission: mV });
+      const colV = TYPES.vertical.render(exV, void 0, bV, { mission: mV });
       const typeRow = (row, digits) => digits.split("").forEach((d, c) => {
         const box = bV.querySelector(`.vd[data-i="0"][data-row="${row}"][data-c="${c}"]`);
         box.value = d;
@@ -4702,7 +6079,7 @@
       const mR = MISSIONS.find((m) => m.exercices.some((ex) => ex.type === "repair"));
       const exR = mR.exercices.find((ex) => ex.type === "repair"), bR = document.createElement("div");
       sandbox.appendChild(bR);
-      const colR = T.repair.render(exR, void 0, bR, { mission: mR });
+      const colR = TYPES.repair.render(exR, void 0, bR, { mission: mR });
       const tS = tokenize(exR.items[0].s), tA = tokenize(exR.items[0].a);
       tS.forEach((t, j) => {
         if (t === tA[j]) return;
@@ -4711,7 +6088,7 @@
         inp.value = tA[j];
         inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       });
-      const r0 = T.repair.grade(exR, colR())[0];
+      const r0 = TYPES.repair.grade(exR, colR())[0];
       check(r0.ok, `Réparation d'un mot : « ${r0.given} »`);
     } catch (e) {
       check(false, "Interactions fines : " + e.message);
@@ -4872,7 +6249,7 @@
       check(j1 && j1.exos === 3 && !j1.fini, `Journal : ${JSON.stringify(j1)}`);
       const avant = JSON.stringify(run.answers.slice(0, 3));
       redemarrer();
-      check(!!app.querySelector("[data-reprendre]") && app.textContent.includes("exercice 4 sur"), "Reprise : bouton ou étape absents sur la carte");
+      check(!!app.querySelector("[data-reprendre]") && affiche(debut(T`exercice ${4} sur ${V2}`)), "Reprise : bouton ou étape absents sur la carte");
       check(!!app.querySelector(".encours-badge"), "Reprise : badge de la mission en cours absent");
       click("[data-reprendre]");
       check(run.ex === 3 && JSON.stringify(run.answers.slice(0, 3)) === avant, "Reprise : mauvais exercice ou réponses perdues");
@@ -4907,9 +6284,9 @@
       check(!app.querySelector("[data-reprendre]") && !!app.querySelector('.node.open[data-m="1"]'), "Après la mission : reprise fantôme ou mission 2 fermée");
       poserParentOuvert(true);
       ecrans.parent();
-      check(!!app.querySelector(".ptable.journal") && app.textContent.includes("terminée"), "Zone parent : travail réalisé absent");
+      check(!!app.querySelector(".ptable.journal") && affiche(debut(T`✅ terminée${V2}`)), "Zone parent : travail réalisé absent");
       ecrans.carnet();
-      check(app.textContent.includes("Mon travail") && app.textContent.includes("1 jour"), "Carnet : travail absent");
+      check(affiche(T("🗓️ Mon travail")) && affiche(plural(1, "jour")), "Carnet : travail absent");
       S.encours = { idx: 0, id: 99, nEx: 1 };
       ecrans.carte();
       check(!app.querySelector("[data-reprendre]"), "Sauvegarde incohérente : reprise proposée à tort");
@@ -4934,7 +6311,7 @@
         const nGraded = m.exercices.filter((ex) => GRADED(ex.type)).length;
         check(app.querySelectorAll(".badge.err").length === nGraded, `${where} : le rapport devrait signaler ${nGraded} exercices à reprendre`);
         m.exercices.forEach((ex, k) => {
-          run.answers[k] = deepCopy(T[ex.type].correct(ex));
+          run.answers[k] = deepCopy(TYPES[ex.type].correct(ex));
         });
         click("[data-hunt]");
         for (let k = 0; k < run.hunt.length; k++) click("[data-ok]");
@@ -4995,7 +6372,7 @@
       ecrans.carte();
       click('.node[data-m="0"]');
       click("[data-start]");
-      run.answers = MISSIONS[0].exercices.map((ex) => deepCopy(T[ex.type].correct(ex)));
+      run.answers = MISSIONS[0].exercices.map((ex) => deepCopy(TYPES[ex.type].correct(ex)));
       ecrans.exercice();
       for (let k = 0; k < MISSIONS[0].exercices.length; k++) {
         passerPorte();
@@ -5012,7 +6389,7 @@
     }
     try {
       const m3 = MISSIONS[2], ans3 = m3.exercices.slice(0, 2).map(demoAnswers);
-      const lignes3 = m3.exercices.slice(0, 2).reduce((t, ex, k) => t + (GRADED(ex.type) ? T[ex.type].grade(ex, ans3[k]).length : 0), 0);
+      const lignes3 = m3.exercices.slice(0, 2).reduce((t, ex, k) => t + (GRADED(ex.type) ? TYPES[ex.type].grade(ex, ans3[k]).length : 0), 0);
       const ancienne = {
         missions: {
           1: { done: true, stars: 3, bonus: 1, date: "2026-12-18", pct: 83, lecture: { total: 5, lues: 5, forcees: 0, sansMicro: 0, questions: 1, comprises: 1 } },
@@ -5036,12 +6413,12 @@
       poserParentOuvert(true);
       ecrans.parent();
       check(
-        app.querySelectorAll(".obj-card").length === OBJ.length && app.textContent.includes("non gardées") && app.textContent.includes("Missions 1, 2 : terminées avant") && !!app.querySelector('[data-voir="3"]'),
+        app.querySelectorAll(".obj-card").length === OBJ.length && affiche(debut(T`Mission${"s"} ${enumerer([1, 2])} : terminée${"s"} avant cette version du jeu, réponses non gardées. Elle${V2} ne compte${"nt"} pas dans les pourcentages ; étoiles, premier coup et lecture restent dans le tableau des missions.`)) && !!app.querySelector('[data-voir="3"]'),
         "Mise à jour : tableau de bord incomplet"
       );
       click('[data-voir="3"]');
       check(
-        app.textContent.includes("Mission en cours") && app.textContent.includes("Pas encore fait") && app.querySelectorAll(".travail-screen .res-row").length === lignes3,
+        affiche(debut(T`⏸ <b>Mission en cours</b> : ${V2}. Réponses provisoires : la mission n'est pas terminée.`)) && affiche(T("Pas encore fait.")) && app.querySelectorAll(".travail-screen .res-row").length === lignes3,
         "Mise à jour : relecture de la mission en cours"
       );
       ecrans.carte();
@@ -5071,12 +6448,12 @@
       check(p1.cls === "vert" && p1.progres === 100, "Évaluation : les anciens échecs ne doivent plus peser, le progrès se voit");
       check(ev([sr("a", "1", 5, 1, 5)]).attention && !ev([sr("a", "1", 5, 1, 1)]).attention, "Évaluation : attention ou à réexpliquer");
       check(CPT.evaluer([sr("a", "1", 5, 5, 5), sr("b", "1", 5, 0, 0, "fr.conj")]).map((e) => e.cls).join() === "vert,rouge", "Évaluation : deux compétences ne se mélangent pas");
-      check(/après la première mission/.test(CPT.evaluation([], null)), "Évaluation : écran vide");
+      check(CPT.evaluation([], null).includes(T("L'évaluation apparaîtra ici après la première mission ou la première séance, compétence par compétence.")), "Évaluation : écran vide");
       poserS(fresh());
       poserRun({ idx: 0, m: MISSIONS[0], ex: 0, answers: [], phase: "play", t0: Date.now(), warned: true, hunt: [], hp: 0, lu: toutLu(MISSIONS[0]), comp: toutLu(MISSIONS[0]) });
       const mot = (juste) => {
         run.ex = 0;
-        run.answers[0] = juste ? deepCopy(T[MISSIONS[0].exercices[0].type].correct(MISSIONS[0].exercices[0])) : demoAnswers(MISSIONS[0].exercices[0]);
+        run.answers[0] = juste ? deepCopy(TYPES[MISSIONS[0].exercices[0].type].correct(MISSIONS[0].exercices[0])) : demoAnswers(MISSIONS[0].exercices[0]);
         ecrans.exercice();
         check(!!app.querySelector(".ex-screen .comp"), "Étiquette de compétence absente");
         click("[data-ok]");
@@ -5110,15 +6487,61 @@
       out.push(ERR2.autotest(check));
       MISSIONS.forEach((m) => m.exercices.forEach((ex, k) => (GRADED(ex.type) && ex.items || []).forEach((it2) => check(ERR2.itemValide(it2), `M${m.id} ex${k + 1} : erreur annoncée invalide`))));
       const vm = MISSIONS.find((m) => m.exercices.some((ex) => ex.type === "vertical" && ex.items.some((it2) => it2.op === "-"))), vk = vm.exercices.findIndex((ex) => ex.type === "vertical" && ex.items.some((it2) => it2.op === "-")), vx = vm.exercices[vk], vi = vx.items.findIndex((it2) => it2.op === "-");
-      const rep = vm.exercices.map((ex) => deepCopy(T[ex.type].correct(ex))), it = vx.items[vi];
+      const rep = vm.exercices.map((ex) => deepCopy(TYPES[ex.type].correct(ex))), it = vx.items[vi];
       rep[vk][vi].r = String(it.a + it.b);
-      const g = T.vertical.grade(vx, rep[vk]);
+      const g = TYPES.vertical.grade(vx, rep[vk]);
       check(g[vi].err && g[vi].err.id === "signe" && g.filter((r) => r.err).length === 1, "Erreurs : non jointe au résultat");
       check(/class="indice"/.test(resRows(g, g, false, vx.rtl)) && !/class="indice"/.test(resRows(g, g, true, vx.rtl)) && /🔎/.test(resRows(g, g, true, vx.rtl)), "Erreurs : indice à l'enfant, nom au parent");
       poserS(fresh());
       S.travail[vm.id] = [{ d: today(), nEx: vm.exercices.length, a1: rep, a2: rep }];
       check(erreursRecentes().length === 1 && erreursRecentes()[0].id === "signe", "Erreurs : relevé des missions");
       poserS(fresh());
+    }
+    if (ROLES.length) try {
+      poserS(fresh());
+      poserRun(null);
+      poserParentOuvert(true);
+      const justes = () => MISSIONS.map((m) => m.exercices.map((ex) => deepCopy(TYPES[ex.type].correct(ex)))), toutJuste = (p, quoi) => MISSIONS.forEach((m) => habiller(m, tableDe(p)).exercices.forEach((ex, k) => {
+        if (GRADED(ex.type)) check(TYPES[ex.type].grade(ex, S.travail[m.id][0].a1[k]).every((r) => r.ok), `Profil, ${quoi} : M${m.id} ex${k + 1}, une réponse juste est devenue fausse`);
+      }));
+      justes().forEach((a, i) => {
+        S.travail[MISSIONS[i].id] = [{ d: today(), nEx: a.length, a1: a, a2: deepCopy(a) }];
+      });
+      const enfant = { prenom: { fr: "Ines", ar: "إيناس" }, genre: "f", amis: [{ fr: "Hedi", ar: "الهادي", genre: "m" }, { fr: "Omar", ar: "عمر", genre: "m" }, { fr: "Mohamed Ali", ar: "محمّد علي", genre: "m" }, { fr: "Karim", ar: "كريم", genre: "m" }, { fr: "Salma", ar: "سلمى", genre: "f" }], gouts: ["musique", "inconnu"] };
+      check(!enregistrerProfil(enfant).length && S.profil.gouts.join() === "musique", "Profil : non enregistré");
+      toutJuste(S.profil, "nouveaux prénoms");
+      const relu = chargerEtat(JSON.stringify(S));
+      check(JSON.stringify(relu.profil) === JSON.stringify(S.profil), "Profil : perdu au rechargement");
+      check(!enregistrerProfil(null).length && S.profil === null, "Profil : retour aux prénoms du jeu");
+      toutJuste(null, "prénoms du jeu");
+      check(enregistrerProfil({ ...enfant, prenom: { fr: "Omar", ar: "عمر" } }).length === 1 && enregistrerProfil({ ...enfant, prenom: { fr: "<b>", ar: "Ines" } }).length === 2 && S.profil === null, "Profil : prénom en double ou illisible accepté");
+      ecrans.parent();
+      const $p = (s) => app.querySelector(".profil " + s), ecrire = (i, k, v) => {
+        const x = app.querySelectorAll(".profil .qui")[i].querySelector(`[data-p="${k}"]`);
+        x.value = v;
+        x.dispatchEvent(new Event("input", { bubbles: true }));
+        x.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const nGens = () => app.querySelectorAll(".profil .qui").length, n0 = nGens();
+      $p("[data-ajouter]").click();
+      check(nGens() === n0 + 1, "Profil : ajouter un ami");
+      ecrire(n0, "fr", "Salma");
+      check(app.querySelectorAll(".profil .qui")[n0].querySelector('[data-p="ar"]').value === "سلمى" && app.querySelectorAll(".profil .qui")[n0].querySelector('[data-p="genre"]').value === "f", "Profil : prénom connu non proposé en arabe");
+      ecrire(0, "fr", "");
+      $p("[data-enregistrer]").click();
+      check($p("[data-defauts]").textContent.includes(T("Votre enfant")) && S.profil === null, "Profil : prénom vide accepté");
+      ecrire(0, "fr", "Lina");
+      ecrire(0, "ar", "لينا");
+      check($p("[data-apercu]").textContent.includes("Lina") && $p("[data-apercu]").textContent.includes("لينا"), "Profil : aperçu");
+      $p('[data-gout="sport"]').click();
+      $p('[data-retirer="1"]').click();
+      check(nGens() === n0, "Profil : retirer un ami");
+      $p("[data-enregistrer]").click();
+      check(S.profil && S.profil.prenom.fr === "Lina" && S.profil.gouts.join() === "sport" && S.profil.amis.length === n0 - 1, "Profil : formulaire non enregistré");
+      poserS(fresh());
+      poserParentOuvert(false);
+    } catch (e) {
+      check(false, "Profil : " + e.message);
     }
     try {
       const va = (r, attendu) => {
@@ -5140,7 +6563,7 @@
       va(`mission/${id}/jeu`, `mission/${id}`);
       startMission(0);
       run.ex = 1;
-      run.answers[0] = deepCopy(T[m1.exercices[0].type].correct(m1.exercices[0]));
+      run.answers[0] = deepCopy(TYPES[m1.exercices[0].type].correct(m1.exercices[0]));
       saveRun();
       check(routeCourante === `mission/${id}/jeu`, "Route de la mission en cours");
       poserS(chargerEtat(JSON.stringify(S)));
@@ -5197,9 +6620,12 @@
   });
   window.addEventListener("error", (e) => {
     console.error(e.error || e.message);
-    toast("Oups, un petit souci technique. Si quelque chose ne répond plus, recharge la page : ta progression est gardée.", "warn");
+    toast(T("Oups, un petit souci technique. Si quelque chose ne répond plus, recharge la page : ta progression est gardée."), "warn");
   });
   updateHeader();
+  var marque = document.querySelector(".brand span");
+  if (marque) marque.textContent = adresse(marque.textContent);
+  document.title = adresse(document.title);
   if (!DEMO && navigator.storage && navigator.storage.persist) {
     try {
       navigator.storage.persist().catch(() => {

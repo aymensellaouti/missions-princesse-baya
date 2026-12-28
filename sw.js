@@ -10,9 +10,9 @@
  * stockage des caches : chaque jeu ne supprime QUE ses propres anciens caches (PREFIXE).
  */
 const PREFIXE = 'baya';
-const VERSION = PREFIXE + '-93b1cafa50';
+const VERSION = PREFIXE + '-d5d1476ca6';
 // Écrits par outils/assembler.sh d'après fichiers.txt : tout ce que le jeu contient, leçons comprises.
-const FICHIERS = ['./','icones/icone-192.png','icones/icone-512.png','index.html','jeu.js','manifest.webmanifest','missions.js','polices/noto-naskh-arabic-400.woff2','polices/noto-naskh-arabic-700.woff2','style.css','theme.css','trimestre-competences.js','trimestre-defis-langues.js','trimestre-defis.js','trimestre-outils.js','trimestre1-langues.js','trimestre1.js','trimestre2-langues.js','trimestre2.js','trimestre3-langues.js','trimestre3.js','version.js'];
+const FICHIERS = ['./','icones/icone-192.png','icones/icone-512.png','index.html','jeu.js','langue-ar.js','manifest.webmanifest','missions.js','polices/noto-naskh-arabic-400.woff2','polices/noto-naskh-arabic-700.woff2','style.css','theme.css','trimestre-aides.js','trimestre-competences.js','trimestre-defis-langues.js','trimestre-defis.js','trimestre-langue-ar.js','trimestre-outils.js','trimestre-scenarios.js','trimestre1-langues.js','trimestre1.js','trimestre2-langues.js','trimestre2.js','trimestre3-langues.js','trimestre3.js','version.js'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' : jamais une copie gardée par le navigateur, qui mélangerait deux versions.

@@ -39,14 +39,20 @@
   const autres = (r, bon, liste, n) => r.tirer([...new Set(liste)].filter(x => x !== bon), n);
 
   // Problèmes d'achat : prénom, accords, quantité et prix (total 6 000 millimes au plus).
-  const CHOSES = [['كرّاسات', 'الكرّاس الواحد', 100, 900], ['أقلام', 'القلم الواحد', 100, 800], ['كرات', 'الكرة الواحدة', 500, 1500], ['قصص', 'القصّة الواحدة', 500, 1200], ['عصائر', 'العصير الواحد', 300, 900]];
-  const achat = r => { const [choses, une, a, b] = r.un(CHOSES), g = r.ent(0, 1), nom = r.un(g ? G : F), n = r.ent(4, 6), p = r.ent(a / 100, Math.min(b, Math.floor(6000 / n)) / 100 | 0) * 100; return { choses, une, nom, n, p, acheta: g ? 'اشترى' : 'اشترت', a: g ? 'معه' : 'معها', reste: g ? 'له' : 'لها', paya: g ? 'دفع' : 'دفعت' }; };
+  // Le dernier mot dit à qui l'objet plaît (moteur-missions/src/noyau/gouts.js) : l'enfant qui aime la musique achète plus souvent des sifflets.
+  const CHOSES = [['كرّاسات', 'الكرّاس الواحد', 100, 900], ['أقلام', 'القلم الواحد', 100, 800, 'dessin'], ['كرات', 'الكرة الواحدة', 500, 1500, 'sport'], ['قصص', 'القصّة الواحدة', 500, 1200, 'lecture'], ['عصائر', 'العصير الواحد', 300, 900, 'cuisine'],
+    ['زهور', 'الزّهرة الواحدة', 300, 900, 'nature'], ['أسماك', 'السّمكة الواحدة', 500, 1200, 'animaux'], ['أقنعة', 'القناع الواحد', 500, 1200, 'contes'], ['صفّارات', 'الصّفّارة الواحدة', 300, 900, 'musique']];
+  const selonGouts = (r, L) => { const A = L.filter(x => (r.gouts || []).includes(x[x.length - 1])); return r.un(A.length && r.ent(1, 10) <= 7 ? A : L); };
+  // Un cadeau pour un ami : [ce qu'on achète, « ثمن … », goût].
+  const CADEAUX = [['كرةً', 'الكرة', 'sport'], ['قصّةً', 'القصّة', 'lecture'], ['علبةَ ألوان', 'علبة الألوان', 'dessin'], ['دميةً', 'الدّمية', 'contes'], ['كعكةً', 'الكعكة', 'cuisine'], ['نبتةً', 'النّبتة', 'nature'], ['سمكةً', 'السّمكة', 'animaux'], ['دفًّا', 'الدّفّ', 'musique'], ['مجلّةً عن الفضاء', 'المجلّة', 'espace']];
+  const cadeau = (r, qui) => { const [objet, nom] = selonGouts(r, CADEAUX); return { objet, nom, ami: r.un([...G, ...F].filter(x => x !== qui)) }; };
+  const achat = r => { const [choses, une, a, b] = selonGouts(r, CHOSES), g = r.ent(0, 1), nom = r.un(g ? G : F), n = r.ent(4, 6), p = r.ent(a / 100, Math.min(b, Math.floor(6000 / n)) / 100 | 0) * 100; return { choses, une, nom, n, p, acheta: g ? 'اشترى' : 'اشترت', a: g ? 'معه' : 'معها', reste: g ? 'له' : 'لها', paya: g ? 'دفع' : 'دفعت' }; };
   const VF = (q, a, car) => c(q + ' …', a ? 'صحيح' : 'خطأ', a ? 'خطأ' : 'صحيح', car ? { car } : {});
 
   /* ---------- conjugaison en français ---------- */
   const uniq = L => [...new Set(L)];
   const P = ['Je', 'Tu', 'Il', 'Nous', 'Vous', 'Elles'];
-  const suj = (i, f) => (i === 0 && /^[aeiouéê]/.test(f) ? 'J\'' : P[i] + ' ');
+  const suj = (i, f) => (i === 0 && /^[aeiouéêh]/.test(f) ? 'J\'' : P[i] + ' ');
   // table[v] : 6 formes ; suite[v] : complément. ecrit : réponse à écrire au lieu d'un choix.
   const conj = (table, suite, verbes, quand, ecrit) => r => ({ items: serie(6, i => {
     const v = r.un(verbes), F = table[v], a = F[i], q0 = `${quand}${quand ? suj(i, a).replace(/^./, x => x.toLowerCase()) : suj(i, a)}`;
@@ -81,5 +87,5 @@
   // Mauvaise terminaison en arabe : à quel autre pronom elle correspond. FIN : { pronom: terminaison }, base : le mot sans elle.
   const errPronom = (id, FIN, base, p, sujet) => { const e = {}; Object.keys(FIN).forEach(x => { const f = base + FIN[x]; if (x !== p && f !== base + FIN[p]) e[f] = { id, f, qui: x, p, a: base + FIN[p], sujet }; }); return { err: e }; };
 
-  window.OUTILS_TRIMESTRE = { err, errProduit, errPronom, c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
+  window.OUTILS_TRIMESTRE = { err, errProduit, errPronom, c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, cadeau, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
 })();
