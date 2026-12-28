@@ -1,12 +1,13 @@
 /*
  * Outils communs aux contenus des trimestres (trimestre1.js, trimestre2.js, trimestre3.js et leurs
  * fichiers -langues). À charger avant eux. Format des notions : ../moteur-missions/README.md.
- * c(question, bonne réponse, ...mauvaises) : question à choix, mélangée par le moteur.
+ * c(question, bonne réponse, ...mauvaises, { car }) : question à choix, mélangée par le moteur. car (facultatif) :
+ * la phrase qui explique la bonne réponse à l'enfant qui en a choisi une autre (moteur-missions/erreurs.js).
  * r : générateur au hasard du moteur (ent, un, tirer, melange).
  */
 (function () {
   'use strict';
-  const c = (q, a, ...faux) => ({ q, a, opts: [a, ...faux] });
+  const c = (q, a, ...faux) => { const plus = typeof faux[faux.length - 1] === 'object' ? faux.pop() : null; return Object.assign({ q, a, opts: [a, ...faux] }, plus); };
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
   /* ---------- dessins ---------- */
@@ -40,7 +41,7 @@
   // Problèmes d'achat : prénom, accords, quantité et prix (total 6 000 millimes au plus).
   const CHOSES = [['كرّاسات', 'الكرّاس الواحد', 100, 900], ['أقلام', 'القلم الواحد', 100, 800], ['كرات', 'الكرة الواحدة', 500, 1500], ['قصص', 'القصّة الواحدة', 500, 1200], ['عصائر', 'العصير الواحد', 300, 900]];
   const achat = r => { const [choses, une, a, b] = r.un(CHOSES), g = r.ent(0, 1), nom = r.un(g ? G : F), n = r.ent(4, 6), p = r.ent(a / 100, Math.min(b, Math.floor(6000 / n)) / 100 | 0) * 100; return { choses, une, nom, n, p, acheta: g ? 'اشترى' : 'اشترت', a: g ? 'معه' : 'معها', reste: g ? 'له' : 'لها', paya: g ? 'دفع' : 'دفعت' }; };
-  const VF = (q, a) => c(q + ' …', a ? 'صحيح' : 'خطأ', a ? 'خطأ' : 'صحيح');
+  const VF = (q, a, car) => c(q + ' …', a ? 'صحيح' : 'خطأ', a ? 'خطأ' : 'صحيح', car ? { car } : {});
 
   /* ---------- conjugaison en français ---------- */
   const uniq = L => [...new Set(L)];
@@ -49,7 +50,7 @@
   // table[v] : 6 formes ; suite[v] : complément. ecrit : réponse à écrire au lieu d'un choix.
   const conj = (table, suite, verbes, quand, ecrit) => r => ({ items: serie(6, i => {
     const v = r.un(verbes), F = table[v], a = F[i], q0 = `${quand}${quand ? suj(i, a).replace(/^./, x => x.toLowerCase()) : suj(i, a)}`;
-    return ecrit ? { q: `${q0}(${v}) __ ${suite[v]}.`, a: [a], mode: 'nocase' } : c(`${q0}… ${suite[v]}. (${v})`, a, ...r.tirer(uniq(F).filter(x => x !== a), 3));
+    return ecrit ? { q: `${q0}(${v}) __ ${suite[v]}.`, a: [a], mode: 'nocase', conj: { v, F, i } } : c(`${q0}… ${suite[v]}. (${v})`, a, ...r.tirer(uniq(F).filter(x => x !== a), 3), { conj: { v, F, i } });
   }) });
   const hom = (paires, [a, b]) => paires.map(([q, k]) => c(q, k ? b : a, k ? a : b));
 
@@ -77,5 +78,8 @@
   // Produit n × v dit avec des mots : additionner au lieu de multiplier, compter un groupe de trop ou de moins.
   const errProduit = (n, v) => err(n * v, ['sens-plus', n + v], [{ id: 'mul-table', x: n, y: v }, (n - 1) * v, (n + 1) * v, n * (v - 1), n * (v + 1)]);
 
-  window.OUTILS_TRIMESTRE = { err, errProduit, c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
+  // Mauvaise terminaison en arabe : à quel autre pronom elle correspond. FIN : { pronom: terminaison }, base : le mot sans elle.
+  const errPronom = (id, FIN, base, p, sujet) => { const e = {}; Object.keys(FIN).forEach(x => { const f = base + FIN[x]; if (x !== p && f !== base + FIN[p]) e[f] = { id, f, qui: x, p, a: base + FIN[p], sujet }; }); return { err: e }; };
+
+  window.OUTILS_TRIMESTRE = { err, errProduit, errPronom, c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
 })();

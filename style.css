@@ -235,10 +235,13 @@ input.tok-in { min-height: 44px; }
 .dictee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .done-toggle { display: inline-flex; align-items: center; gap: 10px; margin: 12px 0 6px; padding: 10px 16px; border: 3px solid var(--line); border-radius: 14px; cursor: pointer; font-weight: 700; min-height: 52px; }
 .done-toggle.on { border-color: var(--green); background: #eafaf0; animation: pop .35s; }
-.done-toggle input, .chk input { width: 22px; height: 22px; }
+.done-toggle input, .chk input { width: 22px; height: 22px; flex: none; }
 details.parent { margin-top: 10px; background: #f7f5ff; border-radius: 12px; padding: 6px 12px; }
 details.parent summary { cursor: pointer; font-weight: 600; color: #5a3a8a; min-height: 44px; line-height: 32px; padding: 6px 0; }
 .chk { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.chk.choix { flex-wrap: wrap; }
+.chk select { font: inherit; padding: 8px 10px; min-height: 44px; border-radius: 10px; border: 2px solid var(--line, #cbd5e1); background: #fff; }
+.reglages h4 { margin: 14px 0 2px; }
 
 /* ---------- Rapport et correction ---------- */
 .report { list-style: none; padding: 6px 12px; }
@@ -410,7 +413,7 @@ details.parent summary { cursor: pointer; font-weight: 600; color: #5a3a8a; min-
 .fiche { font-size: 1.05em; } .fiche[dir="rtl"] { font-size: 1.35em; }
 .f-but { font-weight: 700; } .f-sit { background: #f4f8fd; border-radius: 12px; padding: 10px 14px; } .f-ex { background: #e9f7ee; border-radius: 12px; padding: 10px 14px; }
 .fiche li { margin: 6px 0; }
-.fig { flex: none; display: block; } .item.choice .fig { margin-bottom: 6px; } .rq .fig { width: 64px; height: 64px; }
+.fig { flex: none; display: block; } .item.choice .fig { margin-bottom: 6px; } .rq .fig { width: 120px; height: 120px; }
 .e-det { margin: 8px 0; } .e-det summary { cursor: pointer; padding: 9px 0; min-height: 44px; } .e-det select, .e-parent select { font: inherit; min-height: 44px; } .e-det select { max-width: 200px; }
 .tris { display: flex; gap: 8px; justify-content: center; margin: 4px 0 10px; flex-wrap: wrap; }
 .tris button { font: inherit; font-weight: 700; min-height: 48px; padding: 6px 16px; border-radius: 999px; border: 2px solid var(--bord); background: #fff; color: var(--navy); cursor: pointer; }

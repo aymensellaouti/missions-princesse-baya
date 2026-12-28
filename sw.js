@@ -10,14 +10,13 @@
  * stockage des caches : chaque jeu ne supprime QUE ses propres anciens caches (PREFIXE).
  */
 const PREFIXE = 'baya';
-const VERSION = PREFIXE + '-8c750c3795';
-const FICHIERS = ['./', 'index.html', 'style.css', 'theme.css', 'polices/noto-naskh-arabic-400.woff2', 'polices/noto-naskh-arabic-700.woff2', 'version.js', 'missions.js', 'encouragements.js', 'competences.js', 'erreurs.js', 'jeu.js', 'entrainement.js','trimestre-competences.js','trimestre-defis-langues.js','trimestre-defis.js','trimestre-outils.js','trimestre1-langues.js','trimestre1.js','trimestre2-langues.js','trimestre2.js','trimestre3-langues.js','trimestre3.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png'];
-// Leçons animées du pack, écrites par outils/assembler.sh (vide si le pack n'en a pas).
-const LECONS = [];
+const VERSION = PREFIXE + '-93b1cafa50';
+// Écrits par outils/assembler.sh d'après fichiers.txt : tout ce que le jeu contient, leçons comprises.
+const FICHIERS = ['./','icones/icone-192.png','icones/icone-512.png','index.html','jeu.js','manifest.webmanifest','missions.js','polices/noto-naskh-arabic-400.woff2','polices/noto-naskh-arabic-700.woff2','style.css','theme.css','trimestre-competences.js','trimestre-defis-langues.js','trimestre-defis.js','trimestre-outils.js','trimestre1-langues.js','trimestre1.js','trimestre2-langues.js','trimestre2.js','trimestre3-langues.js','trimestre3.js','version.js'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' : jamais une copie gardée par le navigateur, qui mélangerait deux versions.
-  const frais = FICHIERS.concat(LECONS).map(f => new Request(f, { cache: 'reload' }));
+  const frais = FICHIERS.map(f => new Request(f, { cache: 'reload' }));
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(frais)).then(() => self.skipWaiting()));
 });
 
