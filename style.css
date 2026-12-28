@@ -482,3 +482,18 @@ details.parent summary { cursor: pointer; font-weight: 600; color: #5a3a8a; min-
 .indice { margin: 0 0 8px; padding: 8px 14px; background: #fff8e1; border-inline-start: 5px solid var(--gold); border-radius: 0 0 12px 12px; } .indice[dir="rtl"] { font-size: 1.3em; line-height: 1.6; }
 .eq { white-space: nowrap; unicode-bidi: isolate; }
 .err-l { padding-inline-start: 1.4em; } .err-l li { margin: 0 0 14px; } .err-c { margin: 4px 0 0; } .err-ex { display: inline-block; margin-top: 4px; font-weight: 600; } .err-ex s { color: var(--red-d); font-weight: 400; } .err-ex b { color: var(--green-d); }
+
+/* ---------- Personnage 3D (services/compagnon.js) ----------
+   Sa place n'existe que quand il est là : sans lui, l'écran est celui d'avant. */
+.perso { display: none; }
+.perso.la { display: block; position: relative; overflow: hidden; }
+.perso canvas { display: block; width: 100%; height: 100%; }
+.perso-buste canvas { -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
+.perso-buste.la { float: inline-end; width: 138px; height: 146px; margin-block: 14px 4px; margin-inline-start: 12px; cursor: pointer; }
+.card > .perso-buste ~ :is(.histoire, .aide, .ex-head, .lire-texte) { display: flow-root; }
+.card > .perso-buste ~ .ex-head { display: flex; }
+.card > .perso-buste ~ :is(.ex-body, .lire-zone, .q-opts, .lecon-l) { clear: inline-end; }
+.fete-ico.a-perso { width: 170px; height: 188px; margin-block: -14px; animation: none !important; }
+.fete-ico.a-perso .emo { display: none; } .fete-ico.a-perso .perso { height: 100%; }
+@media (max-width: 560px) { .perso-buste.la { width: 96px; height: 104px; } .fete-ico.a-perso { width: 104px; height: 118px; } }
+@media print { .perso { display: none !important; } }

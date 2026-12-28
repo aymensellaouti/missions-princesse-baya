@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أطرح بالزّيادة</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script>
+// Page ouverte directement depuis le disque : Chrome rend muet tout son qui passe par Web Audio.
+// Sans AudioContext, le moteur joue la voix directement.
+if (location.protocol === 'file:') window.AudioContext = undefined;
+</script>
+<script src="../lib/engine.js"></script>
+<script src="audio/ar/timings.js"></script>
+<script src="audio/ar/levres.js"></script>
+<script src="../lib/compagnon.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: 'أطرح بالزّيادة', minutes: 6, language: 'ar' };
+// Une couleur par rang, des unités aux milliers ; la même partout dans la leçon.
+const RANG = ['#1b7fc4', '#d9612b', '#2f8a54', '#7a4cc2'], NOMS = ['آحاد', 'عشرات', 'مئات', 'آلاف'];
+const DANS = ['الآحاد', 'العشرات', 'المئات', 'الآلاف'];
+
+/* ---------- dessin ---------- */
+const chiffre = (p, s, x, y, size, fill = COL.chalk, o = 1) => T(p, String(s), { x, y, size, fill, font: MATH, weight: 600, anchor: 'middle', o });
+const mot = (p, s, x, y, t0, { size = 34, fill = COL.chalk, anchor = 'middle', weight = 600 } = {}) => { const e = T(p, s, { x, y, size, fill, anchor, weight, o: 0 }); if (t0 != null) show(e, t0); return e; };
+// Opération posée. x : centre de la colonne des unités ; y : ligne du nombre du haut.
+// Rend les emplacements utiles : c.dix(r) écrit la dizaine ajoutée devant le chiffre du haut,
+// c.ret(r) la retenue sous le chiffre du bas, c.res(r) le chiffre du résultat.
+function operation(p, a, b, x, y, { pas = 120, size = 110, tetes = true, res = null } = {}) {
+  const A = String(a).split('').reverse(), B = String(b).split('').reverse(), n = A.length, k = size / 110;
+  const cx = r => x - r * pas, bas = y + 130 * k, yRet = bas + 62 * k, trait = bas + 98 * k, yRes = trait + 112 * k;
+  const c = { cx, y, bas, yRet, trait, yRes, k, haut: [], bass: [] };
+  if (tetes) for (let r = 0; r < n; r++) T(p, NOMS[r], { x: cx(r), y: y - 112 * k, size: 28 * k, fill: RANG[r], weight: 700, anchor: 'middle' });
+  A.forEach((d, r) => { c.haut[r] = chiffre(p, d, cx(r), y, size); });
+  B.forEach((d, r) => { c.bass[r] = chiffre(p, d, cx(r), bas, size); });
+  chiffre(p, '−', cx(n - 1) - pas * .85, bas - 6 * k, size * .8);
+  mk('rect', { x: cx(n - 1) - pas * 1.2, y: trait, width: pas * (n + .75), height: 6 * k, rx: 3, fill: COL.chalk }, p);
+  c.dix = (r, t0) => { const e = chiffre(p, '1', cx(r) - 48 * k, y, 76 * k, COL.task, 0); show(e, t0); return e; };
+  c.ret = (r, t0) => {
+    const g = G(p, { x: cx(r), y: yRet, o: 0 });
+    mk('rect', { x: -24 * k, y: -27 * k, width: 48 * k, height: 50 * k, rx: 9, fill: '#fff3c4', stroke: '#d9a514', 'stroke-width': 3 }, g);
+    chiffre(g, '+1', 0, 11 * k, 32 * k, '#8a5a00');
+    show(g, t0); pulse(g, t0 + .1, 1.35); return g;
+  };
+  c.res = (r, d, t0) => { const e = chiffre(p, d, cx(r), yRes, size, RANG[r], 0); show(e, t0); return e; };
+  if (res != null) String(res).split('').reverse().forEach((d, r) => chiffre(p, d, cx(r), yRes, size, COL.good));
+  return c;
+}
+// Bandeau qui suit le calcul en cours : une ligne à la fois, à côté de l'opération.
+const lignes = (p, x, y) => { let vieux = null; return (s, t0, fill = COL.chalk, size = 60) => {
+  if (vieux) hide(vieux, t0 - .15, .15);
+  const lettres = /[ء-ي]/.test(s);   // un calcul se lit de gauche à droite, même s'il finit par « ؟ »
+  const e = T(p, lettres ? s : '\u200E' + s, { x, y, size, fill, weight: 700, anchor: 'middle', font: lettres ? UI : MATH, o: 0 }); show(e, t0); return (vieux = e); }; };
+const surligne = (p, c, r, t0, t1) => { const e = mk('rect', { x: c.cx(r) - 56 * c.k, y: c.y - 98 * c.k, width: 112 * c.k, height: c.yRes - c.y + 122 * c.k, rx: 18, fill: RANG[r], 'fill-opacity': .1 }); p.insertBefore(e, p.firstChild); put(e, { o: 0 }); show(e, t0, .3); if (t1) hide(e, t1, .3); };
+
+/* ---------- question : opération posée à remplir ---------- */
+// Pavé de chiffres intégré (pas de clavier de tablette par-dessus la leçon). Le message
+// dépend de l'erreur : chiffres soustraits à l'envers, retenue oubliée, autre.
+const posee = (a, b) => (body, api) => {
+  const n = String(a).length, A = [], B = [], R = [], RET = [0];
+  for (let r = 0; r < n; r++) {
+    A[r] = Math.floor(a / 10 ** r) % 10; B[r] = Math.floor(b / 10 ** r) % 10;
+    const bas = B[r] + RET[r]; RET[r + 1] = A[r] < bas ? 1 : 0; R[r] = A[r] + 10 * RET[r + 1] - bas;
+  }
+  const grille = h('div', 'pgrid'), res = [], ret = []; grille.style.setProperty('--n', n);
+  const span = (t, cls = '', col) => { const e = h('span', cls, t); if (col) e.style.color = col; return e; };
+  const rangs = [...Array(n).keys()].reverse(), nb = String(b).length;
+  const bouton = (cls, nom) => { const e = h('button', cls); e.type = 'button'; e.setAttribute('aria-label', nom); e.onclick = () => choisir(e); return e; };
+  grille.append(span(''), ...rangs.map(r => span(NOMS[r], 'tete', RANG[r])));
+  grille.append(span(''), ...rangs.map(r => span(String(A[r]))));
+  grille.append(span('−'), ...rangs.map(r => span(r < nb ? String(B[r]) : '')));
+  grille.append(span(''), ...rangs.map(r => r ? (ret[r] = bouton('ret', 'الحمل، ' + DANS[r])) : span('')));
+  grille.append(h('span', 'trait'));
+  grille.append(span(''), ...rangs.map(r => (res[r] = bouton('', 'الفرق، ' + DANS[r]))));
+  const pave = h('div', 'pave');
+  for (const t of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '⌫']) { const e = h('button', '', t); e.type = 'button'; if (t === '0') e.style.gridColumn = 'span 2'; if (t === '⌫') e.setAttribute('aria-label', 'امسح'); e.onclick = () => taper(t); pave.append(e); }
+  body.append(h('div', 'posee', [grille, pave]));
+  let sel = null, fini = false;
+  const choisir = e => { if (fini) return; sel?.classList.remove('sel'); sel = e; sel.classList.add('sel'); };
+  const taper = t => {
+    if (fini || !sel) return;
+    sel.classList.remove('faux'); sel.textContent = t === '⌫' ? '' : t;
+    const r = res.indexOf(sel); if (t !== '⌫' && r >= 0 && r < n - 1) choisir(res[r + 1]);
+  };
+  choisir(res[0]);
+  const F = v => v.toString().replace(/\B(?=(\d{3})+$)/g, ' ');
+  const bravo = `${F(a - b)} + ${F(b)} = ${F(a)}`;
+  const juste = () => { res.forEach((e, r) => { e.textContent = R[r]; e.classList.remove('faux'); e.classList.add('juste'); }); ret.forEach((e, r) => { if (e) e.textContent = RET[r] || ''; }); };
+  return {
+    check() {
+      const v = res.map(e => e.textContent);
+      res.forEach(e => e.classList.remove('faux'));
+      const vide = v.findIndex((d, r) => d === '' && (R[r] || r < String(a - b).length));
+      if (vide >= 0) { choisir(res[vide]); res[vide].classList.add('faux'); return; }   // incomplet : pas compté comme un essai
+      const r = v.findIndex((d, i) => +d !== R[i]);
+      if (r < 0) { juste(); api.grade(true, 'أتثبّت بالجمع: ' + bravo + '.'); return; }
+      res[r].classList.add('faux'); choisir(res[r]);
+      const d = +v[r], bas = B[r] + RET[r];
+      api.grade(false, RET[r] && d === (R[r] + 1) % 10 ? `في ${DANS[r]}، نسيت الحَمْل. أضيفه إلى الرّقم الأسفل قبل أن أطرح.`
+        : RET[r + 1] && (d === bas - A[r] || d === B[r] - A[r]) ? `في ${DANS[r]}، لا أستطيع أن أطرح ${bas} من ${A[r]}. أضيف عشرة إلى الرّقم الأعلى: ${A[r] + 10}.`
+        : `راجع ${DANS[r]}: كم يبقى إذا طرحت ${bas} من ${A[r] + 10 * RET[r + 1]}؟`);
+    },
+    reveal() { juste(); return ['أتثبّت بالجمع: ' + bravo + '.']; },
+    lock() { fini = true; sel?.classList.remove('sel'); body.querySelectorAll('button').forEach(e => { e.disabled = true; }); },
+    key(e) {
+      if (/^[0-9]$/.test(e.key)) { taper(e.key); return true; }
+      if (e.key === 'Backspace') { taper('⌫'); return true; }
+      return false;
+    },
+  };
+};
+// Opération posée en lecture seule dans une question (ici, le travail à corriger).
+function affiche(a, b, r) {
+  const n = String(a).length, g = h('div', 'pgrid'); g.style.setProperty('--n', n); g.dir = 'ltr'; g.style.fontSize = '52px'; g.style.width = 'max-content';
+  const l = (s, v, col) => { g.append(h('span', '', s)); String(v).padStart(n).split('').forEach(d => { const e = h('span', '', d); if (col) e.style.color = col; g.append(e); }); };
+  l('', a); l('−', b); g.append(h('span', 'trait')); l('', r, 'var(--quiz)');
+  return g;
+}
+
+/* ---------- déroulé ---------- */
+// Ouverture de toute leçon : accueil et objectif, situation de la vie courante, puis le blocage.
+const BEATS = [
+  ['accueil', 'ماذا نتعلّم اليوم؟', m => {
+    const p = G(panel(0), { o: 0 }); show(p, .1, .4);   // rien sous l'écran de démarrage
+    T(p, 'مرحبًا بك! 👋', { x: 800, y: 175, size: 72, weight: 800, anchor: 'middle', fill: COL.task });
+    mot(p, 'في هذا الدّرس، نتعلّم كيف نطرح عددًا من عدد آخر.', 800, 275, m('but'), { size: 46, weight: 700 });
+    [['💡', 'أفهم الحيلة', 'o1'], ['✏️', 'أطرح خطوة خطوة', 'o2'], ['✅', 'أتثبّت من النّتيجة', 'o3']].forEach(([ico, s, k], i) => {
+      const g = G(p, { x: 1260 - i * 460, y: 380, o: 0 });   // de droite à gauche, dans l'ordre de lecture
+      mk('rect', { x: -205, y: 0, width: 410, height: 270, rx: 28, fill: RANG[i], 'fill-opacity': .1, stroke: RANG[i], 'stroke-width': 4 }, g);
+      T(g, ico, { x: 0, y: 125, size: 92, anchor: 'middle' });
+      T(g, s, { x: 0, y: 215, size: 42, weight: 700, anchor: 'middle', fill: RANG[i] });
+      tw(g, { o: 1, y: 350 }, m(k), .5, out);
+    });
+  }],
+  ['contexte', 'حكاية المكتبة', m => {
+    const p = panel(0), L = 40, X = 1470;   // 52 livres sur deux étagères, rangés à partir de la droite
+    const n1 = G(p, { o: 0 }); show(n1, m('livres')); hide(n1, m('pris') + .2, .2);
+    chiffre(n1, '52', 230, 320, 130, RANG[0]); mot(n1, 'كتابًا', 230, 395, m('livres'), { size: 44 });
+    for (const y of [300, 510]) mk('rect', { x: X - 26 * L - 14, y, width: 26 * L + 28, height: 14, rx: 6, fill: '#a9774a' }, p);
+    for (let i = 0; i < 52; i++) {
+      const e = i % 26, haut = 118 + (i * 37) % 34, g = G(p, { o: 0 }), pris = i >= 35;
+      mk('rect', { x: X - (e + 1) * L + 3, y: (i < 26 ? 300 : 510) - haut, width: L - 6, height: haut, rx: 5, fill: RANG[(i * 7) % 4] }, g);
+      mk('rect', { x: X - (e + 1) * L + 3, y: (i < 26 ? 300 : 510) - haut + 20, width: L - 6, height: 9, fill: '#fff', 'fill-opacity': .6 }, g);
+      show(g, m('livres') + i * .025, .25);
+      if (pris) tw(g, { o: 0, y: 70 }, m('pris') + .3 + (51 - i) * .09, .4);   // les 17 empruntés partent un par un
+    }
+    const n2 = G(p, { o: 0 }); show(n2, m('pris') + .5);
+    chiffre(n2, '−17', 230, 320, 130, RANG[1]); mot(n2, 'استعارها التّلاميذ', 230, 395, m('pris') + .5, { size: 38 });
+    mot(p, 'كم كتابًا بقي في المكتبة؟', 800, 625, m('reste'), { size: 54, weight: 800, fill: COL.task });
+    show(chiffre(p, '\u200E52 − 17 = ؟', 800, 715, 70, COL.chalk, 0), m('op') + .6);
+  }],
+  ['intro', 'لا أستطيع!', m => {
+    const p = panel(0);
+    const c = operation(p, 52, 17, 1080, 300), dit = lignes(p, 480, 440);
+    surligne(p, c, 0, m('bloc'), m('titre'));
+    dit('2 − 7 = ؟', m('bloc'), RANG[0], 76); dit('هناك حيلة! 💡', m('calme'), COL.task, 60);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'أطرح بالزّيادة', { x: 460, y: 450, size: 84, weight: 800, anchor: 'middle', fill: COL.task });
+    hide(S.x = p.children[p.children.length - 2], m('titre') - .1, .2); tw(g, { o: 1, y: 0 }, m('titre'), .6, out);
+  }],
+  ['ecart', 'الفرق لا يتغيّر', m => {
+    const p = panel(0), E = 20, D0 = 1380, t = m('plus');
+    // Les barres partent de la droite, comme on lit ; un an = 20 unités.
+    const barre = (y, age, col, t0, qui, ico) => {
+      const g = G(p, { o: 0 }); show(g, t0);
+      T(g, ico, { x: 1470, y: y + 62, size: 70, anchor: 'middle' });
+      const b = mk('rect', { x: D0 - age * E, y, width: age * E, height: 84, rx: 12, fill: col }, g);
+      const s = mk('rect', { x: D0 - age * E, y, width: 0, height: 84, rx: 12, fill: '#f3c03a' }, g);
+      const n = chiffre(g, String(age), D0 - age * E / 2, y + 60, 50, '#fff');
+      const plus = chiffre(p, '+10', D0 - (age + 5) * E, y + 58, 44, '#5c3d00', 0); show(plus, t + .9);
+      T(g, qui, { x: 1470, y: y + 112, size: 26, anchor: 'middle', fill: COL.dim, weight: 600 });
+      prog(q => { s.setAttribute('width', q * 10 * E); s.setAttribute('x', D0 - (age + 10 * q) * E); }, t, 1);
+      return n;
+    };
+    barre(230, 34, RANG[0], m('pere'), 'الأب', '👨'); barre(420, 8, RANG[1], m('fille'), 'البنت', '👧');
+    const g = G(p, { o: 0 }); show(g, m('diff')); tw(g, { x: -10 * E }, t, 1);
+    const x1 = D0 - 34 * E, x2 = D0 - 8 * E;
+    mk('path', { d: `M${x1} 462H${x2}M${x1} 440V484M${x2} 440V484`, stroke: COL.task, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }, g);
+    const f = chiffre(g, '26', (x1 + x2) / 2, 540, 60, COL.task); pulse(f, m('meme') + .8, 1.5);
+    mot(g, 'الفرق', (x1 + x2) / 2, 432, m('diff'), { size: 34, fill: COL.task });
+    mot(p, 'أزيد نفس العدد إلى الاثنين: الفرق لا يتغيّر.', 800, 690, m('regle'), { size: 46, weight: 700 });
+  }],
+  ['q1', 'أجرّب', () => {
+    const p = panel(0);
+    operation(p, 48, 15, 1230, 190, { size: 90, pas: 100, res: 33 });
+    const c = operation(p, 58, 25, 480, 190, { size: 90, pas: 100 });
+    chiffre(p, '؟', c.cx(.5), c.yRes, 90, COL.task);
+    T(p, '+10', { x: 805, y: 180, size: 50, font: MATH, fill: '#9a6a00', weight: 700, anchor: 'middle' });
+    T(p, '+10', { x: 805, y: 288, size: 50, font: MATH, fill: '#9a6a00', weight: 700, anchor: 'middle' });
+    for (const y of [205, 313]) path(p, `M930 ${y}H680M700 ${y - 14}L680 ${y}L700 ${y + 14}`, { stroke: '#d9a514', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' });
+  }, { ask: done => quiz(BAND, [{ id: 'c-ecart', prompt: ['زدت عشرة إلى العددين. ما هو الفرق الجديد؟'],
+    build: choice([['43'], ['33'], ['53']], 1, 'زدت نفس العدد إلى الاثنين، فبقي الفرق 33.',
+      ['زدت عشرة إلى الأعلى، وإلى الأسفل أيضًا! هل يتغيّر الفرق؟', null, 'تذكّر الأب وابنته: يكبران معًا، والفرق لا يتغيّر.']) }], done, 'أجرّب') }],
+  ['echange', 'أضيف عشرة إلى الاثنين', m => {
+    const p = panel(0), c = operation(p, 52, 17, 420, 230);
+    const X = 780, C = 17, U = 1260;   // cubes : dizaines à partir de X, unités à partir de U
+    const cube = (g, x, y, col) => mk('rect', { x, y, width: C - 2, height: C - 2, rx: 3, fill: col }, g);
+    const barre = (x, y, col, t0) => { const g = G(p, { o: t0 == null ? 1 : 0 }); for (let i = 0; i < 10; i++) cube(g, x, y + i * C, col); if (t0 != null) show(g, t0); return g; };
+    T(p, NOMS[1], { x: X + 130, y: 118, size: 28, fill: RANG[1], weight: 700, anchor: 'middle' });
+    T(p, NOMS[0], { x: U + 70, y: 118, size: 28, fill: RANG[0], weight: 700, anchor: 'middle' });
+    const Y1 = 150, Y2 = 440;
+    for (let i = 0; i < 5; i++) barre(X + 20 + i * 34, Y1, RANG[1]);
+    for (let i = 0; i < 2; i++) cube(p, U, Y1 + i * 26, RANG[0]);
+    barre(X + 20, Y2, RANG[1]);
+    for (let i = 0; i < 7; i++) cube(p, U, Y2 + i * 24, RANG[0]);
+    path(p, 'M760 380H1480', { stroke: COL.faint, 'stroke-width': 3, 'stroke-dasharray': '10 12' });
+    // En haut : dix cubes, un par un, dans les unités. En bas : la même dizaine, d'un bloc.
+    for (let i = 0; i < 10; i++) { const g = G(p, { o: 0 }); cube(g, U + 60 + (i % 2) * 28, Y1 + Math.floor(i / 2) * 28, COL.task); show(g, m('haut') + .9 + i * .12, .2); }
+    mot(p, '+10', U + 200, Y1 + 80, m('haut') + .4, { size: 50, fill: COL.task, weight: 700 });
+    c.dix(0, m('douze'));
+    barre(X + 20 + 34, Y2, COL.task, m('bas') + .8);
+    mot(p, '+10', X + 160, Y2 + 100, m('bas') + .4, { size: 50, fill: COL.task, weight: 700 });
+    c.ret(1, m('hamal') + .5);
+    mot(p, 'عشرة في الأعلى وعشرة في الأسفل: الفرق لا يتغيّر.', 1110, 705, m('pareil'), { size: 36, weight: 700 });
+  }],
+  ['calcul', 'أحسب ثمّ أتثبّت', (m, D) => {
+    const p = panel(0), c = operation(p, 52, 17, 560, 290), dit = lignes(p, 1100, 370);
+    c.dix(0, 0); c.ret(1, 0);
+    surligne(p, c, 0, m('u'), m('d')); surligne(p, c, 1, m('d'), m('res'));
+    dit('12 − 7 = 5', m('u'), RANG[0], 78); c.res(0, 5, m('cinq'));
+    dit('1 + 1 = 2', m('d') + 1, RANG[1], 78); dit('5 − 2 = 3', m('t'), RANG[1], 78); c.res(1, 3, m('trois'));
+    const g = G(p, { o: 0 }); show(g, m('preuve'));
+    dit('أتثبّت بالجمع', m('preuve'), COL.good, 50);
+    chiffre(g, '35 + 17 =', 1050, 490, 78); const r = chiffre(g, '52', 1300, 490, 78, COL.good, 0); show(r, m('ok')); pulse(r, m('ok') + .1, 1.4);
+    const v = chiffre(g, '✔', 1130, 630, 110, COL.good, 0); show(v, m('ok') + .5);
+    mot(p, 'بقي في المكتبة 35 كتابًا. 📚', 1100, 720, m('livres'), { size: 46, weight: 700, fill: COL.task });
+  }],
+  ['q2', 'دوري', () => { panel(0); }, { ask: done => quiz(SCREEN, [{ id: 'c-posee', prompt: ['أنجز العمليّة. اكتب الحَمْل في الخانة الصّفراء.'], build: posee(84, 36) }], done, 'دوري') }],
+  ['zeros', 'مع الأصفار', m => {
+    const p = panel(0), c = operation(p, 5200, 740, 780, 290), dit = lignes(p, 1200, 400);
+    surligne(p, c, 0, m('u'), m('d')); surligne(p, c, 1, m('d'), m('c')); surligne(p, c, 2, m('c'), m('m')); surligne(p, c, 3, m('m'), m('res'));
+    dit('0 − 0 = 0', m('u'), RANG[0], 70); c.res(0, 0, m('u') + 1.4);
+    dit('0 − 4 = ؟', m('d'), RANG[1], 70); c.dix(1, m('d10') + .3); dit('10 − 4 = 6', m('d10') + .9, RANG[1], 70); c.res(1, 6, m('c1') - .3); c.ret(2, m('c1') + .3);
+    dit('7 + 1 = 8', m('c') + .8, RANG[2], 70); dit('2 − 8 = ؟', m('huit') + .9, RANG[2], 70);
+    c.dix(2, m('c12')); dit('12 − 8 = 4', m('c12') + .2, RANG[2], 70); c.res(2, 4, m('c2') - .3); c.ret(3, m('c2') + .3);
+    dit('انتبه إلى الحَمْل!', m('m'), COL.task, 52); dit('5 − 1 = 4', m('m1'), RANG[3], 70); c.res(3, 4, m('quatre'));
+    dit('4 460', m('res'), COL.good, 100);
+  }],
+  ['wrap', 'أتذكّر', m => {
+    const p = panel(0);
+    [['أبدأ من الآحاد.', 'w1', 0], ['لا أستطيع أن أطرح؟ أضيف عشرة إلى الرّقم الأعلى.', 'w2', 1], ['أكتب الحَمْل تحت الرّقم الأسفل في المنزلة الموالية، ثمّ أضيفه إليه.', 'w3', 2], ['أتثبّت بالجمع.', 'w4', 3]].forEach(([s, k, i]) => {
+      const g = G(p, { x: 16, y: 190 + i * 145, o: 0 });
+      mk('circle', { cx: 1420, cy: 0, r: 36, fill: RANG[i] }, g);
+      chiffre(g, String(i + 1), 1420, 14, 40, '#fff');
+      T(g, s, { x: 1350, y: 14, size: 44, weight: 700, anchor: 'end' });
+      tw(g, { o: 1, x: 0 }, m(k), .5);
+    });
+  }],
+  ['final1', 'أتدرّب', () => { panel(0); }, { ask: done => quiz(SCREEN, [
+    { id: 'p-1', prompt: ['أنجز العمليّة.'], build: posee(3400, 620) },
+    { id: 'p-2', prompt: ['هذا عمل تلميذ. أين الخطأ؟', affiche(4300, 850, 3550)],
+      build: choice([['لا يوجد خطأ.'], ['نسي الحَمْل في المئات.'], ['أخطأ في الآحاد.']], 1, 'نعم: 8 + 1 = 9، ثمّ 13 − 9 = 4. الفرق الصّحيح هو 3 450.',
+        ['أتثبّت بالجمع: 3 550 + 850 = 4 400. هل هذا هو العدد الأعلى؟', null, 'في الآحاد: 0 − 0 = 0. هذا صحيح. انظر إلى المئات.']) },
+    { id: 'p-3', prompt: ['أنجز العمليّة. انتبه إلى الأصفار!'], build: posee(5000, 1360) },
+  ], done, 'أتدرّب') }],
+  // Fin : le jeu qui affiche la leçon est prévenu, avec le score du premier essai.
+  ['finish', 'انتهى الدّرس', () => { panel(0); }, { ask: () => {
+    finishCard();
+    document.querySelector('.fin .kicker').textContent = 'أحسنت! الآن تعرف كيف تطرح بالزّيادة.';
+    const total = Object.values(SCORE).reduce((s, v) => [s[0] + v.right, s[1] + v.total], [0, 0]);
+    const dansJeu = parent !== window, retour = document.querySelector('.fin .acts a');
+    if (dansJeu) parent.postMessage({ lecon: 'soustraction', fini: true, juste: total[0], sur: total[1] }, '*');
+    if (retour && dansJeu) { document.querySelector('.fin .acts button').className = 'btn quiet'; retour.textContent = 'أعود إلى المهمّة'; retour.className = 'btn go'; retour.removeAttribute('href'); retour.onclick = () => parent.postMessage({ lecon: 'soustraction', fermer: true }, '*'); }
+    else retour?.remove();
+  } }],
+].map(([id, title, run, extra]) => ({ id, title, run, lead: false, ...extra }));
+// Le personnage 3D : sa place dans chaque scène, là où rien ne s'affiche (voir lib/compagnon.js).
+Compagnon({
+  accueil: [[0, { x: 800, bas: 885, h: 540, geste: 'salut' }], ['o1', { x: 185, bas: 352, h: 310, attitude: 'montre' }], ['o3', { attitude: null, geste: 'joie' }]],
+  contexte: [[0, { x: 215, bas: 890, h: 430, attitude: 'montre' }], ['pris', { attitude: null }], ['reste', { attitude: 'pense' }]],
+  intro: [[0, { x: 1385, bas: 885, h: 540, miroir: true, attitude: 'montre' }], ['bloc', { attitude: 'pense' }], ['calme', { attitude: null, geste: 'joie' }], ['titre', { attitude: 'montre' }]],
+  ecart: [[0, { x: 205, bas: 885, h: 500, attitude: 'montre' }], ['plus', { attitude: null }], ['regle', { attitude: 'montre' }]],
+  q1: [[0, { x: 810, bas: 675, h: 340 }]],
+  echange: [[0, { x: 330, bas: 890, h: 365, attitude: 'montre' }], ['douze', { attitude: null }], ['bas', { attitude: 'montre' }], ['pareil', { attitude: null, geste: 'oui' }]],
+  calcul: [[0, { x: 145, bas: 885, h: 400, attitude: 'montre' }], ['d', { attitude: null }], ['preuve', { attitude: 'montre' }], ['ok', { attitude: null, geste: 'pouce' }], ['livres', { geste: 'applaudir' }]],
+  q2: [[0, { x: 200, bas: 775, h: 480 }]],
+  zeros: [[0, { x: 1200, bas: 890, h: 420, miroir: true, attitude: 'montre' }], ['huit', { attitude: 'pense' }], ['c12', { attitude: 'montre' }], ['m', { attitude: null }], ['res', { geste: 'joie' }]],
+  wrap: [[0, { x: 330, bas: 890, h: 345, attitude: 'montre' }], ['w4', { attitude: null, geste: 'pouce' }]],
+  final1: [[0, { x: 200, bas: 775, h: 480 }]],
+  finish: [[0, { x: 225, bas: 885, h: 640, geste: 'fete' }]],
+});
+boot();
+</script>
+</body>
+</html>

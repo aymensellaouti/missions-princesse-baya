@@ -1,9 +1,10 @@
 /*
  * Données du jeu « Les missions de la Princesse Baya » (pack du moteur moteur-missions/).
- * Public : une élève de 3e année, première de sa classe. Les exercices sont volontairement
- * plus difficiles que ceux de la classe (pièges, problèmes à plusieurs étapes, problèmes à
- * l'envers, énigmes) : ils servent à vérifier que ce niveau repose sur des connaissances
- * solides. Programme : maths, arabe et éveil tunisiens (3e année), français CE2 (programme
+ * Public : une élève de 3e année, première de sa classe. Son parcours est d'abord celui de la
+ * classe (missions 1 à 10, prises dans le pack de Skander : missions-classe.js, voir la fin de ce
+ * fichier). Les 10 missions écrites ici viennent ensuite : elles sont volontairement plus
+ * difficiles (pièges, problèmes à plusieurs étapes ou à l'envers, énigmes) et vérifient que ce
+ * niveau repose sur des connaissances solides. Programme : maths, arabe et éveil tunisiens (3e année), français CE2 (programme
  * français), anglais Bright Ideas. Univers : les princesses Disney et Stitch (noms cités
  * dans les énoncés ; aucune image des personnages, seulement des emojis et des dessins
  * originaux dans le cahier).
@@ -24,7 +25,7 @@
   const texte = (titre, lignes) => { let c = 0; return { titre, lignes: lignes.map(l => [l, (c += compte(l))]) }; };
 
   const TEXTES = {
-    A: texte('Le palais de glace', [
+    F: texte('Le palais de glace', [
       "Au sommet de la montagne, Elsa a construit un palais de glace.",
       "Ses murs brillent comme des diamants quand le soleil se lève.",
       "Chaque matin, la reine ouvre les mains et fait danser les flocons.",
@@ -39,7 +40,7 @@
       "Les deux sœurs parlent pendant des heures, près de la fenêtre.",
       "Le soir, la neige tombe à nouveau sur le royaume d'Arendelle.",
       "Elsa sait maintenant que sa magie peut rendre les gens heureux."]),
-    B: texte('Le bal de minuit', [
+    G: texte('Le bal de minuit', [
       "Ce soir, le château du roi est illuminé de mille bougies.",
       "Cendrillon descend de son carrosse, vêtue d'une robe bleu ciel.",
       "Ses pantoufles de verre font un petit bruit sur les marches.",
@@ -54,7 +55,7 @@
       "Le prince la ramasse avec précaution, comme un trésor fragile.",
       "Le lendemain, il parcourt tout le royaume pour retrouver la danseuse.",
       "Il essaie la pantoufle à toutes les jeunes filles, mais elle ne va à personne."]),
-    C: texte('Le voyage de Vaiana', [
+    H: texte('Le voyage de Vaiana', [
       "Depuis toute petite, Vaiana rêve de naviguer au-delà du récif.",
       "Sa grand-mère lui raconte que leurs ancêtres étaient de grands voyageurs.",
       "Ils traversaient l'océan en lisant les étoiles et les courants.",
@@ -69,7 +70,7 @@
       "À la fin, Vaiana rend à la déesse Te Fiti le cœur qu'on lui avait volé.",
       "Les îles reverdissent et les poissons reviennent dans le lagon.",
       "Vaiana rentre chez elle, fière d'avoir sauvé son peuple."]),
-    D: texte('Stitch et la fusée', [
+    I: texte('Stitch et la fusée', [
       "Stitch est une petite créature bleue venue d'une autre planète.",
       "Il a de grandes oreilles, quatre bras et un appétit énorme.",
       "Lilo l'a adopté au refuge, persuadée que c'était un chien.",
@@ -84,7 +85,7 @@
       "Mais en voyant Lilo et Stitch couverts de suie, elle éclate de rire.",
       "Le soir, tous les trois mangent des glaces devant le coucher du soleil.",
       "Stitch a compris que sa vraie famille se trouve ici, sur la Terre."]),
-    E: texte('La lettre de Belle', [
+    J: texte('La lettre de Belle', [
       "Cher Papa, je t'écris depuis la bibliothèque du château.",
       "Elle est si grande qu'il faut une échelle pour atteindre les derniers livres.",
       "Hier, j'ai lu une histoire de pirates qui naviguaient vers des îles lointaines.",
@@ -121,14 +122,25 @@
     { min: 0,  nom: 'Apprentie' },
     { min: 10, nom: 'Princesse junior' },
     { min: 20, nom: 'Princesse savante' },
-    { min: 30, nom: 'Reine des défis' }
+    { min: 30, nom: 'Princesse experte' },
+    { min: 50, nom: 'Reine des défis' }
   ];
 
   const THEME = {
+    compagnon: 'princesse', // tenue du personnage 3D
     cle: 'princesseBaya.v1', prenom: 'Baya', il: 'elle', e: 'e', toutSeul: 'toute seule', seul: 'seule', genreFixe: 'f',
     appel: 'princesse', avatar: '👸', guideRapport: 'stitch',
-    // Entraînement au quotidien : Baya commence au niveau 2 de la classe et finit par un défi (trimestre-defis*.js).
-    niveaux: ['', 'Solide', 'Expert', 'Défi'],
+    erreurs: true,
+    // Avant la version 2 de la sauvegarde, le niveau 1 de Baya était le niveau 2 de la classe (moteur, etat/sauvegarde.js).
+    niveauxDecales: true,
+    // Le parcours : les missions de la classe, puis les défis.
+    parties: [
+      { nom: '🏰 Mes missions', sous: 'le programme de l\'année', titre: 'Le royaume de Baya : la carte enchantée' },
+      { nom: '👑 Mes défis', sous: 'pour finir', titre: 'Le royaume des défis', aria: 'Carte enchantée des 10 missions de défis', fluence: [90, 110],
+        ouverte: 'Bravo, princesse ! Le royaume des défis est ouvert : 10 missions plus difficiles t\'y attendent. 👑',
+        fermee: 'Le royaume des défis s\'ouvre quand tes 10 premières missions sont terminées.',
+        diplomeTexte: 'pour avoir terminé les 10 missions du royaume, puis relevé les 10 défis<br>avec intelligence, patience et vérification !' }
+    ],
     felicitations: 'Mission accomplie, Princesse Baya !',
     zeroErreur: 'Rapport de mission : aucune erreur ! Travail de vraie reine des défis. 🎉',
     chercheSeul: 'Je ne te dis pas lesquelles : une vraie princesse les retrouve elle-même !',
@@ -139,12 +151,12 @@
     carteTitre: 'Le royaume des défis : la carte enchantée', carteAria: 'Carte enchantée des 10 missions',
     carteDeco: [['🏰', 40, 80], ['🌊', 400, 560], ['❄️', 600, 110], ['🌺', 950, 560], ['🌈', 330, 390], ['⭐', 960, 240]],
     carnet: '📔 Le journal de la princesse', gadgets: '💎 Mes trésors', nouveauGadget: 'Nouveau trésor', travailDe: 'le travail de la princesse',
-    diplomeTexte: 'pour avoir relevé les 10 défis du royaume<br>avec intelligence, patience et vérification !',
+    diplomeTexte: 'pour avoir terminé les 10 missions du royaume<br>avec intelligence, patience et vérification !',
     diplomeEncore: 'Encore un effort, princesse !', signature: 'Signature de la reine des défis',
-    fluence: [90, 110],
+    fluence: [75, 90],
     objTitre: '🎯 Compétences testées',
-    objIntro: 'Ces compétences reprennent les attendus de la 3e année (maths, arabe et éveil du programme tunisien, français du programme CE2, anglais Bright Ideas) à un niveau volontairement exigeant : les exercices sont plus difficiles qu\'en classe, avec des pièges, des problèmes à plusieurs étapes et des énigmes. Chacune a un poids et une nature.',
-    objBilan: 'Lecture du bilan : une élève de tête de classe solide réussit la plupart des compétences clés du premier coup (🟢). Un 🟡 sur ces exercices difficiles reste un très bon niveau. Un 🔴 sur une compétence clé montre un point précis à consolider : la relecture de la mission (👁 Voir) dit lequel.',
+    objIntro: 'Ces compétences reprennent les attendus de la 3e année (maths, arabe et éveil du programme tunisien, français du programme CE2, anglais Bright Ideas). Elles sont travaillées d\'abord au niveau de la classe, puis, à la fin, dans des défis plus difficiles : pièges, problèmes à plusieurs étapes et énigmes. Chacune a un poids et une nature.',
+    objBilan: 'Lecture du bilan : 🟢, la compétence est réussie du premier coup. Sur les missions de défis (11 à 20), un 🟡 reste un très bon niveau. Un 🔴 montre un point précis à consolider : la relecture de la mission (👁 Voir) dit lequel.',
     prio: { haute: 'Compétences clés', moyenne: 'Compétences importantes', basse: 'Compétences complémentaires' },
     objLecture: 8, objConsignes: 16, objQuestions: 4, objOps: null,
     // Porte de la zone parent : une multiplication à deux chiffres, hors de portée d'une
@@ -152,10 +164,10 @@
     porte: [13, 19, 6, 9],
     // Cahier papier généré par moteur-missions/outils/cahier.mjs.
     cahier: {
-      fichier: 'princesse-baya', titre: 'Les missions de la Princesse Baya', sousTitre: 'Le cahier des défis · 3e année · niveau avancé',
+      fichier: 'princesse-baya', titre: 'Les missions de la Princesse Baya', sousTitre: 'Le cahier des défis · 3e année · missions 11 à 20', premiere: 11,
       couleur: '#6a2c91', or: '#f2b632',
       modeEmploi: [
-        'Ce cahier reprend **toutes les missions du jeu**, dans le même ordre. Les tâches 📝 (écrire une histoire, une recette, une invitation…) se font **ici**, puis le parent coche leur vérification dans le jeu.',
+        'Ce cahier reprend **les 10 missions de défis du jeu** (missions 11 à 20), dans le même ordre. On le commence quand les missions 1 à 10 sont terminées. Les tâches 📝 (écrire une histoire, une recette, une invitation…) se font **ici**, puis le parent coche leur vérification dans le jeu.',
         'Les autres exercices se font dans le jeu, qui les corrige seul. Le cahier permet de les faire aussi sur papier : sans écran, pour s\'entraîner une deuxième fois ou pour montrer sa démarche.',
         'Ces défis sont **plus difficiles que ceux de la classe** : ils cachent des pièges, des données inutiles et des problèmes à plusieurs étapes. Se tromper fait partie du jeu ; l\'important est de retrouver ses erreurs.',
         'Une mission dure 15 à 20 minutes. Le corrigé, avec les pièges fréquents, est dans un fichier à part, pour le parent.'
@@ -192,7 +204,7 @@
                    { q: '② كم ندفة بقيت بعد يوم الثّلاثاء؟', a: 4435, suffix: 'ندفة' },
                    { q: '③ كم ندفة يجب أن تصنع إلسا بعد ذلك ليصبح في القصر {6000} ندفة؟', a: 1565, suffix: 'ندفة' } ],
           solution: '{5250} + {2875} = {8125} ثمّ {8125} − {3690} = {4435} ثمّ {6000} − {4435} = {1565}. عدد النّوافذ لا فائدة منه.' },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'A', titre: 'Lecture chrono (1 minute)' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'F', titre: 'Lecture chrono (1 minute)' },
         { type: 'number', kind: 'maths', rtl: true, obj: [1], titre: 'الأعداد المخفيّة', consigne: 'أكتب العدد بالأرقام.',
           note: 'Pièges : 15 unités font 1 dizaine et 5 unités ; 23 dizaines font 230 ; « chiffres différents » interdit 9 999 et 1 000.',
           items: [ { q: 'العدد الذي فيه {7} آلاف و{4} عشرات و{15} وحدة : __', a: 7055 },
@@ -214,8 +226,8 @@
           a: ['flocon', 'banquise', 'hiver', 'sorbet'],
           note: 'Piège : neige, glaçon, igloo et pingouin sont froids mais contiennent un g.' },
         { type: 'choice', kind: 'en', obj: [15], titre: 'English : Elsa\'s castle', consigne: 'Choose the right word.',
-          items: [ { q: 'There … a big ice castle.', opts: ['is', 'are'], a: 'is' },
-                   { q: 'There … three snowmen.', opts: ['is', 'are'], a: 'are' },
+          items: [ { q: 'There … a big ice castle.', opts: ['is', 'are'], a: 'is', car: 'Il y a **un seul** château : There **is**.' },
+                   { q: 'There … three snowmen.', opts: ['is', 'are'], a: 'are', car: 'Il y en a **plusieurs** (three) : There **are**.' },
                    { q: 'Elsa … got blue eyes.', opts: ['has', 'have'], a: 'has' },
                    { q: 'Anna and Kristoff … got a reindeer.', opts: ['has', 'have'], a: 'have' },
                    { q: 'Olaf … very funny.', opts: ['am', 'is', 'are'], a: 'is' } ] }
@@ -240,7 +252,7 @@
           items: ['إلسا : 250 صم', 'رابونزل : 3 م', 'آريال : 2 م و 5 صم', 'آنا : 29 دسم', 'ياسمين : 25 دسم و 2 صم'],
           a: ['رابونزل : 3 م', 'آنا : 29 دسم', 'ياسمين : 25 دسم و 2 صم', 'إلسا : 250 صم', 'آريال : 2 م و 5 صم'],
           solution: 'رابونزل ({300} صم) ثمّ آنا ({290} صم) ثمّ ياسمين ({252} صم) ثمّ إلسا ({250} صم) ثمّ آريال ({205} صم).' },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'A', relire: true, titre: 'Lecture chrono : relis le texte A et bats ton record !' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'F', relire: true, titre: 'Lecture chrono : relis le texte F et bats ton record !' },
         { type: 'number', kind: 'maths', rtl: true, obj: [4, 5], titre: 'مسألة : شعر رابونزل',
           consigne: 'طول شعر رابونزل {21} م. قصّت منه {6} م و{50} صم، ثمّ نما {1} م و{80} صم. أجيب بالصّنتمتر.',
           question: { q: D_ABORD, opts: ['طول الشّعر في البداية', 'طول الشّعر بعد القصّ', 'الطّول الذي نما'], a: 'طول الشّعر بعد القصّ' },
@@ -291,12 +303,12 @@
                    { q: '② كم بقي لها؟', a: 725, suffix: 'مي' },
                    { q: '③ تريد أن تشتري مشطًا بـ{800} مي. كم ينقصها؟', a: 75, suffix: 'مي' } ],
           solution: '{1875} + {650} = {2525} مي ثمّ {3250} − {2525} = {725} مي ثمّ {800} − {725} = {75} مي.' },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'B', titre: 'Lecture chrono (1 minute)' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'G', titre: 'Lecture chrono (1 minute)' },
         { type: 'classify', kind: 'fr', obj: [10], titre: 'Nom, verbe ou adjectif ?', consigne: 'Touche un mot, puis la bonne colonne.',
           cats: ['Nom', 'Verbe', 'Adjectif'],
           items: [ { w: 'sirène', c: 0 }, { w: 'nagent', c: 1 }, { w: 'brillante', c: 2 }, { w: 'coquillage', c: 0 }, { w: 'chantent', c: 1 },
                    { w: 'profond', c: 2 }, { w: 'océan', c: 0 }, { w: 'découvre', c: 1 }, { w: 'curieuse', c: 2 } ] },
-        { type: 'choice', kind: 'fr', obj: [10], titre: 'Quel type de phrase ?', consigne: 'Choisis le type de chaque phrase.',
+        { type: 'choice', kind: 'fr', obj: [10], titre: 'Quelle sorte de phrase ?', consigne: 'Choisis ce qui convient à chaque phrase.',
           items: [ { q: 'Ariel rêve de marcher sur la terre. → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'déclarative' },
                    { q: 'Où as-tu trouvé cette fourchette ? → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'interrogative' },
                    { q: 'Quelle voix magnifique tu as ! → …', opts: ['déclarative', 'interrogative', 'exclamative', 'impérative'], a: 'exclamative' },
@@ -314,7 +326,7 @@
           items: [ { q: 'Ariel lives … the sea.', opts: ['under', 'on'], a: 'under' },
                    { q: 'Fish … swim.', opts: ['can', 'can\'t'], a: 'can' },
                    { q: 'A crab … fly.', opts: ['can', 'can\'t'], a: 'can\'t' },
-                   { q: 'Ariel\'s hair … red.', opts: ['is', 'are'], a: 'is' },
+                   { q: 'Ariel\'s hair … red.', opts: ['is', 'are'], a: 'is', car: 'En français, on dit « les cheveux sont ». En anglais, **hair** est au singulier : hair **is**.' },
                    { q: 'Flounder and Sebastian … her friends.', opts: ['is', 'are'], a: 'are' } ] },
         { type: 'paper', kind: 'fr', obj: [13], titre: 'Le message d\'Ariel',
           taches: ['Ariel ne peut plus parler ! Sur ton cahier, écris pour elle un message au prince en **5 phrases** : qui elle est, d\'où elle vient, ce qui lui est arrivé, ce qu\'elle souhaite, et **une question** pour finir.'],
@@ -359,13 +371,13 @@
                    { q: '… الأميراتُ صديقاتُ سندريلا.', opts: ['هذا', 'هذه', 'هؤلاء'], a: 'هؤلاء' },
                    { q: '… الأميرُ يبحثُ عن سندريلا.', opts: ['هذا', 'هذه', 'هؤلاء'], a: 'هذا' },
                    { q: '… السّاعةُ تدقّ اثنتي عشرة دقّة.', opts: ['هذا', 'هذه', 'هؤلاء'], a: 'هذه' } ] },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'B', relire: true, titre: 'Lecture chrono : relis le texte B et bats ton record !' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'G', relire: true, titre: 'Lecture chrono : relis le texte G et bats ton record !' },
         { type: 'choice', kind: 'fr', obj: [10], titre: 'Le bon temps', consigne: 'Regarde bien **quand** se passe l\'action, puis choisis.',
           items: [ { q: 'Hier, Cendrillon … au bal.', opts: ['va', 'est allée', 'ira'], a: 'est allée' },
                    { q: 'Demain, le prince … la pantoufle à toutes les filles.', opts: ['essayait', 'essaiera', 'a essayé'], a: 'essaiera' },
                    { q: 'Autrefois, Cendrillon … le ménage tous les jours.', opts: ['faisait', 'fera', 'fais'], a: 'faisait' },
-                   { q: 'Maintenant, nous … la fin de l\'histoire.', opts: ['connaissons', 'connaissez', 'connaissent'], a: 'connaissons' },
-                   { q: 'À minuit, les chevaux … des souris.', opts: ['redeviennent', 'redevient', 'redevenir'], a: 'redeviennent' } ] }
+                   { q: 'Maintenant, nous … la fin de l\'histoire.', opts: ['connaissons', 'connaissions', 'connaîtrons'], a: 'connaissons' },
+                   { q: 'Minuit sonne en ce moment : les chevaux … des souris.', opts: ['redeviennent', 'redevenaient', 'redeviendront'], a: 'redeviennent' } ] }
       ]
     },
     /* ===================== MISSION 5 ===================== */
@@ -387,7 +399,7 @@
                    { q: 'نصف كغ + {250} غ = __', a: 750, suffix: 'غ' },
                    { q: '{2} كغ − {300} غ = __', a: 1700, suffix: 'غ' },
                    { q: 'ربع كغ = __', a: 250, suffix: 'غ' } ] },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'C', titre: 'Lecture chrono (1 minute)' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'H', titre: 'Lecture chrono (1 minute)' },
         { type: 'repair', kind: 'fr', obj: [11], titre: 'Le journal de bord de Vaiana',
           consigne: 'Le journal de bord a pris l\'eau. Chaque phrase cache **1 ou 2 erreurs**. **Touche un mot pour le réparer.**',
           aide: AIDE_MAPA,
@@ -406,7 +418,7 @@
         { type: 'paper', kind: 'maths', rtl: true, obj: [4], titre: 'أخترع مسألة',
           taches: ['على كرّاسي : أكتب مسألة بمرحلتين عن رحلة فايانا، أضع فيها معطًى لا فائدة منه، ثمّ أحلّها بعمليّتين وأجيب بجملة.'],
           checklist: ['مسألة بمرحلتين', 'معطًى لا فائدة منه', 'عمليّتان صحيحتان', 'جواب بجملة'],
-          solution: 'مثال : جمعت فايانا {350} صدفة يوم السّبت و{275} صدفة يوم الأحد، وعمرها {16} سنة. أعطت ماوي {200} صدفة. كم بقي لها؟ {350} + {275} = {625} ثمّ {625} − {200} = {425} صدفة. (العمر معطًى لا فائدة منه.)' },
+          solution: 'مثال : جمعت فايانا {350} صدفة يوم السّبت و{275} صدفة يوم الأحد، وعمرها {16} سنة. أعطت ماوي {200} صدفة. كم بقي لها؟ {350} + {275} = {625} ثمّ {625} − {200} = {425}. الجواب : بقي لفايانا {425} صدفة. (العمر معطًى لا فائدة منه.)' },
         { type: 'choice', kind: 'fr', obj: [12], titre: 'Sens propre ou sens figuré ?', consigne: 'Le mot en gras est-il employé au sens propre ou au sens figuré ?',
           items: [ { q: 'Vaiana a un **cœur de lion**. → …', opts: ['sens propre', 'sens figuré'], a: 'sens figuré' },
                    { q: 'Le lion a un gros **cœur** qui bat vite. → …', opts: ['sens propre', 'sens figuré'], a: 'sens propre' },
@@ -421,14 +433,14 @@
       gadget: { emoji: '🌹', nom: 'Rose enchantée' },
       briefing: "Bienvenue dans ma bibliothèque, Baya ! Ici, on lit entre les lignes : les réponses ne sont pas écrites telles quelles, il faut réfléchir comme une détective.",
       exercices: [
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'C', relire: true, titre: 'Lecture chrono : relis le texte C et bats ton record !' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'H', relire: true, titre: 'Lecture chrono : relis le texte H et bats ton record !' },
         { type: 'choice', kind: 'fr', obj: [9], titre: 'Lis l\'histoire, puis réfléchis', histoire: HISTOIRE_BELLE,
           consigne: 'Lis toute l\'histoire. Les réponses ne sont pas écrites telles quelles : il faut les **déduire**.',
           items: [ { q: 'Quand Belle « ouvre de grands yeux », elle ressent : …', opts: ['de la peur', 'de l\'émerveillement', 'de la colère'], a: 'de l\'émerveillement' },
-                   { q: '« Tout cela est à toi » : « cela », ce sont : …', opts: ['la cheminée', 'les livres de la bibliothèque', 'les griffes de la Bête'], a: 'les livres de la bibliothèque' },
+                   { q: '« Tout cela est à toi » : « cela », ce sont : …', opts: ['la cheminée', 'les livres de la bibliothèque', 'les griffes de la Bête'], a: 'les livres de la bibliothèque', preuve: 'Belle entre dans la grande bibliothèque du château. Des milliers de livres montent jusqu\'au plafond.' },
                    { q: 'Pourquoi la Bête repose-t-elle son livre ? …', opts: ['Il est trop lourd.', 'Ses griffes abîment les pages.', 'Elle n\'aime pas lire.'], a: 'Ses griffes abîment les pages.' },
-                   { q: 'Pourquoi Belle propose-t-elle de lire une histoire ? …', opts: ['Pour aider la Bête, qui n\'arrive pas à lire seule.', 'Parce qu\'elle s\'ennuie.', 'Parce que la Bête le lui ordonne.'], a: 'Pour aider la Bête, qui n\'arrive pas à lire seule.' },
-                   { q: 'Que montre la dernière phrase ? …', opts: ['La Bête est fatiguée.', 'La Bête devient plus douce grâce à Belle.', 'La Bête va s\'endormir.'], a: 'La Bête devient plus douce grâce à Belle.' } ] },
+                   { q: 'Pourquoi Belle propose-t-elle de lire une histoire ? …', opts: ['Pour aider la Bête, qui n\'arrive pas à lire seule.', 'Parce qu\'elle s\'ennuie.', 'Parce que la Bête le lui ordonne.'], a: 'Pour aider la Bête, qui n\'arrive pas à lire seule.', preuve: 'la Bête essaie de tourner les pages d\'un autre livre, mais ses griffes déchirent le papier. La Bête soupire et repose le livre.' },
+                   { q: 'Que montre la dernière phrase ? …', opts: ['La Bête est fatiguée.', 'La Bête devient plus douce grâce à Belle.', 'La Bête va s\'endormir.'], a: 'La Bête devient plus douce grâce à Belle.', preuve: 'La Bête s\'assoit à côté d\'elle, pour la première fois sans grogner.' } ] },
         { type: 'choice', kind: 'fr', obj: [10], titre: 'Qui est le sujet ?', consigne: 'Trouve le **sujet** du verbe. Attention, il n\'est pas toujours au début !',
           items: [ { q: '« Chaque soir, Belle lit un livre. » Le sujet de « lit » : …', opts: ['Chaque soir', 'Belle', 'un livre'], a: 'Belle' },
                    { q: '« Près de la cheminée dort Lumière. » Le sujet de « dort » : …', opts: ['la cheminée', 'Lumière', 'Près'], a: 'Lumière', note: 'Sujet inversé : il est placé après le verbe.' },
@@ -485,7 +497,7 @@
                    { q: '② كم خرزة في الأساور الأربعة؟', a: 160, suffix: 'خرزة' },
                    { q: '③ كان مع ليلو علبة فيها {200} خرزة. كم خرزة بقيت في العلبة؟', a: 40, suffix: 'خرزة' } ],
           solution: '{25} + {15} = {40} ثمّ {40} + {40} + {40} + {40} = {160} (أو {4} × {40}) ثمّ {200} − {160} = {40}.' },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'D', titre: 'Lecture chrono (1 minute)' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'I', titre: 'Lecture chrono (1 minute)' },
         { type: 'number', kind: 'maths', rtl: true, obj: [7, 3], titre: 'ألغاز ستيتش', consigne: 'أفكّر جيّدًا ثمّ أجيب.',
           items: [ { q: 'أنا عدد من رقمين. مجموع رقميّ {9}، ورقم عشراتي أكبر من رقم وحداتي بـ{5}. من أنا؟ __', a: 72, note: '7 + 2 = 9 et 7 − 2 = 5.' },
                    { q: 'لستيتش {6} أطراف : ساقان وأربع أذرع. كم طرفًا لـ{5} مخلوقات مثل ستيتش؟ __', a: 30 },
@@ -516,7 +528,7 @@
       briefing: "Ce soir, j'ouvre mon restaurant, Baya ! Il faut peser, compter l'argent et écrire la recette. Une vraie cheffe vérifie tout deux fois.",
       exercices: [
         { type: 'number', kind: 'maths', rtl: true, obj: [5, 4], titre: 'مسألة : حساء تيانا',
-          consigne: 'لتحضير الحساء، تحتاج تيانا {750} غ من الخضر، و{1} كغ و{250} غ من الدّجاج، و{500} غ من الأرزّ.',
+          consigne: 'لتحضير الحساء، تحتاج تيانا إلى {750} غ من الخضر، و{1} كغ و{250} غ من الدّجاج، و{500} غ من الأرزّ.',
           question: { q: D_ABORD, opts: ['ما يتّسع له القِدر', 'كتلة المكوّنات كلّها', 'كتلة الأرزّ'], a: 'كتلة المكوّنات كلّها' },
           items: [ { q: '① كم غرامًا تزن المكوّنات كلّها؟', a: 2500, suffix: 'غ' },
                    { q: '② يتّسع قِدر تيانا لـ{3} كغ. كم غرامًا يمكن أن تضيف بعد؟', a: 500, suffix: 'غ' },
@@ -524,7 +536,7 @@
           solution: '{750} + {1250} + {500} = {2500} غ ثمّ {3000} − {2500} = {500} غ ثمّ {2500} + {2500} + {2500} = {7500} مي.' },
         { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'حسابات المطعم', consigne: 'أحسب كلّ عمليّة، ثمّ أتثبّت من الطّرح بالجمع.',
           items: [ { a: 8030, b: 4675, op: '-', r: 3355 }, { a: 5600, b: 2984, op: '-', r: 2616 }, { a: 4567, b: 3456, op: '+', r: 8023 } ] },
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'D', relire: true, titre: 'Lecture chrono : relis le texte D et bats ton record !' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'I', relire: true, titre: 'Lecture chrono : relis le texte I et bats ton record !' },
         { type: 'choice', kind: 'fr', obj: [12], titre: 'Synonymes, contraires et sens', consigne: 'Choisis la bonne réponse.',
           items: [ { q: 'Un synonyme de « délicieux » : …', opts: ['savoureux', 'dégoûtant', 'salé'], a: 'savoureux' },
                    { q: 'Le contraire de « généreux » : …', opts: ['avare', 'gentil', 'riche'], a: 'avare' },
@@ -554,7 +566,7 @@
       gadget: { emoji: '🪔', nom: 'Lampe magique' },
       briefing: "Monte sur mon tapis volant, Baya ! Au palais d'Agrabah, les nombres sont immenses et les pièges se cachent partout. Ouvre grand les yeux.",
       exercices: [
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'E', titre: 'Lecture chrono (1 minute)' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'J', titre: 'Lecture chrono (1 minute)' },
         { type: 'number', kind: 'maths', rtl: true, obj: [1], titre: 'أعداد القصر', consigne: 'أكتب العدد بالأرقام.',
           note: 'Pièges : 14 centaines = 1 400 ; dans 3 470 il y a 347 dizaines ; « trois mille neuf » s\'écrit 3 009.',
           items: [ { q: '{6} آلاف و{14} مئة و{5} وحدات = __', a: 7405 },
@@ -575,12 +587,12 @@
                    { q: 'في كلمة « الشّمس » اللّام …', opts: ['تُنطق', 'لا تُنطق'], a: 'لا تُنطق' },
                    { q: 'في كلمة « القمر » اللّام …', opts: ['تُنطق', 'لا تُنطق'], a: 'تُنطق' } ] },
         { type: 'number', kind: 'maths', rtl: true, obj: [6, 4], titre: 'مسألة : البساط السّحريّ',
-          consigne: 'طار علاء الدّين وياسمين على البساط السّحريّ من السّاعة {7} و{45} دقيقة إلى السّاعة {9} و{15} دقيقة. يقطع البساط {500} م في كلّ ربع ساعة.',
+          consigne: 'طار علاء الدّين وياسمين على البساط السّحريّ من السّاعة {7} و{45} دقيقة إلى السّاعة {9} و{15} دقيقة. يقطع البساط {1500} م في كلّ ربع ساعة.',
           question: { q: D_ABORD, opts: ['ساعة الانطلاق', 'مدّة الرّحلة', 'المسافة في كلّ ربع ساعة'], a: 'مدّة الرّحلة' },
           items: [ { q: '① كم دقيقة دامت الرّحلة؟', a: 90, suffix: 'دقيقة' },
                    { q: '② كم ربع ساعة في هذه الرّحلة؟', a: 6 },
-                   { q: '③ كم مترًا قطع البساط؟', a: 3000, suffix: 'م' } ],
-          solution: 'من {7} و{45} إلى {9} و{15} : {90} دقيقة = {6} أرباع ساعة · {500} × {6} = {3000} م.' },
+                   { q: '③ كم مترًا قطع البساط؟', a: 9000, suffix: 'م' } ],
+          solution: 'من {7} و{45} إلى {9} و{15} : {90} دقيقة = {6} أرباع ساعة · {1500} × {6} = {9000} م.' },
         { type: 'select', kind: 'defi', obj: [16, 1], titre: 'Défi consigne',
           consigne: 'Touche les nombres **pairs** plus grands que **500**, **sauf** ceux qui se terminent par **0**.',
           words: ['512', '846', '300', '498', '1000', '734', '520', '999', '678'],
@@ -600,7 +612,7 @@
       gadget: { emoji: '👑', nom: 'Couronne de la reine des défis' },
       briefing: "Le grand bal royal ! Toutes les princesses et moi, Stitch, nous comptons sur toi, Princesse Baya. Montre que tu mérites la couronne de la reine des défis.",
       exercices: [
-        { type: 'reading', kind: 'flu', obj: [8], texte: 'E', relire: true, titre: 'Lecture chrono : bats ton record sur le texte E !' },
+        { type: 'reading', kind: 'flu', obj: [8], texte: 'J', relire: true, titre: 'Lecture chrono : bats ton record sur le texte J !' },
         { type: 'vertical', kind: 'maths', rtl: true, obj: [2], titre: 'الامتحان الملكيّ ①', consigne: 'أحسب ثمّ أتثبّت.',
           items: [ { a: 9004, b: 5678, op: '-', r: 3326 }, { a: 6789, b: 2345, op: '+', r: 9134 } ] },
         { type: 'number', kind: 'maths', rtl: true, obj: [4, 5], titre: 'الامتحان الملكيّ ② : التّيجان',
@@ -648,10 +660,10 @@
     { id: 5,  domaine: 'Maths',    nature: 'C',     priorite: 'haute',   titre: 'Mesures : longueurs, masses et monnaie, avec conversions', routine: 'm, dm, cm · kg, g · dinars et millimes.' },
     { id: 6,  domaine: 'Maths',    nature: 'C',     priorite: 'moyenne', titre: 'Heures et durées : trouver une heure de fin ou une durée', routine: 'Quarts d\'heure, passage d\'une heure à l\'autre.' },
     { id: 7,  domaine: 'Maths',    nature: 'R',     priorite: 'moyenne', titre: 'Logique : suites de nombres et énigmes', routine: 'Trouver la règle cachée et la vérifier sur chaque terme.' },
-    { id: 8,  domaine: 'Français', nature: 'F',     priorite: 'haute',   titre: 'Lire à voix haute avec fluidité (90 mots par minute, puis 110)', routine: 'Une minute de lecture chronométrée à chaque mission.' },
+    { id: 8,  domaine: 'Français', nature: 'F',     priorite: 'haute',   titre: 'Lire à voix haute avec fluidité (75 mots par minute, puis 90 en fin d\'année)', routine: 'Une minute de lecture chronométrée à chaque mission.' },
     { id: 9,  domaine: 'Français', nature: 'C+L',   priorite: 'haute',   titre: 'Comprendre finement un texte : déduire, retrouver l\'ordre du récit', routine: 'Questions dont la réponse n\'est pas écrite telle quelle.' },
     { id: 10, domaine: 'Français', nature: 'C',     priorite: 'haute',   titre: 'Grammaire et conjugaison : classes de mots, sujet, temps des verbes', routine: 'Sujet inversé, présent des verbes irréguliers, futur, imparfait, passé composé.' },
-    { id: 11, domaine: 'Français', nature: 'C+A',   priorite: 'haute',   titre: 'Orthographe grammaticale : accords et homophones', routine: 'Accords à distance, a/à, et/est, son/sont, on/ont.' },
+    { id: 11, domaine: 'Français', nature: 'C+A',   priorite: 'haute',   titre: 'Orthographe : mots à retenir, accords et homophones', routine: 'Accords à distance, a/à, et/est, son/sont, on/ont.' },
     { id: 12, domaine: 'Français', nature: 'C',     priorite: 'moyenne', titre: 'Vocabulaire : familles, préfixes, synonymes, contraires, sens figuré', routine: 'Mots à écrire sans faute, accents compris.' },
     { id: 13, domaine: 'Français', nature: 'P',     priorite: 'moyenne', titre: 'Écrire un texte organisé et ponctué', routine: 'Remettre un récit en ordre, puis écrire sur le cahier (vérification du parent).' },
     { id: 14, domaine: 'Arabe',    nature: 'C',     priorite: 'moyenne', titre: 'Arabe : conjugaison, singulier, duel et pluriel, démonstratifs, orthographe', routine: 'هما، هنّ، أنتم · هذان، هاتان، هؤلاء · ة / ت · اللّام الشّمسيّة.' },
@@ -686,5 +698,28 @@
     { id: 'heros', fr: 'Baya', ar: 'بيّة', genre: 'f', heros: true }, { id: 'ami1', fr: 'Aladdin', ar: 'فارس', genre: 'm', missions: false }, { id: 'ami2', fr: 'Maui', ar: 'ماوي', genre: 'm', missions: false },
     { id: 'ami3', fr: 'Stitch', ar: 'ستيتش', genre: 'm', missions: false }, { id: 'ami4', fr: 'Flynn', ar: 'فلين', genre: 'm', missions: false }, { id: 'amie1', fr: 'Tiana', ar: 'تيانا', genre: 'f', missions: false }
   ];
-  window.AGENT_DATA = { DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, THEME };
+
+  /* ============ LE PARCOURS : la classe, puis les défis ============
+   * CLASSE : les 10 missions de Skander, habillées par assembler.sh (habillage-missions.sed). Une correction faite chez lui
+   * profite donc ici. Absentes quand on lit ce fichier seul, pour le cahier des défis. */
+  const CLASSE = window.AGENT_DATA, LECONS = {};
+  if (CLASSE) {
+    const GUIDES = ['jasmine', 'vaiana', 'tiana', 'cendrillon', 'raiponce', 'stitch', 'ariel', 'belle', 'elsa', 'stitch'];
+    // Objectif de la classe → compétence d'ici.
+    const VERS = { 1: 2, 2: 5, 3: 4, 4: 8, 5: 11, 6: 16, 7: 13, 8: 2, 9: 10, 10: 9, 11: 12, 12: 6, 13: 11, 14: 15, 15: 14, 16: 17 }, vers = L => [...new Set(L.map(o => VERS[o]))];
+    CLASSE.MISSIONS.forEach((m, i) => {
+      const id = 100 + m.id; // les numéros 1 à 10 sont pris par les défis dans les sauvegardes
+      m.exercices.forEach((ex, k) => {
+        const K = CLASSE.COMPETENCES, propre = K.ex[`${m.id}.${k + 1}`] || (ex.obj.length === 1 && !(ex.items || []).some(it => it.obj) && K.obj[ex.obj[0]]);
+        if (propre) COMPETENCES.ex[`${id}.${k + 1}`] = propre;
+        ex.obj = vers(ex.obj); (ex.items || []).forEach(it => { if (it.obj) it.obj = vers(it.obj); });
+      });
+      Object.assign(m, { id, guide: GUIDES[i], camarades: true });
+    });
+    Object.entries(CLASSE.TEXTES).forEach(([k, t]) => { TEXTES[k] = Object.assign(t, { camarades: true }); });
+    Object.entries(CLASSE.LECONS).forEach(([k, l]) => { LECONS[k] = Object.assign(l, { obj: VERS[l.obj] }); });
+    MISSIONS.forEach(m => { m.partie = 1; });
+    MISSIONS.unshift(...CLASSE.MISSIONS);
+  }
+  window.AGENT_DATA = { DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, LECONS, THEME };
 })();

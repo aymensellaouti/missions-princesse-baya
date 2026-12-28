@@ -1,7 +1,7 @@
 {
   "name": "Les missions de la Princesse Baya",
   "short_name": "Princesse Baya",
-  "description": "Jeu de défis de 3e année primaire, niveau avancé : 10 missions au royaume des princesses, en arabe, français et anglais. Fonctionne hors ligne.",
+  "description": "Révisions de 3e année primaire au royaume des princesses : 10 missions, puis 10 défis plus difficiles, en arabe, français et anglais. Fonctionne hors ligne.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

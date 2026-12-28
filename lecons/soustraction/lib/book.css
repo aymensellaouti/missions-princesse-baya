@@ -1,0 +1,35 @@
+/* Réglages de cette leçon, importés par engine.css (les autres fichiers de lib/ viennent du moteur, ne pas les modifier). */
+:root {
+  --math-font: "Segoe UI", Roboto, Arial, sans-serif;
+  --page: #e3edf8; --board: #fffdf6; --panel: #fff; --edge: #cfdcea;
+  --chalk: #22304a; --dim: #5d6b82; --faint: #b9c4d3;
+  --task: #c43a6b; --quiz: #1b7fc4; --good: #2f8a54; --bad: #cf4436;
+  --on-fill: #fff; --vignette: rgba(40, 70, 110, .05); color-scheme: light;
+  --rule: #e5ebf2; --track: #dbe5ef; --track-ask: #ffe49a;
+  --bar-edge: #dbe5ef; --hover: #eef4fb; --veil: #e3edf8;
+}
+/* La leçon s'ouvre depuis le jeu : pas de sommaire vers lequel revenir. */
+:root #bHome { display: none; }
+
+/* Opération posée à remplir (voir posee() dans ch01/index.html). */
+.posee { display: flex; gap: 90px; align-items: center; justify-content: center; direction: ltr; }
+.pgrid { display: grid; grid-template-columns: 56px repeat(var(--n), 84px); justify-items: center; align-items: center; gap: 6px 8px; font: 600 62px/1.1 var(--math-font); }
+.pgrid .tete { font-size: 20px; }
+.pgrid .trait { grid-column: 1 / -1; justify-self: stretch; height: 5px; border-radius: 3px; background: var(--chalk); margin: 4px 0; }
+.pgrid button { font: inherit; color: var(--chalk); background: #f1f6fc; border: 3px solid var(--faint); border-radius: 12px; width: 76px; height: 84px; padding: 0; cursor: pointer; }
+.pgrid button.ret { width: 46px; height: 44px; font-size: 28px; background: #fff3c4; border: 2px dashed #d9a514; border-radius: 9px; }
+.pgrid button.sel { border-color: var(--quiz); border-style: solid; box-shadow: 0 0 0 4px rgba(27, 127, 196, .25); }
+.pgrid button.faux { border-color: var(--bad); background: #fdeae7; }
+.pgrid button.juste { border-color: var(--good); background: #e8f5ec; }
+.pave { display: grid; grid-template-columns: repeat(3, 84px); gap: 10px; }
+.pave button { height: 72px; font: 600 34px var(--math-font); color: var(--chalk); background: #fff; border: 2px solid var(--faint); border-radius: 14px; cursor: pointer; }
+.pave button:active { background: #dcebf9; }
+.pave button:disabled, .pgrid button:disabled { cursor: default; opacity: 1; }
+/* Enfant de 8 ans, tablette : retours plus gros, pas de raccourcis clavier affichés au doigt. */
+:root .screen .fb { font-size: 32px; font-weight: 600; }
+:root .band .fb { font-size: 24px; }
+:root .btn { font-size: 26px; }
+@media (hover: none) { :root kbd { display: none; } }
+/* Écran de démarrage : le titre et le bouton, rien d'autre. */
+:root #coverK, :root #cover small { display: none; }
+:root #coverT { font-size: 84px; color: var(--task); }
