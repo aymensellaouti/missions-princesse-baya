@@ -161,13 +161,12 @@
       });
     } catch (e) { /* pas de son */ }
   }
+  // Aucun son sur un clic, un passage d'écran ou un message : ils lassent vite. Il reste le chronomètre,
+  // une nouvelle mission ouverte et les encouragements de fin.
   const SFX = {
-    tap: () => tone([660], 0.05),
-    ok: () => tone([523, 659, 784], 0.14),
     star: () => tone([880, 1175], 0.12, 'triangle'),
     unlock: () => tone([392, 523, 659, 784, 1046], 0.2, 'triangle', 0.1),
     pouce: () => tone([440, 554, 659], 0.22, 'sine', 0.16),
-    warn: () => tone([330, 247], 0.16, 'square', 0.12),
     end: () => tone([784, 659, 523, 784], 0.2, 'triangle', 0.15)
   };
   const TTS = 'speechSynthesis' in window;
@@ -177,6 +176,8 @@
     try { return speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith(lang)) || null; } catch (e) { return null; }
   }
   const canSpeak = lang => TTS && (!!voiceFor(lang) || (lang === 'fr' && !speechSynthesis.getVoices().length));
+  // Les voix arrivent parfois après l'affichage (jeu rouvert dans un exercice) : le bouton apparaît alors.
+  if (TTS && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => document.querySelectorAll('[data-speak][hidden]').forEach(b => { b.hidden = !canSpeak(b.dataset.speak); }));
   function speak(text, lang) {
     if (!TTS) return;
     try {
@@ -202,10 +203,30 @@
     cleanup = [];
     if (TTS) { try { speechSynthesis.cancel(); } catch (e) { /* rien */ } }
     app.innerHTML = `<section class="screen ${cls || ''}">${html}</section>`;
+    annoncerMaj();
     window.scrollTo(0, 0);
     updateHeader();
     return app.firstElementChild;
   }
+  // Version écrite dans version.js : date et empreinte par publier.sh, numéro de l'application par apk/preparer.sh.
+  function versionJeu() {
+    const v = window.VERSION_JEU || {}; if (!v.date) return 'Version de travail';
+    const [a, m, j] = v.date.split('-'), mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][m - 1];
+    return `Version du ${+j} ${mois} ${a} (${esc(v.empreinte)})${v.apk ? `, application ${esc(v.apk)}` : ''}`;
+  }
+  // Nouvelle version téléchargée (index.html pose window.MAJ_PRETE) : on propose de recharger, mais
+  // jamais pendant un exercice, où ce qui est en train d'être écrit serait perdu.
+  function annoncerMaj() {
+    const la = document.querySelector('.maj');
+    if (!window.MAJ_PRETE || run) { if (la) la.remove(); return; }
+    if (la) return;
+    const d = document.createElement('div'); d.className = 'maj'; d.setAttribute('role', 'status');
+    d.innerHTML = '<span>✨ Une nouvelle version du jeu est prête.</span><button type="button" class="btn primary">Recharger</button>';
+    d.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(d);
+  }
+  if (DEMO && params.has('maj')) window.MAJ_PRETE = true;
+  window.addEventListener('maj-prete', annoncerMaj);
   function toast(msg, kind) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
@@ -254,6 +275,65 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Où en est l'utilisateur : une route par écran, gardée sur l'appareil */
+  /* ------------------------------------------------------------------ */
+  // Chaque écran annonce sa route (#/entrainement/bilan). Actualiser, revenir en arrière ou rouvrir le jeu
+  // ramène au même écran, sans réseau. Le contenu vient de la sauvegarde ; la clé « -ecran » ne garde que
+  // la position, propre à cet appareil : { r : route, t : dernière présence, d : données de l'écran }.
+  //   carte | carnet | diplome | parent[/mission/ID[/essai]] | mission/ID[/jeu | /recompense]
+  //   entrainement[/TRIMESTRE] | entrainement/notion/ID | entrainement/seance | entrainement/bilan
+  const CLE_ECRAN = KEY + '-ecran', RETOUR_MAX = 60 * 60000;
+  let routeCourante = null, leconOuverte = null;
+  const lireEcran = () => { try { const v = JSON.parse(localStorage.getItem(CLE_ECRAN)); return v && typeof v.r === 'string' ? v : null; } catch (e) { return null; } };
+  const ecrireEcran = v => { if (DEMO) return; try { localStorage.setItem(CLE_ECRAN, JSON.stringify(v)); } catch (e) { /* mémoire seule */ } };
+  function route(r, d) {
+    const avant = routeCourante; routeCourante = r;
+    if (DEMO) return;
+    // Après un exercice, « retour » ne doit pas y ramener : l'écran suivant prend sa place dans l'historique.
+    const remplace = avant === null || /\/(jeu|seance)$/.test(avant);
+    try { if (location.hash !== '#/' + r) history[remplace ? 'replaceState' : 'pushState'](null, '', '#/' + r); } catch (e) { /* historique indisponible */ }
+    ecrireEcran({ r, t: Date.now(), d });
+  }
+  const routeAdresse = () => { const m = /^#\/(.+)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; } };
+  // Affiche l'écran d'une route. Si elle n'a plus de sens (mission finie, contenu changé), l'écran le plus proche.
+  function aller(r) {
+    const [ou, a, b] = String(r).split('/'), vu = lireEcran();
+    const memeRun = run && !run.fini && r === (run.entr ? 'entrainement/seance' : `mission/${run.m.id}/jeu`);
+    if (run && !memeRun) leaveRunOk();
+    routeCourante = null;
+    if (memeRun) return reprendreEcran();
+    if (ou === 'carnet') return showCarnet();
+    if (ou === 'diplome' && MISSIONS.every(m => mState(m.id).done)) return showDiplome();
+    if (ou === 'parent') return parentOuvert ? ecranParent(r) : showPorteParent(r);
+    if (ou === 'entrainement' && ENTR) return ENTR.aller(a, b);
+    const i = ou === 'mission' ? MISSIONS.findIndex(m => String(m.id) === a) : -1;
+    if (i >= 0 && unlocked(i)) {
+      const ec = enCours();
+      if (b === 'jeu' && ec && ec.idx === i) return reprendre();
+      if (b === 'recompense' && vu && vu.r === r && vu.d && vu.d.id === MISSIONS[i].id) return ecranRecompense(vu.d);
+      if (b !== 'recompense') showBriefing(i); // peut refuser : une mission par jour
+    }
+    if (routeCourante === null) showMap();
+  }
+  // Au lancement : l'adresse d'abord (actualiser). Sans adresse (application rouverte), le dernier écran s'il date
+  // de moins d'une heure ; plus tard, l'accueil de la même partie, où une séance commencée se reprend d'un bouton.
+  function routeDepart(adresse, vu, maintenant) {
+    if (adresse) return adresse;
+    if (!vu || vu.r.startsWith('parent')) return 'carte';
+    return maintenant - vu.t < RETOUR_MAX ? vu.r : vu.r.startsWith('entrainement') ? 'entrainement' : 'carte';
+  }
+  function demarrer() {
+    const lecon = history.state && history.state.lecon;
+    try { aller(routeDepart(routeAdresse(), lireEcran(), Date.now())); }
+    catch (e) { console.error(e); run = null; routeCourante = null; showMap(); } // un écran illisible ne bloque jamais le jeu
+    if (lecon && LECONS[lecon]) ouvrirLecon(lecon, true);
+    window.addEventListener('popstate', () => {
+      if (leconOuverte) { leconOuverte(true); return; }
+      const r = routeAdresse() || 'carte'; if (r !== routeCourante) aller(r);
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Sauvegarde continue de la mission en cours et journal du travail    */
   /* ------------------------------------------------------------------ */
   let collectCourant = null; // lit l'exercice affiché (réponses pas encore validées)
@@ -284,12 +364,17 @@
     save();
   }
   function sauverEnSortant() {
+    if (routeCourante && !DEMO) { const v = lireEcran(); if (v && v.r === routeCourante) { v.t = Date.now(); ecrireEcran(v); } }
     if (!run || run.fini) return;
     if (collectCourant) { try { const c = collectCourant(); run.answers[c.idx] = c.val; } catch (e) { /* écran sans réponse */ } }
     saveRun();
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauverEnSortant(); });
   window.addEventListener('pagehide', sauverEnSortant);
+  // Batterie vide ou application tuée : la réponse en train d'être écrite est gardée au bout d'une seconde.
+  let gardeSaisie = 0;
+  const saisie = () => { clearTimeout(gardeSaisie); gardeSaisie = setTimeout(() => { if (collectCourant) sauverEnSortant(); }, 1000); };
+  if (!DEMO) ['input', 'click'].forEach(t => app.addEventListener(t, saisie));
 
   // Mission en cours valide (le contenu a pu changer depuis la sauvegarde).
   function enCours() {
@@ -306,7 +391,7 @@
   function reprendre() {
     const e = enCours(); if (!e) { S.encours = null; save(); return showMap(); }
     run = Object.assign({ hunt: [], hp: 0, lu: {}, comp: {} }, deepCopy(e), { m: MISSIONS[e.idx], t0: Date.now() - (e.elapsed || 0), tick: Date.now() });
-    SFX.ok(); reprendreEcran();
+    reprendreEcran();
   }
   function reprendreEcran() {
     if (run.ecran === 'correction' && run.final) return showCorrection();
@@ -321,7 +406,15 @@
   /* empty (message si incomplet).                                       */
   /* ------------------------------------------------------------------ */
   const dirOf = (ex, it) => (it && it.ltr ? 'ltr' : (it && it.dir) || (ex.rtl ? 'rtl' : 'ltr'));
+  // Sens d'écriture et langue ensemble : un lecteur d'écran prend ainsi la bonne voix.
+  const sens = d => (d === 'rtl' ? 'dir="rtl" lang="ar"' : 'dir="ltr" lang="fr"');
   const T = {};
+  // Réponse à reprendre, en calcul ou en numération : on y joint l'erreur reconnue (erreurs.js, facultatif).
+  function expliquer(ex, it, donne, r) {
+    if (r.ok || !ERR || !ERR.concerne(ex, it)) return r;
+    r.calcul = true; const e = ERR.reconnaitre(ex, it, donne == null ? '' : donne); if (e) r.err = e;
+    return r;
+  }
 
   T.number = {
     render(ex, ans, root) {
@@ -329,11 +422,11 @@
         const inp = `<input class="in-num" data-i="${i}" inputmode="numeric" autocomplete="off" value="${esc(ans && ans[i] || '')}" aria-label="réponse ${i + 1}">`;
         let q = rich(it.q);
         q = q.includes('__') ? q.replace('__', inp) : `${q} ${inp}`;
-        return `<div class="item" dir="${dirOf(ex, it)}">${it.fig || ''}${q}${it.suffix ? ` <span class="suffix">${esc(it.suffix)}</span>` : ''}</div>`;
+        return `<div class="item" ${sens(dirOf(ex, it))}>${it.fig || ''}${q}${it.suffix ? ` <span class="suffix">${esc(it.suffix)}</span>` : ''}</div>`;
       }).join('');
       return () => ex.items.map((it, i) => root.querySelector(`[data-i="${i}"]`).value.trim());
     },
-    grade: (ex, ans) => ex.items.map((it, i) => ({
+    grade: (ex, ans) => ex.items.map((it, i) => expliquer(ex, it, ans && ans[i], {
       ok: parseNum(ans && ans[i]) === it.a, q: it.q.replace('__', '…'), given: ans && ans[i] ? ans[i] : '',
       exp: fmt(it.a) + (it.suffix ? ' ' + it.suffix : ''), dir: dirOf(ex, it), note: it.note, fig: it.fig
     })),
@@ -350,18 +443,18 @@
         const slot = `<span class="slot${st[i] != null ? ' filled' : ''}" data-slot="${i}">${st[i] != null ? esc(st[i]) : '…'}</span>`;
         q = q.includes('…') ? q.replace('…', slot) : q;
         const opts = it.opts.map(o => `<button type="button" class="opt${st[i] === o ? ' on' : ''}" data-i="${i}" data-v="${esc(o)}">${esc(label(o))}</button>`).join('');
-        return `<div class="item choice" dir="${dirOf(ex, it)}">${it.fig || ''}<div class="q">${q}</div><div class="opts${it.opts.some(o => o.length > 18) ? ' long' : ''}">${opts}</div></div>`;
+        return `<div class="item choice" ${sens(dirOf(ex, it))}>${it.fig || ''}<div class="q">${q}</div><div class="opts${it.opts.some(o => o.length > 18) ? ' long' : ''}">${opts}</div></div>`;
       }).join('');
       root.onclick = e => {
         const b = e.target.closest('.opt'); if (!b) return;
-        const i = +b.dataset.i; st[i] = b.dataset.v; SFX.tap();
+        const i = +b.dataset.i; st[i] = b.dataset.v;
         root.querySelectorAll(`.opt[data-i="${i}"]`).forEach(x => x.classList.toggle('on', x === b));
         const s = root.querySelector(`[data-slot="${i}"]`);
         if (s) { s.textContent = st[i]; s.classList.add('filled'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
       };
       return () => ex.items.map((it, i) => (st[i] == null ? null : st[i]));
     },
-    grade: (ex, ans) => ex.items.map((it, i) => ({
+    grade: (ex, ans) => ex.items.map((it, i) => expliquer(ex, it, ans && ans[i], {
       ok: !!ans && ans[i] === it.a, q: it.q, given: ans && ans[i] != null ? ans[i] : '', exp: it.a, dir: dirOf(ex, it), note: it.note, fig: it.fig
     })),
     correct: ex => ex.items.map(it => it.a),
@@ -374,7 +467,7 @@
         const inp = `<input class="in-text${it.court ? ' court' : ''}" data-i="${i}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(ans && ans[i] || '')}" aria-label="réponse ${i + 1}">`;
         let q = rich(it.q);
         q = q.includes('__') ? q.replace('__', inp) : `${q} ${inp}`;
-        return `<div class="item" dir="${dirOf(ex, it)}">${q}</div>`;
+        return `<div class="item" ${sens(dirOf(ex, it))}>${q}</div>`;
       }).join('');
       return () => ex.items.map((it, i) => root.querySelector(`[data-i="${i}"]`).value);
     },
@@ -418,8 +511,8 @@
         if (!st[i].r) { proofMsg(i, 'Écris d\'abord ta réponse.', 'warn'); return; }
         const p = parseNum(st[i].p);
         if (p == null) { proofMsg(i, 'Calcule d\'abord l\'addition de la preuve.', 'warn'); return; }
-        if (p === it.a) { st[i].proofOk = true; proofMsg(i, `✔ La preuve retombe sur ${fmt(it.a)} : ton calcul est vérifié !`, 'ok'); SFX.ok(); }
-        else { st[i].proofOk = false; proofMsg(i, `⚠ Ta preuve donne ${fmt(p)}, pas ${fmt(it.a)}. Une erreur se cache dans la soustraction ou dans la preuve : cherche-la !`, 'warn'); SFX.warn(); }
+        if (p === it.a) { st[i].proofOk = true; proofMsg(i, `✔ La preuve retombe sur ${fmt(it.a)} : ton calcul est vérifié !`, 'ok'); }
+        else { st[i].proofOk = false; proofMsg(i, `⚠ Ta preuve donne ${fmt(p)}, pas ${fmt(it.a)}. Une erreur se cache dans la soustraction ou dans la preuve : cherche-la !`, 'warn'); }
       });
       // Le curseur commence par les unités, à droite.
       setTimeout(() => { const first = root.querySelector('.vd[data-row="r"]:last-of-type'); if (first && !DEMO) first.focus({ preventScroll: true }); }, 50);
@@ -427,7 +520,7 @@
     },
     grade: (ex, ans) => ex.items.map((it, i) => {
       const r = ans && ans[i] ? ans[i].r : '';
-      return { ok: parseNum(r) === compute(it), q: `${fmt(it.a)} ${signe(it)} ${fmt(it.b)} =`, given: r ? fmt(parseNum(r) == null ? r : parseNum(r)) : '', exp: fmt(compute(it)), dir: 'ltr', note: it.note };
+      return expliquer(ex, it, r, { ok: parseNum(r) === compute(it), q: `${fmt(it.a)} ${signe(it)} ${fmt(it.b)} =`, given: r ? fmt(parseNum(r) == null ? r : parseNum(r)) : '', exp: fmt(compute(it)), dir: 'ltr', note: it.note });
     }),
     correct: ex => ex.items.map(it => ({ r: String(compute(it)), p: it.op === '-' ? String(it.a) : '', proofOk: it.op === '-' ? true : null })),
     empty(ex, ans) {
@@ -487,7 +580,7 @@
         ex.words.map((w, k) => `<button type="button" class="chip circle${st[k] ? ' on' : ''}" data-k="${k}">${esc(w)}</button>`).join('') + '</div>';
       root.onclick = e => {
         const b = e.target.closest('.chip'); if (!b) return;
-        const k = +b.dataset.k; st[k] = !st[k]; b.classList.toggle('on', st[k]); SFX.tap();
+        const k = +b.dataset.k; st[k] = !st[k]; b.classList.toggle('on', st[k]);
       };
       return () => st.slice();
     },
@@ -514,10 +607,10 @@
         if (ch) {
           const k = +ch.dataset.k;
           if (st[k] != null) { st[k] = null; sel = k; } else sel = sel === k ? null : k;
-          SFX.tap(); draw(); return;
+          draw(); return;
         }
         const col = e.target.closest('.col');
-        if (col && sel != null) { st[sel] = +col.dataset.c; sel = null; SFX.tap(); draw(); }
+        if (col && sel != null) { st[sel] = +col.dataset.c; sel = null; draw(); }
       };
       draw();
       return () => st.slice();
@@ -545,7 +638,7 @@
         const b = e.target.closest('.chip'); if (!b) return;
         const k = +b.dataset.k, r = st.indexOf(k);
         if (r >= 0) st.splice(r); else st.push(k);
-        SFX.tap(); draw();
+        draw();
       };
       draw();
       return () => st.slice();
@@ -582,7 +675,7 @@
         if (rs) { const i = +rs.dataset.reset; st[i] = orig[i].slice(); editing = null; draw(); return; }
         const b = e.target.closest('.tok'); if (!b) return;
         const cur = root.querySelector('.tok-in'); if (cur) commit(cur);
-        editing = [+b.dataset.i, +b.dataset.j]; SFX.tap(); draw();
+        editing = [+b.dataset.i, +b.dataset.j]; draw();
       };
       root.addEventListener('keydown', e => { if (e.target.classList.contains('tok-in') && e.key === 'Enter') { e.preventDefault(); commit(e.target); } });
       root.addEventListener('focusout', e => { if (e.target.classList.contains('tok-in')) setTimeout(() => commit(e.target.isConnected ? e.target : null), 120); });
@@ -619,7 +712,7 @@
         if (timer) return;
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = '📖 Lis à voix haute…';
         root.querySelector('.flu-text').classList.add('live');
-        const t0 = Date.now(); SFX.tap();
+        const t0 = Date.now();
         timer = setInterval(() => {
           const left = Math.max(0, 60 - (Date.now() - t0) / 1000);
           lab.textContent = Math.ceil(left);
@@ -650,13 +743,13 @@
       const dir = ex.rtl ? 'rtl' : 'ltr';
       const voix = ex.dictee && canSpeak('fr');
       root.innerHTML = `<div class="paper-badge">📝 Sur ton cahier papier</div>
-        <div dir="${dir}">${ex.taches.map(t => `<p>${rich(t)}</p>`).join('')}</div>
+        <div ${sens(dir)}>${ex.taches.map(t => `<p>${rich(t)}</p>`).join('')}</div>
         ${ex.banque ? `<div class="chips">${ex.banque.map(w => `<span class="chip bank">${esc(w)}</span>`).join('')}</div>` : ''}
         ${ex.dictee ? `<div class="dictee">${voix ? ex.dictee.map((p, k) => `<button type="button" class="btn small" data-dict="${k}">🔊 Phrase ${k + 1}</button>`).join('') : ''}
           <p class="muted small">${voix ? 'Chaque phrase est lue deux fois plus lentement si tu appuies encore.' : 'Pas de voix sur cet appareil : l\'adulte lit les phrases (corrigé, à la fin de la mission).'}</p></div>` : ''}
         <label class="done-toggle${st.done ? ' on' : ''}"><input type="checkbox" data-done="1"${st.done ? ' checked' : ''}> ✅ J'ai fini sur mon cahier</label>
         <details class="parent"${st.checks.some(Boolean) ? ' open' : ''}><summary>👨 Vérification par le parent</summary>
-          <div dir="${dir}">${ex.checklist.map((c, k) => `<label class="chk"><input type="checkbox" data-chk="${k}"${st.checks[k] ? ' checked' : ''}> ${esc(c)}</label>`).join('')}</div></details>`;
+          <div ${sens(dir)}>${ex.checklist.map((c, k) => `<label class="chk"><input type="checkbox" data-chk="${k}"${st.checks[k] ? ' checked' : ''}> ${esc(c)}</label>`).join('')}</div></details>`;
       const said = {}; let fete = st.done; // un seul encouragement par exercice
       root.onclick = e => {
         const b = e.target.closest('[data-dict]'); if (!b) return;
@@ -664,7 +757,7 @@
         speak(ex.dictee[k], 'fr');
       };
       root.addEventListener('change', e => {
-        if (e.target.dataset.done) { st.done = e.target.checked; e.target.parentElement.classList.toggle('on', st.done); if (st.done && !fete) { fete = true; ENC.cahierFait(); } else SFX.tap(); }
+        if (e.target.dataset.done) { st.done = e.target.checked; e.target.parentElement.classList.toggle('on', st.done); if (st.done && !fete) { fete = true; ENC.cahierFait(); } }
         if (e.target.dataset.chk) st.checks[+e.target.dataset.chk] = e.target.checked;
       });
       return () => ({ done: st.done, checks: st.checks.slice() });
@@ -685,7 +778,7 @@
     opt = opt || {};
     parentOuvert = false; // la porte de la zone parent se referme en revenant au jeu
     if (run) sauverEnSortant();
-    run = null;
+    run = null; route('carte');
     const ec = enCours();
     const just = opt.justDone;
     const cur = currentIndex();
@@ -733,7 +826,7 @@
       if (e.target.closest('[data-reprendre]')) { reprendre(); return; }
       const n = e.target.closest('[data-m]'); if (!n) return;
       const i = +n.dataset.m;
-      if (!unlocked(i)) { SFX.warn(); toast(`🔒 Termine d'abord la mission ${i}.`, 'warn'); return; }
+      if (!unlocked(i)) { toast(`🔒 Termine d'abord la mission ${i}.`, 'warn'); return; }
       showBriefing(i);
     });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.node')) e.target.closest('.node').dispatchEvent(new Event('click', { bubbles: true })); });
@@ -764,8 +857,9 @@
   function showBriefing(i) {
     const m = MISSIONS[i], g = D.EQUIPE[m.guide], ms = mState(m.id), ec = enCours();
     if (!DEMO && S.settings.unParJour && !ms.done && !(ec && ec.idx === i) && MISSIONS.some(x => mState(x.id).date === today() && x.id !== m.id)) {
-      SFX.warn(); toast(TH.unParJour, 'warn'); return;
+      toast(TH.unParJour, 'warn'); return;
     }
+    route(`mission/${m.id}`);
     const kinds = m.exercices.map(ex => `<span class="kchip k-${ex.kind}" title="${esc(plain(ex.titre))}">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span>`).join('');
     const el = screen(`
       <div class="mission-banner"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">Mission ${m.id}</div><h1>${esc(m.titre)}</h1></div></div>
@@ -805,7 +899,7 @@
   /* ------------------------------------------------------------------ */
   function startMission(i) {
     run = { idx: i, m: MISSIONS[i], ex: 0, answers: [], phase: 'play', t0: Date.now(), tick: Date.now(), warned: false, hunt: [], hp: 0, lu: {}, comp: {} };
-    SFX.ok();
+
     journalLigne(run.m.id);
     showExercise();
   }
@@ -882,9 +976,9 @@
     const parts = lectureParts(ex), mots = countWords(parts), requis = voixRequise(mots);
     const el = screen(`${missionBar()}
       <article class="card lire k-${ex.kind}">
-        <header class="ex-head" dir="${dir}"><span class="kicon">🎙️</span><h2>${rich(ex.titre)}</h2></header>
+        <header class="ex-head" ${sens(dir)}><span class="kicon">🎙️</span><h2>${rich(ex.titre)}</h2></header>
         <p class="lire-intro">${TH.regle1} Lis-la à voix haute, doucement et en entier, avant de jouer.</p>
-        <div class="lire-texte" dir="${dir}">${parts.map(p => `<p>${rich(p)}</p>`).join('')}</div>
+        <div class="lire-texte" ${sens(dir)}>${parts.map(p => `<p>${rich(p)}</p>`).join('')}</div>
         <div class="lire-zone">
           <div class="vu" aria-hidden="true">${'<span></span>'.repeat(14)}</div>
           <p class="lire-msg" role="status"></p>
@@ -919,9 +1013,9 @@
     cleanup.push(arreter);
     const juger = voiced => {
       essais++;
-      if (voiced >= requis * 1000) { SFX.ok(); set('ok', TH.bravoLecture); btn.disabled = true; finir('ok'); }
-      else if (essais < ESSAIS_LECTURE) { SFX.warn(); set('echec', 'Je ne t\'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute.'); }
-      else { SFX.tap(); set('force', `D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : ${TH.regle1Rappel}`); }
+      if (voiced >= requis * 1000) { set('ok', TH.bravoLecture); btn.disabled = true; finir('ok'); }
+      else if (essais < ESSAIS_LECTURE) { set('echec', 'Je ne t\'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute.'); }
+      else { set('force', `D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : ${TH.regle1Rappel}`); }
     };
     const sansMicro = () => {
       set('sansmicro', 'Le micro n\'est pas disponible. Lis la consigne à voix haute à un adulte, puis appuie sur le bouton.');
@@ -963,9 +1057,9 @@
     const el = screen(`${missionBar()}
       <article class="card question k-${ex.kind}">
         <header class="ex-head"><span class="kicon">🤔</span><h2>Qu'est-ce qu'on te demande ?</h2></header>
-        <div class="lire-texte small" dir="${dir}">${lectureParts(ex).map(p => `<p>${rich(p)}</p>`).join('')}</div>
-        <h3 class="q-titre" dir="${dir}">${rich(q.q)}</h3>
-        <div class="opts long q-opts" dir="${dir}">${q.opts.map((o, k) => `<button type="button" class="opt" data-o="${k}">${rich(o)}</button>`).join('')}</div>
+        <div class="lire-texte small" ${sens(dir)}>${lectureParts(ex).map(p => `<p>${rich(p)}</p>`).join('')}</div>
+        <h3 class="q-titre" ${sens(dir)}>${rich(q.q)}</h3>
+        <div class="opts long q-opts" ${sens(dir)}>${q.opts.map((o, k) => `<button type="button" class="opt" data-o="${k}">${rich(o)}</button>`).join('')}</div>
         <p class="lire-msg" role="status"></p>
         <div class="actions"><button type="button" class="btn primary big" data-q-next="1" hidden>À toi de jouer ➜</button></div>
       </article>`, 'question-screen');
@@ -983,10 +1077,10 @@
     btns.forEach(b => { b.onclick = () => {
       essais++;
       if (q.opts[+b.dataset.o] === q.a) {
-        SFX.ok(); b.classList.add('good'); msg.innerHTML = '✔ C\'est bien ça ! Maintenant, calcule.';
+        b.classList.add('good'); msg.innerHTML = '✔ C\'est bien ça ! Maintenant, calcule.';
         fin(true); later(() => { if (run && run.m === m) showExercise(); }, 900);
       } else {
-        SFX.warn(); b.classList.add('bad'); b.disabled = true;
+        b.classList.add('bad'); b.disabled = true;
         if (essais < 2) msg.innerHTML = 'Non : ça, l\'énoncé te le donne déjà. Relis et cherche ce qu\'il faut <b>trouver</b>.';
         else montrer();
       }
@@ -1000,13 +1094,14 @@
   /* exercice. La leçon s'ouvre PAR-DESSUS l'exercice : rien n'est perdu.*/
   /* ------------------------------------------------------------------ */
   const LECONS = D.LECONS || {};
-  const boutonLecon = ex => (ex.lecon && LECONS[ex.lecon] ? `<div class="lecon-l"${ex.rtl ? ' dir="rtl"' : ''}><button type="button" class="btn small lecon" data-lecon="${ex.lecon}">🎬 ${esc(LECONS[ex.lecon].bouton)}</button></div>` : '');
+  const boutonLecon = ex => (ex.lecon && LECONS[ex.lecon] ? `<div class="lecon-l"${ex.rtl ? ' dir="rtl" lang="ar"' : ''}><button type="button" class="btn small lecon" data-lecon="${ex.lecon}">🎬 ${esc(LECONS[ex.lecon].bouton)}</button></div>` : '');
   const brancherLecons = el => el.querySelectorAll('[data-lecon]').forEach(b => { b.onclick = () => ouvrirLecon(b.dataset.lecon); });
   function leconFinie(id, juste, sur) {
     const v = S.lecons[id] || (S.lecons[id] = { n: 0, date: '', scores: [] });
     v.n++; v.date = today(); v.scores = v.scores.concat([[+juste || 0, +sur || 0]]).slice(-5); save();
   }
-  function ouvrirLecon(id) {
+  // La leçon a sa place dans l'historique : « retour » la ferme, un rechargement la rouvre par-dessus le même écran.
+  function ouvrirLecon(id, rouverte) {
     const L = LECONS[id], t0 = Date.now(); if (!L) return null;
     if (TTS) { try { speechSynthesis.cancel(); } catch (e) { /* rien */ } }
     const o = document.createElement('div');
@@ -1019,8 +1114,10 @@
       if (e.data.fermer) fermer();
     };
     // Le chrono de la mission ne compte pas le temps passé dans la leçon.
-    const fermer = () => { if (!o.isConnected) return; window.removeEventListener('message', recu); o.remove(); document.body.classList.remove('lecon-ouverte'); if (run) run.t0 += Date.now() - t0; if (suivie) ENC.leconFaite(); };
+    const fermer = retour => { if (!o.isConnected) return; leconOuverte = null; if (!DEMO && retour !== true && history.state && history.state.lecon) history.back(); window.removeEventListener('message', recu); o.remove(); document.body.classList.remove('lecon-ouverte'); if (run) run.t0 += Date.now() - t0; if (suivie) ENC.leconFaite(); };
     window.addEventListener('message', recu);
+    if (!DEMO && !rouverte) { try { history.pushState({ lecon: id }, '', location.href); } catch (e) { /* historique indisponible */ } }
+    leconOuverte = fermer;
     o.querySelector('.lecon-x').onclick = fermer;
     document.body.classList.add('lecon-ouverte'); document.body.appendChild(o);
     cadre.focus();
@@ -1028,11 +1125,12 @@
     return { o, fermer };
   }
 
+  const routeRun = () => route(run.entr ? 'entrainement/seance' : `mission/${run.m.id}/jeu`);
   function showExercise() {
     const m = run.m;
     const idx = run.phase === 'play' ? run.ex : run.hunt[run.hp];
     const ex = m.exercices[idx];
-    run.ecran = 'ex'; saveRun();
+    run.ecran = 'ex'; routeRun(); saveRun();
     if (run.entr && ENTR.porteFiche(run, idx)) return;
     // Porte d'entrée : lecture à voix haute, puis mini-question pour les problèmes.
     if (run.phase === 'play' && lectureActive(ex) && !run.lu[idx]) return showLecture(idx);
@@ -1045,12 +1143,12 @@
     const el = screen(`${missionBar()}
       ${run.phase === 'hunt' ? `<div class="hunt-banner">🔍 <b>Chasse aux erreurs</b> : ${plural(nErr, 'erreur cachée', 'erreurs cachées')} dans cet exercice. Relis, trouve et répare !</div>` : ''}
       <article class="card ex k-${ex.kind}">${CPT.etiquette(ex)}
-        <header class="ex-head" dir="${dir}"><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2>
-          ${canSpeak(lang) && ex.type !== 'reading' ? `<button type="button" class="btn tiny ghost" data-speak="1" title="Écouter la consigne">🔊</button>` : ''}</header>
-        ${ex.histoire ? `<div class="histoire"${ex.rtl ? ' dir="rtl"' : ''}>${rich(ex.histoire)}</div>` : ''}
-        ${ex.consigne ? `<div class="consigne" dir="${dir}">${rich(ex.consigne)}</div>` : ''}
-        ${ex.aide ? `<div class="aide" dir="${dir}">${rich(ex.aide)}</div>` : ''}${boutonLecon(ex)}
-        <div class="ex-body" dir="${dir}"></div>
+        <header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2>
+          ${TTS && ex.type !== 'reading' ? `<button type="button" class="btn tiny ghost" data-speak="${lang}"${canSpeak(lang) ? '' : ' hidden'} title="Écouter la consigne">🔊</button>` : ''}</header>
+        ${ex.histoire ? `<div class="histoire"${ex.rtl ? ' dir="rtl" lang="ar"' : ''}>${rich(ex.histoire)}</div>` : ''}
+        ${ex.consigne ? `<div class="consigne" ${sens(dir)}>${rich(ex.consigne)}</div>` : ''}
+        ${ex.aide ? `<div class="aide" ${sens(dir)}>${rich(ex.aide)}</div>` : ''}${boutonLecon(ex)}
+        <div class="ex-body" ${sens(dir)}></div>
       </article>
       <div class="actions">${run.phase === 'play' && run.ex > 0 ? '<button class="btn ghost" data-prev="1">← Précédent</button>' : ''}
         <button class="btn primary big" data-ok="1">${pos + 1 < total ? 'Valider ➜' : (run.phase === 'play' ? (run.entr ? 'Terminer la séance 🏁' : 'Terminer la mission 🏁') : 'Fin de la chasse 🔍')}</button></div>`, 'ex-screen');
@@ -1070,12 +1168,12 @@
       const ans = collect();
       const msg = T[ex.type].empty(ex, ans);
       if (msg && !okBtn.dataset.force) {
-        okBtn.dataset.force = '1'; SFX.warn();
+        okBtn.dataset.force = '1';
         toast(`${msg}<br><small>Appuie encore sur le bouton pour continuer quand même.</small>`, 'warn');
         return;
       }
       run.answers[idx] = ans;
-      SFX.ok();
+
       if (run.phase === 'play' && !(run.valides || (run.valides = {}))[idx]) { run.valides[idx] = 1; journalLigne(m.id).exos++; }
       if (run.phase === 'play') {
         run.ex++;
@@ -1100,7 +1198,7 @@
   // fete : fin du dernier exercice (une reprise réaffiche le rapport sans rejouer la fête).
   function showReport(fete) {
     const m = run.m, g = D.EQUIPE[TH.guideRapport];
-    run.ecran = 'report'; saveRun();
+    run.ecran = 'report'; routeRun(); saveRun();
     const errs = run.first.map(r => (r ? r.filter(x => !x.ok).length : 0));
     const tot = errs.reduce((a, b) => a + b, 0);
     const rows = m.exercices.map((ex, k) => {
@@ -1108,7 +1206,7 @@
       if (ex.type === 'reading') badge = `<span class="badge info">📖 ${S.fluence[m.id] ? S.fluence[m.id] + ' mots' : 'lecture'}</span>`;
       else if (ex.type === 'paper') badge = `<span class="badge info">📝 cahier</span>`;
       else badge = errs[k] ? `<span class="badge err">🔍 ${plural(errs[k], 'erreur')}</span>` : `<span class="badge ok">✔ 0 erreur</span>`;
-      return `<li class="rep-row"><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><span class="rep-t"><bdi dir="${ex.rtl ? 'rtl' : 'ltr'}">${rich(ex.titre)}</bdi>${CPT.etiquette(ex)}</span>${badge}</li>`;
+      return `<li class="rep-row"><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><span class="rep-t"><bdi ${sens(ex.rtl ? 'rtl' : 'ltr')}>${rich(ex.titre)}</bdi>${CPT.etiquette(ex)}</span>${badge}</li>`;
     }).join('');
     const bilan = ENC.rapport(CPT.trier(CPT.resultats(m.exercices, run.first), 100));
     const line = tot === 0
@@ -1128,37 +1226,37 @@
 
   // Lignes de résultat d'un exercice corrigé. avecPremier : montre aussi la réponse du
   // premier essai quand elle diffère (écran du parent).
-  function resRows(first, final, avecPremier) {
+  function resRows(first, final, avecPremier, ar) {
     const vide = g => (g === '' ? '<i class="muted">vide</i>' : esc(g));
     return '<div class="res">' + final.map((r, j) => {
       const r1 = first[j] || r, fixed = !r1.ok && r.ok, fl = r.dir === 'rtl' ? '←' : '→';
       const premier = avecPremier && !r1.ok && r1.given !== r.given
         ? `<span class="r1">1er essai : <s>${vide(r1.given)}</s></span>` : '';
-      return `<div class="res-row ${r.ok ? 'ok' : 'ko'}" dir="${r.dir}"><span class="mark">${r.ok ? '✔' : '✘'}</span>
+      return `<div class="res-row ${r.ok ? 'ok' : 'ko'}" ${sens(r.dir)}><span class="mark">${r.ok ? '✔' : '✘'}</span>
             <span class="rq">${r.fig || ''}${rich(r.q)}</span>
             <span class="ra">${r.ok ? `<b>${esc(r.exp)}</b>` : `<s>${vide(r.given)}</s> ${fl} <b>${esc(r.exp)}</b>`}</span>
-            ${premier}${fixed ? `<span class="badge ok">🔍 réparée ${TH.seul}</span>` : ''}</div>`;
+            ${avecPremier && ERR && r1.err ? `<span class="r1" dir="ltr" lang="fr">🔎 ${esc(ERR.nom(r1.err))}</span>` : ''}${premier}${fixed ? `<span class="badge ok">🔍 réparée ${TH.seul}</span>` : ''}</div>${!avecPremier && ERR && !r.ok && r.err ? `<p class="indice" ${sens(ar ? 'rtl' : 'ltr')}>👉 ${ERR.indice(r.err, ar)}</p>` : ''}`;
     }).join('') + '</div>';
   }
 
   function showCorrection() {
     const m = run.m;
-    run.ecran = 'correction'; saveRun();
+    run.ecran = 'correction'; routeRun(); saveRun();
     const cards = m.exercices.map((ex, k) => {
       const dir = ex.rtl ? 'rtl' : 'ltr';
       let inner = '';
       if (GRADED(ex.type)) {
-        inner = resRows(run.first[k], run.final[k], false);
+        inner = resRows(run.first[k], run.final[k], false, ex.rtl);
       } else if (ex.type === 'reading') {
         const n = S.fluence[m.id];
         inner = `<p>${n ? `Score : <b>${n} mots</b> en 1 minute. ${n >= TH.fluence[1] ? '🏆 Objectif de fin d\'année atteint !' : n >= TH.fluence[0] ? '🎯 Objectif du moment atteint !' : `Objectif : ${TH.fluence[0]} mots.`}` : 'Score non saisi (zone parent de la lecture chrono).'}</p>`;
       } else {
         const a = run.answers[k] || {};
-        inner = `<p>${a.done ? '✅ Fait sur le cahier.' : '⏳ Pas encore fait sur le cahier.'}</p><div class="solution" dir="${dir}"><b>Corrigé pour le parent :</b> ${rich(ex.solution || '')}</div>`;
+        inner = `<p>${a.done ? '✅ Fait sur le cahier.' : '⏳ Pas encore fait sur le cahier.'}</p><div class="solution" ${sens(dir)}><b>Corrigé pour le parent :</b> ${rich(ex.solution || '')}</div>`;
       }
       const notes = [ex.note].concat(GRADED(ex.type) && ex.items ? ex.items.map(it => it.note) : []).filter(Boolean);
-      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" dir="${dir}"><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
-        ${inner}${ex.aide ? `<div class="aide" dir="${dir}">${rich(ex.aide)}</div>` : ''}${boutonLecon(ex)}${ex.solution && GRADED(ex.type) ? `<div class="solution" dir="${dir}">${rich(ex.solution)}</div>` : ''}
+      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
+        ${inner}${ex.aide ? `<div class="aide" ${sens(dir)}>${rich(ex.aide)}</div>` : ''}${boutonLecon(ex)}${ex.solution && GRADED(ex.type) ? `<div class="solution" ${sens(dir)}>${rich(ex.solution)}</div>` : ''}
         ${notes.length ? `<details class="parent"><summary>👨 Pour le parent</summary>${notes.map(n => `<p>${esc(n)}</p>`).join('')}</details>` : ''}</article>`;
     }).join('');
     const el = screen(`<div class="mission-banner small"><span class="mb-lieu">${m.lieu}</span><div><div class="mb-num">${nomRun(m)}</div><h1>La correction</h1></div></div>
@@ -1204,12 +1302,17 @@
     run.fini = true; S.encours = null;
     save();
     const gAfter = grade();
-    const ng = nextGrade();
-    const t = minutes();
-    const idx = run.idx;
-    const labels = ['Mission terminée', '70 % juste du premier coup', 'Tout est réparé à la fin'];
     // Le résultat se dit compétence par compétence ; les étoiles restent la récompense du jeu.
     const comp = CPT.resultats(m.exercices, run.first, run.final), fete = ENC.mission(Object.assign({ pct, tout: s === 3, repare: found }, CPT.trier(comp, 80)));
+    ecranRecompense({ id: m.id, crit, found, bonus, lec, firstTime, promo: gAfter.nom !== gBefore.nom, t: minutes(), fete });
+    crit.forEach((c, k) => { if (c) setTimeout(SFX.star, 300 + k * 450); });
+    setTimeout(() => ENC.jouer(fete.genre), 1300); // après les étoiles
+  }
+  // Tout ce que l'écran montre est dans R, gardé avec la route : il se réaffiche à l'identique après un rechargement.
+  function ecranRecompense(R) {
+    const { crit, found, bonus, lec, firstTime, promo, t, fete } = R, idx = MISSIONS.findIndex(x => x.id === R.id), m = MISSIONS[idx], gAfter = grade(), ng = nextGrade();
+    route(`mission/${m.id}/recompense`, R);
+    const labels = ['Mission terminée', '70 % juste du premier coup', 'Tout est réparé à la fin'];
     const el = screen(`
       <h1 class="center">${esc(TH.felicitations)}</h1>${ENC.html(fete)}
       <div class="big-stars">${crit.map((c, k) => `<span class="bstar${c ? ' won' : ''}" style="--d:${0.3 + k * 0.45}s">★</span>`).join('')}</div>
@@ -1217,14 +1320,12 @@
         ${found ? `<li class="ok bonus">✨ +${plural(bonus, 'étoile bonus', 'étoiles bonus')} : ${plural(found, 'erreur retrouvée', 'erreurs retrouvées')} ${TH.toutSeul} !${found > bonus ? ` <span class="muted small">(2 étoiles bonus au maximum par mission)</span>` : ''}</li>` : ''}
         ${lec && lec.total ? `<li class="${lec.lues === lec.total ? 'ok' : ''}">🎙️ Consignes lues à voix haute : ${lec.lues} sur ${lec.total}${lec.questions ? ` · 🤔 Questions comprises : ${lec.comprises} sur ${lec.questions}` : ''}</li>` : ''}</ul>
       ${firstTime ? `<div class="gadget"><div class="gadget-card"><div class="g-emoji">${m.gadget.emoji}</div><div>${TH.nouveauGadget}<br><b>${esc(m.gadget.nom)}</b></div></div></div>` : ''}
-      ${gAfter.nom !== gBefore.nom ? `<div class="card promo">🎖️ Nouveau grade : <b>${gAfter.nom}</b> !</div>` : ''}
+      ${promo ? `<div class="card promo">🎖️ Nouveau grade : <b>${gAfter.nom}</b> !</div>` : ''}
       <div class="card"><div>⭐ Total : <b>${totalStars()}</b> étoiles · Grade : <b>${gAfter.nom}</b></div>
         <div class="bar"><span style="width:${Math.min(100, Math.round(100 * totalStars() / 30))}%"></span></div>
         <p class="muted small">${ng ? `Encore ${ng.min - totalStars()} ⭐ pour devenir ${ng.nom}.` : `Grade maximum : ${D.GRADES[D.GRADES.length - 1].nom} 🏅`} Temps de la mission : ${t} min.</p></div>
       <div class="actions">${m.id === MISSIONS.length ? '<button class="btn primary big" data-diplome="1">🏅 Mon diplôme</button>' : ''}
         <button class="btn ${m.id === MISSIONS.length ? 'ghost' : 'primary big'}" data-map="1">🗺️ Retour à la carte</button></div>`, 'reward-screen');
-    crit.forEach((c, k) => { if (c) setTimeout(SFX.star, 300 + k * 450); });
-    setTimeout(() => ENC.jouer(fete.genre), 1300); // après les étoiles
     el.querySelector('[data-map]').onclick = () => { run = null; showMap({ justDone: firstTime ? idx : null }); };
     const dp = el.querySelector('[data-diplome]'); if (dp) dp.onclick = () => { run = null; showDiplome(); };
   }
@@ -1268,7 +1369,7 @@
 
   function showCarnet() {
     if (!leaveRunOk()) return;
-    parentOuvert = false;
+    parentOuvert = false; route('carnet');
     const ng = nextGrade();
     screen(`<h1>${TH.carnet}</h1>
       <div class="card"><div class="carnet-grade"><span class="badge-big">${TH.avatar}</span><div><b>${grade().nom}</b><br>⭐ ${totalStars()} étoiles${ng ? ` · prochain grade : ${ng.nom} (${ng.min} ⭐)` : ''}</div></div>
@@ -1385,7 +1486,10 @@
 
   // Porte de la zone parent : une multiplication que l'enfant de 3e année ne sait pas encore faire.
   let parentOuvert = false;
-  function showPorteParent() {
+  // ensuite : l'écran demandé derrière la porte (relecture d'une mission après un rechargement).
+  const ecranParent = r => { const [, quoi, id, essai] = r.split('/'); return quoi === 'mission' ? showTravail(+id, essai === undefined ? null : essai === 'encours' ? essai : +essai) : showParent(); };
+  function showPorteParent(ensuite) {
+    ensuite = ensuite || 'parent'; route(ensuite);
     const [a0, a1, b0, b1] = TH.porte, a = a0 + Math.floor(Math.random() * (a1 - a0 + 1)), b = b0 + Math.floor(Math.random() * (b1 - b0 + 1));
     const el = screen(`<h1>⚙️ Zone parent</h1>
       <div class="card porte"><p>Cette zone est réservée aux adultes : on y trouve les réponses, le suivi et les réglages.</p>
@@ -1393,8 +1497,8 @@
         <div class="actions"><button class="btn ghost" data-map="1">🗺️ Carte</button><button class="btn primary" data-entrer="1">Entrer</button></div></div>`, 'porte-screen');
     const inp = el.querySelector('[data-porte]');
     const go = () => {
-      if (parseNum(inp.value) === a * b) { parentOuvert = true; showParent(); return; }
-      SFX.warn(); toast('Ce n\'est pas le bon résultat.', 'warn'); showPorteParent();
+      if (parseNum(inp.value) === a * b) { parentOuvert = true; ecranParent(ensuite); return; }
+      toast('Ce n\'est pas le bon résultat.', 'warn'); showPorteParent(ensuite);
     };
     el.querySelector('[data-entrer]').onclick = go;
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
@@ -1406,6 +1510,7 @@
   // réponse après la chasse et la bonne réponse. quel : numéro d'essai, ou 'encours'.
   function showTravail(mid, quel) {
     const m = MISSIONS.find(x => x.id === mid); if (!m) return showParent();
+    route(`parent/mission/${mid}${quel == null ? '' : '/' + quel}`);
     const essais = essaisDe(m), ec = enCours() && enCours().id === mid ? enCours() : null;
     if (quel == null) quel = essais.length ? essais.length - 1 : 'encours';
     if (quel === 'encours' && !ec) quel = essais.length - 1;
@@ -1440,11 +1545,11 @@
       } else {
         const a = a2[k] || {}, checks = Array.isArray(a.checks) ? a.checks : [];
         inner = `<p>${a.done ? '✅ Fait sur le cahier.' : '⏳ Pas indiqué comme fait.'}</p>` + (checks.some(Boolean)
-          ? `<div class="checks" dir="${dir}">${ex.checklist.map((c, j) => `<span class="${checks[j] ? 'ok' : 'ko'}">${checks[j] ? '✔' : '✘'} ${esc(c)}</span>`).join('')}</div>`
+          ? `<div class="checks" ${sens(dir)}>${ex.checklist.map((c, j) => `<span class="${checks[j] ? 'ok' : 'ko'}">${checks[j] ? '✔' : '✘'} ${esc(c)}</span>`).join('')}</div>`
           : '<p class="muted small">Vérification du parent pas encore cochée.</p>');
       }
       const notes = [ex.note].concat(GRADED(ex.type) && ex.items ? ex.items.map(it => it.note) : []).filter(Boolean);
-      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" dir="${dir}"><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
+      return `<article class="card corr k-${ex.kind}">${CPT.etiquette(ex)}<header class="ex-head" ${sens(dir)}><span class="kicon">${ex.type === 'paper' ? '📝' : KIND[ex.kind]}</span><h2>${rich(ex.titre)}</h2></header>
         <div class="bilan-ex" dir="ltr">${bilan}<span class="obj-tags">${objs}</span></div>${inner}
         ${notes.length ? `<details class="parent"><summary>👨 Pièges fréquents</summary>${notes.map(n => `<p>${esc(n)}</p>`).join('')}</details>` : ''}</article>`;
     }).join('');
@@ -1461,12 +1566,19 @@
   }
 
   // Missions, pour l'évaluation par compétence : chaque passage gardé compte, à sa date.
+  // Réponses de calcul à reprendre au premier essai, missions et entraînement, sur 30 jours.
+  function erreursRecentes() {
+    const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const M = MISSIONS.flatMap(m => essaisDe(m).flatMap(e => gradeEssai(m, e.a1).flatMap(g => (g || []).filter(r => r.calcul).map(r => ({ d: e.d, id: r.err ? r.err.id : '', q: r.err ? r.q : '', given: r.given, exp: r.exp })))));
+    return M.concat(ENTR ? ENTR.erreurs() : []).filter(x => x.d >= lim);
+  }
   const seriesMissions = () => MISSIONS.flatMap(m => essaisDe(m).flatMap(e => CPT.resultats(m.exercices, gradeEssai(m, e.a1), gradeEssai(m, e.a2)).map(x => Object.assign(x, { d: e.d }))));
   const lectureEval = imp => { const r = imp.find(x => x.o.id === TH.objLecture); return r && r.pts.length ? etatObjectif(r) : null; };
 
   function showParent() {
     if (!leaveRunOk()) return;
     if (!parentOuvert && !params.has('demo')) return showPorteParent();
+    route('parent');
     const r = travailResume(), ec = enCours(), imp = impactObjectifs();
     const tuile = (ico, val, lab) => `<div class="tuile"><span class="t-ico">${ico}</span><b>${val}</b><small>${lab}</small></div>`;
     const sansDetail = MISSIONS.filter(m => mState(m.id).done && !essaisDe(m).length).map(m => m.id);
@@ -1478,6 +1590,7 @@
         ${tuile('⏱', duree(r.ms), 'de travail')}${tuile('⭐', totalStars(), 'étoiles · ' + grade().nom)}${tuile('📖', bestFluence() ? bestFluence() + ' mots' : '-', 'meilleure lecture en 1 min')}</div>
         ${ec ? `<p class="reprise-note">⏸ Mission ${ec.id} en cours : ${etapeEnCours(ec)}.</p>` : ''}</div>
       ${CPT.evaluation(seriesMissions().concat(ENTR ? ENTR.series() : []), lectureEval(imp))}
+      ${ERR ? ERR.carte(erreursRecentes()) : ''}
       ${ENTR ? ENTR.parent() : ''}
       <div class="card"><h3>${TH.objTitre}</h3>
         <p>${TH.objIntro} Pour chacun : les réponses justes du premier coup, puis après la chasse aux erreurs, et l'évolution mission par mission.</p>
@@ -1493,7 +1606,7 @@
         <div class="tscroll">${travailTable(60)}</div>
         <p class="muted small">Tout est enregistré sur cet appareil au fil de l'eau : une mission interrompue (appli fermée, retour à la carte) reprend là où elle s'était arrêtée. Le temps compte les minutes passées dans les missions (une pause de plus de 5 minutes n'est pas comptée).</p></div>
       <div class="card"><h3>Réglages</h3>
-        <label class="chk"><input type="checkbox" data-set="son"${S.settings.son ? ' checked' : ''}> Sons du jeu</label>
+        <label class="chk"><input type="checkbox" data-set="son"${S.settings.son ? ' checked' : ''}> Sons du jeu : applaudissements, nouvelle mission ouverte, fin du chronomètre</label>
         <label class="chk"><input type="checkbox" data-set="unParJour"${S.settings.unParJour ? ' checked' : ''}> Une seule nouvelle mission par jour (limite le temps d'écran)</label>
         <label class="chk"><input type="checkbox" data-set="voix"${S.settings.voix !== false ? ' checked' : ''}> 🎙️ Lire chaque consigne à voix haute avant de jouer (micro)</label>
         <label class="chk"><input type="checkbox" data-set="fetes"${S.settings.fetes !== false ? ' checked' : ''}> 🎆 Fêtes animées : feu d'artifice, applaudissements, petits mots pendant les exercices (sans cela, les messages d'encouragement restent, sans animation)</label></div>
@@ -1504,6 +1617,7 @@
         <p>🎙️ Lecture des consignes : avant chaque exercice, ${TH.prenom} lit la consigne à voix haute. Le micro mesure seulement qu'${TH.il} parle assez longtemps pour la longueur du texte : <b>aucun son n'est enregistré ni conservé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, ${TH.il} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'${TH.il} a compris ce qu'il faut trouver.</p>
         <p>Lecture chrono : lancez le chrono, comptez les mots lus correctement (le nombre gris en fin de ligne aide) et saisissez le score dans la zone parent de l'exercice.</p></div>
       <div class="card"><button class="btn danger" data-reset="1">Effacer toute la progression</button></div>
+      <p class="center muted small" data-version="1">${versionJeu()}</p>
       <div class="actions"><button class="btn primary" data-map="1">🗺️ Carte</button></div>`, 'parent-screen');
     el.addEventListener('change', e => { const k = e.target.dataset.set; if (k) { S.settings[k] = e.target.checked; save(); updateHeader(); } });
     if (ENTR) ENTR.brancherParent(el);
@@ -1514,6 +1628,7 @@
     el.querySelector('[data-map]').onclick = () => showMap();
   }
   function showDiplome() {
+    route('diplome');
     const allDone = MISSIONS.every(m => mState(m.id).done);
     const el = screen(`<div class="diplome">
         <div class="d-medal">🏅</div><div class="d-big">Diplôme ${/^[aeiouyhéèêàâîôû]/i.test(grade().nom) ? "d'" : 'de '}${grade().nom}</div>
@@ -1964,6 +2079,32 @@
       check(cas.every(x => !/undefined|null|\s:\s*\./.test(ENC.html(x)) && !/intelligent|génie|parfait/i.test(ENC.html(x))), 'Encouragements : message vide ou compliment sur la personne');
       out.push(`INFO   compétences : ${vues.size} domaines travaillés dans les missions`);
     } catch (e) { check(false, 'Compétences et encouragements : ' + e.message); }
+    if (ERR) {
+      out.push(ERR.autotest(check));
+      MISSIONS.forEach(m => m.exercices.forEach((ex, k) => (GRADED(ex.type) && ex.items || []).forEach(it => check(ERR.itemValide(it), `M${m.id} ex${k + 1} : erreur annoncée invalide`))));
+      // Un vrai parcours : 4 805 − 2 370 répondu 2 575 (soustraction retournée), vu dans la correction puis par le parent.
+      const vm = MISSIONS.find(m => m.exercices.some(ex => ex.type === 'vertical' && ex.items.some(it => it.op === '-'))), vk = vm.exercices.findIndex(ex => ex.type === 'vertical' && ex.items.some(it => it.op === '-')), vx = vm.exercices[vk], vi = vx.items.findIndex(it => it.op === '-');
+      const rep = vm.exercices.map(ex => deepCopy(T[ex.type].correct(ex))), it = vx.items[vi]; rep[vk][vi].r = String(it.a + it.b);
+      const g = T.vertical.grade(vx, rep[vk]); check(g[vi].err && g[vi].err.id === 'signe' && g.filter(r => r.err).length === 1, 'Erreurs : non jointe au résultat');
+      check(/class="indice"/.test(resRows(g, g, false, vx.rtl)) && !/class="indice"/.test(resRows(g, g, true, vx.rtl)) && /🔎/.test(resRows(g, g, true, vx.rtl)), 'Erreurs : indice à l\'enfant, nom au parent');
+      S = fresh(); S.travail[vm.id] = [{ d: today(), nEx: vm.exercices.length, a1: rep, a2: rep }]; check(erreursRecentes().length === 1 && erreursRecentes()[0].id === 'signe', 'Erreurs : relevé des missions'); S = fresh();
+    }
+    // Routes : chaque écran se retrouve depuis son adresse, une adresse sans objet mène à un écran valable.
+    try {
+      const va = (r, attendu) => { aller(r); check(routeCourante === attendu && !!app.querySelector('.screen'), `Route ${r} : ${routeCourante} au lieu de ${attendu}`); };
+      S = fresh(); run = null; parentOuvert = false;
+      const m1 = MISSIONS[0], id = m1.id, der = MISSIONS[MISSIONS.length - 1].id;
+      va('carte', 'carte'); va('carnet', 'carnet'); va(`mission/${id}`, `mission/${id}`); va(`mission/${der}`, 'carte'); va('mission/99', 'carte'); va('n\'importe/quoi', 'carte'); va('diplome', 'carte'); va(`mission/${id}/recompense`, 'carte');
+      va(`mission/${id}/jeu`, `mission/${id}`);
+      startMission(0); run.ex = 1; run.answers[0] = deepCopy(T[m1.exercices[0].type].correct(m1.exercices[0])); saveRun(); check(routeCourante === `mission/${id}/jeu`, 'Route de la mission en cours');
+      S = chargerEtat(JSON.stringify(S)); run = null; va(`mission/${id}/jeu`, `mission/${id}/jeu`); check(run && run.ex === 1 && run.answers[0] != null, 'Route : la mission ne reprend pas au même exercice');
+      va(`mission/${id}`, `mission/${id}`); check(!run && enCours() && enCours().ex === 1, 'Route : quitter la mission a perdu l\'étape');
+      va(`parent/mission/${id}`, `parent/mission/${id}`); check(!!app.querySelector('.porte-screen'), 'Route : la porte de la zone parent est contournée');
+      parentOuvert = true; va(`parent/mission/${id}`, `parent/mission/${id}`); check(!!app.querySelector('.travail-screen'), 'Route : relecture d\'une mission'); va('parent', 'parent'); parentOuvert = false;
+      const h = 36e5, dep = (r, age, adr) => routeDepart(adr || null, r && { r, t: 0 }, age);
+      check([dep(null, 0), dep('entrainement/bilan', h / 2), dep('entrainement/bilan', 2 * h), dep(`mission/${id}/jeu`, 2 * h), dep('parent', 1), dep('carte', 1, 'carnet')].join() === 'carte,entrainement/bilan,entrainement,carte,carte,carnet', 'Route de départ');
+      S = fresh(); run = null;
+    } catch (e) { check(false, 'Routes : ' + e.message); }
     if (ENTR) {
       const lireSiBesoin = () => { if (app.querySelector('[data-lire]')) lire(60000); if (app.querySelector('.question-screen')) { const q = run.m.exercices[run.ex].question; click(`[data-o="${q.opts.indexOf(q.a)}"]`); } };
       out.push(ENTR.autotest(check, { app, click, lireSiBesoin }));
@@ -1976,13 +2117,14 @@
 
   // Encouragements et compétences : deux modules du moteur, chargés avant ce fichier.
   const ENC = window.MODULE_ENCOURAGEMENTS({ TH, esc, S: () => S, audio, SFX, confetti, DEMO, montrer: params.has('feu') });
+  const ERR = window.MODULE_ERREURS ? window.MODULE_ERREURS({ TH, esc, rich, plural, dateCourte, parseNum, compute }) : null;
   const CPT = window.MODULE_COMPETENCES({ D, TH, esc, pc, plural, couleur, objItem });
   if (DEMO && params.get('fetes') === 'non') S.settings.fetes = false;
   // Entraînement au quotidien : facultatif, seulement si le pack charge entrainement.js et son contenu.
   const ENTR = window.MODULE_ENTRAINEMENT ? window.MODULE_ENTRAINEMENT({
-    ENC, CPT, T, TH, KIND, SFX, AUTO, DEMO, esc, rich, plural, today, deepCopy, compute, tokenize, dateCourte, minutes, couleur, pc,
-    S: () => S, setS: x => { S = x; }, run: () => run, setRun: x => { run = x; }, fresh, chargerEtat, save, saveRun, journalLigne, compterTemps, leaveRunOk,
-    screen, toast, confetti, missionBar, startClock, boutonLecon, brancherLecons, showExercise, showMap, reprendreEcran, gradeAll, demoAnswers,
+    ENC, CPT, ERR, T, TH, KIND, SFX, AUTO, DEMO, esc, rich, plural, today, deepCopy, compute, tokenize, dateCourte, minutes, couleur, pc,
+    S: () => S, setS: x => { S = x; }, sens, run: () => run, setRun: x => { run = x; }, fresh, chargerEtat, save, saveRun, journalLigne, compterTemps, leaveRunOk,
+    route, screen, toast, confetti, missionBar, startClock, boutonLecon, brancherLecons, showExercise, showMap, reprendreEcran, gradeAll, demoAnswers,
     ouvrirParent: () => { parentOuvert = true; showParent(); }
   }) : null;
 
@@ -1991,5 +2133,5 @@
   if (!DEMO && navigator.storage && navigator.storage.persist) { try { navigator.storage.persist().catch(() => {}); } catch (e) { /* rien */ } }
   if (params.has('autotest')) autotest();
   else if (params.has('demo')) demo(params.get('demo'));
-  else showMap();
+  else demarrer();
 })();

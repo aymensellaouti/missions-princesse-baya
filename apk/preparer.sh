@@ -9,8 +9,11 @@ source apk/app.env
 VERSION_CODE="${VERSION_CODE:-1}"
 B=build-android
 rm -rf "$B"; mkdir -p "$B/www/icones" "$B/assets"
-cp index.html style.css theme.css missions.js encouragements.js competences.js jeu.js manifest.webmanifest "$B/www/"
+cp index.html style.css theme.css missions.js encouragements.js competences.js erreurs.js jeu.js manifest.webmanifest "$B/www/"
 if [ -f entrainement.js ]; then cp entrainement.js trimestre*.js "$B/www/"; fi
+cp -r polices "$B/www/"
+# Version affichée dans la zone parent : celle du site, plus le numéro de l'application.
+{ cat version.js; echo "window.VERSION_JEU.apk = '1.0.$VERSION_CODE';"; } > "$B/www/version.js"
 cp icones/icone-192.png icones/icone-512.png "$B/www/icones/"
 if [ -d lecons ]; then cp -r lecons "$B/www/"; fi
 # Pas de service worker dans l'APK : les fichiers sont déjà sur l'appareil, et un cache

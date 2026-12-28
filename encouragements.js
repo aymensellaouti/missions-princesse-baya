@@ -78,8 +78,8 @@ window.MODULE_ENCOURAGEMENTS = function (J) {
     <div class="fete-t"><div class="fete-titre">${esc(titre)}</div>${lignes.filter(Boolean).map(l => `<p>${l}</p>`).join('')}</div></div>`;
   function jouer(genre) {
     if (!actif()) return;
-    if (genre === 'trophee') { J.SFX.unlock(); applaudir(); feu(6); }
-    else if (genre === 'bravo') { J.SFX.unlock(); applaudir(); feu(4); }
+    if (genre === 'trophee') { applaudir(); feu(6); }
+    else if (genre === 'bravo') { applaudir(); feu(4); }
     else if (genre === 'bien') { J.SFX.star(); J.confetti(70); }
     else J.SFX.pouce();
   }

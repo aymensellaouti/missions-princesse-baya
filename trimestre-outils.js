@@ -72,5 +72,10 @@
     anglais: n => ({ id: 'anglais', nom: 'Anglais', kind: 'en', notions: n })
   };
 
-  window.OUTILS_TRIMESTRE = { c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
+  // Erreurs d'enfant annoncées par une question (moteur-missions/erreurs.js) : err(bonne réponse, ['identifiant', ...réponses]).
+  const err = (a, ...L) => { const e = {}; L.forEach(([id, ...v]) => v.forEach(x => { if (String(x) !== String(a) && !(typeof x === 'number' && (x < 0 || x > 9999)) && !e[x]) e[x] = id; })); return e; };
+  // Produit n × v dit avec des mots : additionner au lieu de multiplier, compter un groupe de trop ou de moins.
+  const errProduit = (n, v) => err(n * v, ['sens-plus', n + v], [{ id: 'mul-table', x: n, y: v }, (n - 1) * v, (n + 1) * v, n * (v - 1), n * (v + 1)]);
+
+  window.OUTILS_TRIMESTRE = { err, errProduit, c, range, svg, horloge, polygone, angle, G, F, QUOI, eq, serie, produit, autres, achat, VF, uniq, suj, conj, hom, parmi, ecrire, trier, ajouter, MAT };
 })();

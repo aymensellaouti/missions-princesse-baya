@@ -25,6 +25,7 @@
 <main id="app"><p class="center muted">Chargement du royaume…</p></main>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <noscript><p class="center">Ce jeu a besoin de JavaScript pour fonctionner.</p></noscript>
+<script src="version.js"></script>
 <script src="missions.js"></script>
 <script src="encouragements.js"></script>
 <script src="competences.js"></script>
@@ -43,7 +44,16 @@
 <script>
   // Hors ligne : le service worker garde le jeu en cache (seulement servi en http/https, jamais en démo).
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&](demo|autotest)\b/.test(location.search)) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* jeu utilisable sans cache */ }); });
+    // Une nouvelle version installée pendant que le jeu est ouvert : jeu.js propose de recharger (pas au tout premier lancement).
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () { window.MAJ_PRETE = true; window.dispatchEvent(new Event('maj-prete')); });
+    }
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        // La tablette garde le jeu ouvert plusieurs jours : on cherche une nouvelle version à chaque retour.
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () { /* hors ligne */ }); });
+      }).catch(function () { /* jeu utilisable sans cache */ });
+    });
   }
 </script>
 </body>
