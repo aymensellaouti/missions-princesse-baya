@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الحيوانات وغذاؤها</title>
+<style>
+@font-face{font-family:"Noto Naskh Arabic";src:url("../../polices/noto-naskh-arabic-400.woff2") format("woff2");font-weight:400 500}@font-face{font-family:"Noto Naskh Arabic";src:url("../../polices/noto-naskh-arabic-700.woff2") format("woff2");font-weight:600 900}
+ body.jeu header{padding:0 58px}
+ *{box-sizing:border-box} body{margin:0;font-family:"Noto Naskh Arabic","Segoe UI",sans-serif;background:#f3f6fb;color:#1f2a44;min-height:100vh;display:flex;justify-content:center}
+ main{width:min(760px,100%);padding:16px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+ header{display:flex;align-items:center;justify-content:space-between;gap:10px} #son{font-size:1rem;padding:8px 14px;white-space:nowrap}
+ h1{font-size:1.3rem;margin:0} #barre{height:8px;background:#dbe3f0;border-radius:8px;overflow:hidden} #barre i{display:block;height:100%;background:#2e7d5b;transition:width .4s}
+ #scene{flex:1;background:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;box-shadow:0 4px 18px #1f2a4418}
+ #dire{font-size:1.4rem;line-height:1.9;text-align:center;margin:0;min-height:3.8em}
+ @media (max-height:860px){main{gap:8px;padding:10px} #scene{padding:12px;gap:10px} .image{font-size:3rem!important} .tri div{min-height:120px!important}}
+ .image{font-size:4rem} .voir{font-size:2.2rem;font-weight:700;text-align:center;line-height:1.8}
+ .neuf{animation:entre .5s ease} @keyframes entre{from{opacity:0;transform:translateY(14px)}}
+ table{border-collapse:collapse;direction:ltr;font-size:2.2rem} td,th{width:3.2rem;text-align:center;padding:2px 4px} th{font-size:.95rem;color:#5b6576}
+ tr.ret td{font-size:1.2rem;color:#d64545;height:1.8rem} tr.res td{border-top:3px solid #1f2a44;color:#2e7d5b;font-weight:700} td.ici{background:#fff3c4}
+ .cartes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center} .carte{border:2px solid #dbe3f0;border-radius:14px;padding:8px 18px;font-size:2rem;text-align:center} .carte b{color:#d64545} .carte small{display:block;font-size:1rem;color:#5b6576}
+ .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%} .tri div{background:#f3f6fb;border-radius:12px;padding:8px;text-align:center;min-height:170px} .tri h2{margin:0 0 6px;font-size:1.2rem} .tri p{margin:4px 0;font-size:1.2rem}
+ ol{font-size:1.3rem;line-height:2;margin:0}
+ button{font:inherit;font-size:1.25rem;border:0;border-radius:14px;padding:12px 24px;cursor:pointer;background:#2b5fd9;color:#fff} button.gris{background:#dbe3f0;color:#1f2a44} button:disabled{opacity:.35}
+ .choix{display:flex;flex-direction:column;gap:10px;width:100%} .choix button{background:#eef2fb;color:#1f2a44} .choix button.ok{background:#cdeedc} .choix button.non{background:#fde7c7}
+ #msg{font-size:1.25rem;min-height:2em;text-align:center;margin:0} nav{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+ /* Le fennec a sa place entre les deux boutons : il ne couvre jamais un texte. Sans lui, la place disparaît. */
+ #compagnon{width:140px;height:clamp(84px,16vh,200px);pointer-events:none} #compagnon[hidden]{display:none} #compagnon canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<main>
+ <header><h1 id="titre"></h1><button id="son" class="gris" type="button"></button></header>
+ <div id="barre"><i></i></div>
+ <section id="scene"></section>
+ <nav><button id="avant" class="gris">السّابق</button><div id="compagnon" aria-hidden="true" hidden></div><button id="apres">التّالي</button></nav>
+</main>
+<script>
+const L = {"id":"eveil-regimes","matiere":"éveil","titre":"الحيوانات وغذاؤها","competence":"أصنّف الحيوانات حسب غذائها","sources":["كتاب الإيقاظ العلمي، السنة 3، ص 35","بطاقة اللعبة e1-regimes"],"scenes":[{"dessin":"histoire","image":"👋","etapes":[{"dire":"أهلا بك! سنزور اليوم الحيوانات ونعرف ماذا تأكل.","voir":"الحيوانات وغذاؤها"},{"dire":"في هذا الدّرس، سنتعلّم كيف نصنّف الحيوانات حسب غذائها.","voir":"الحيوانات وغذاؤها"}]},{"dessin":"histoire","image":"🧺","etapes":[{"dire":"حارس حديقة الحيوانات يحضّر الأكل للحيوانات : عشبا، ولحما، وحبوبا، وديدانا.","voir":"🌿  🥩  🌾  🪱"},{"dire":"ماذا يعطي الحارس للخروف؟ وماذا يعطي للنّمر؟ وماذا يعطي للدّجاجة؟","voir":"🐑  🐅  🐔"}]},{"dessin":"tri","colonnes":["عاشب","لاحم","كالش"],"etapes":[{"dire":"الخروف يأكل النّباتات فقط. نقول إنّه عاشب.","ajoute":[["🐑","الخروف",0]]},{"dire":"والزّرافة أيضا عاشبة : تأكل أوراق الأشجار.","ajoute":[["🦒","الزّرافة",0]]},{"dire":"النّمر يأكل الحيوانات فقط. نقول إنّه لاحم. له أنياب حادّة.","ajoute":[["🐅","النّمر",1]]},{"dire":"والنّسر لاحم أيضا : له منقار معقوف ومخالب حادّة.","ajoute":[["🦅","النّسر",1]]},{"dire":"والضّفدعة لاحمة أيضا : تأكل الحشرات، والحشرات حيوانات صغيرة.","ajoute":[["🐸","الضّفدعة",1]]},{"dire":"الدّجاجة تأكل الحبوب والدّيدان : نباتات وحيوانات. نقول إنّها كالشة.","ajoute":[["🐔","الدّجاجة",2]]},{"dire":"والإنسان أيضا كالش : يأكل الخضر والغلال، ويأكل اللّحم.","ajoute":[["🧒","الإنسان",2]]}]},{"dessin":"question","q":"الدّبّ يأكل الغلال والسّمك. هو حيوان :","choix":[{"t":"كالش","juste":true,"msg":"أحسنت! يأكل النّباتات والحيوانات."},{"t":"عاشب","msg":"العاشب يأكل النّباتات فقط، والدّبّ يأكل السّمك أيضا."},{"t":"لاحم","msg":"اللّاحم يأكل الحيوانات فقط، لكنّ الدّبّ يأكل الغلال أيضا."}]},{"dessin":"question","q":"الأرنب يأكل العشب والجزر. هو حيوان :","choix":[{"t":"عاشب","juste":true,"msg":"رائع! العشب والجزر نباتات، إذن الأرنب عاشب."},{"t":"لاحم","msg":"اللّاحم يأكل الحيوانات فقط، والأرنب يأكل النّباتات."},{"t":"كالش","msg":"الكالش يأكل النّباتات والحيوانات، والأرنب يأكل النّباتات فقط."}]},{"dessin":"resume","lignes":["العاشب يأكل النّباتات فقط.","اللّاحم يأكل الحيوانات فقط : لحما أو سمكا أو حشرات.","الكالش يأكل النّباتات والحيوانات."],"etapes":[{"dire":"نتذكّر : العاشب يأكل النّباتات فقط."},{"dire":"اللّاحم يأكل الحيوانات فقط : لحما أو سمكا أو حشرات."},{"dire":"والكالش يأكل النّباتات والحيوانات."}]},{"dessin":"histoire","image":"🧺","etapes":[{"dire":"إذن يعطي الحارس العشب للخروف لأنّه عاشب، واللّحم للنّمر لأنّه لاحم، والحبوب والدّيدان للدّجاجة لأنّها كالشة. أحسنت!","voir":"🐑 🌿   🐅 🥩   🐔 🌾🪱"}]}]};
+const VOIX = {"أهلا بك! سنزور اليوم الحيوانات ونعرف ماذا تأكل.":"voix/b39340af7e08.mp3","في هذا الدّرس، سنتعلّم كيف نصنّف الحيوانات حسب غذائها.":"voix/076f42c188c1.mp3","حارس حديقة الحيوانات يحضّر الأكل للحيوانات : عشبا، ولحما، وحبوبا، وديدانا.":"voix/500e3fe22418.mp3","ماذا يعطي الحارس للخروف؟ وماذا يعطي للنّمر؟ وماذا يعطي للدّجاجة؟":"voix/9759637e6ab9.mp3","الخروف يأكل النّباتات فقط. نقول إنّه عاشب.":"voix/41eeb0c74f67.mp3","والزّرافة أيضا عاشبة : تأكل أوراق الأشجار.":"voix/60e4e6b81729.mp3","النّمر يأكل الحيوانات فقط. نقول إنّه لاحم. له أنياب حادّة.":"voix/b7d5eabf1dd5.mp3","والنّسر لاحم أيضا : له منقار معقوف ومخالب حادّة.":"voix/38c784d2ef5e.mp3","والضّفدعة لاحمة أيضا : تأكل الحشرات، والحشرات حيوانات صغيرة.":"voix/4e8f97fa65a5.mp3","الدّجاجة تأكل الحبوب والدّيدان : نباتات وحيوانات. نقول إنّها كالشة.":"voix/0d51e43c9d10.mp3","والإنسان أيضا كالش : يأكل الخضر والغلال، ويأكل اللّحم.":"voix/afdab3ef527d.mp3","الدّبّ يأكل الغلال والسّمك. هو حيوان :":"voix/583f9c1725d7.mp3","أحسنت! يأكل النّباتات والحيوانات.":"voix/4818825b9293.mp3","العاشب يأكل النّباتات فقط، والدّبّ يأكل السّمك أيضا.":"voix/a323cadfe1a4.mp3","اللّاحم يأكل الحيوانات فقط، لكنّ الدّبّ يأكل الغلال أيضا.":"voix/b5e7b06e2af5.mp3","الأرنب يأكل العشب والجزر. هو حيوان :":"voix/d5947ec35c27.mp3","رائع! العشب والجزر نباتات، إذن الأرنب عاشب.":"voix/3319b75ad9c3.mp3","اللّاحم يأكل الحيوانات فقط، والأرنب يأكل النّباتات.":"voix/8b96bc2fc08a.mp3","الكالش يأكل النّباتات والحيوانات، والأرنب يأكل النّباتات فقط.":"voix/b52c66e1eda5.mp3","نتذكّر : العاشب يأكل النّباتات فقط.":"voix/4d3df1eddae1.mp3","اللّاحم يأكل الحيوانات فقط : لحما أو سمكا أو حشرات.":"voix/40f61493dd13.mp3","والكالش يأكل النّباتات والحيوانات.":"voix/9baf2ef20634.mp3","إذن يعطي الحارس العشب للخروف لأنّه عاشب، واللّحم للنّمر لأنّه لاحم، والحبوب والدّيدان للدّجاجة لأنّها كالشة. أحسنت!":"voix/24f78c566119.mp3"};   // texte affiché → son
+// Une « vue » par étape : l'enfant avance au doigt. Le texte « dire » est celui qu'une voix lira plus tard.
+const vues = L.scenes.flatMap(s => (s.etapes || [null]).map((e, k) => ({ s, e, k })));
+const $ = id => document.getElementById(id), scene = $('scene');
+let i = 0; const reussies = new Set(), aidees = new Set();
+// Un calcul se lit de gauche à droite, même au milieu d'une phrase arabe : sans isolation il s'affiche à l'envers.
+const iso = t => String(t).replace(/\d+(?:\s*[+\-−×=]\s*\d+)+(?:\s*=\s*؟)?/g, m => `\u2066${m}\u2069`);
+const el = (nom, classe, texte) => { const x = document.createElement(nom); if (classe) x.className = classe; if (texte !== undefined) x.textContent = iso(texte); return x; };
+const jusquA = (s, k) => s.etapes.slice(0, k + 1);
+const DESSINS = {
+  histoire: ({ s, e }) => [el('div', 'image', s.image), el('div', 'voir neuf', e.voir)],
+  addition({ s, e }) {
+    const t = el('table'), n = 4, ch = x => String(x).padStart(n, ' ').split(''), a = ch(s.a), b = ch(s.b), r = [], ret = Array(n).fill('');
+    let c = 0; for (let j = n - 1; j >= 0; j--) { const v = (+a[j] || 0) + (+b[j] || 0) + c; r[j] = v % 10; c = v > 9 ? 1 : 0; if (c && j > 0) ret[j - 1] = '1'; }
+    const fait = j => n - j <= e.colonnes;
+    const ligne = (cl, signe, cases, th) => { const tr = el('tr', cl); tr.append(el(th ? 'th' : 'td', '', signe)); cases.forEach((v, j) => tr.append(el(th ? 'th' : 'td', !th && n - j === e.colonnes ? 'ici' : '', v))); t.append(tr); };
+    ligne('', '', ['آلاف', 'مئات', 'عشرات', 'آحاد'], true);
+    ligne('ret', '', ret.map((v, j) => (fait(j + 1) ? v : '')));
+    ligne('', '', a); ligne('', '+', b); ligne('res', '=', r.map((v, j) => (fait(j) ? v : '')));
+    return [t];
+  },
+  mots({ s, k }) {
+    const d = el('div', 'cartes');
+    jusquA(s, k).forEach((x, n) => { const c = el('div', 'carte' + (n === k ? ' neuf' : '')), p = x.mot.lastIndexOf(x.lettre);
+      c.append(x.mot.slice(0, p), el('b', '', x.mot.slice(p, p + 1)), x.mot.slice(p + 1), el('small', '', `${x.lettre} ← ${x.forme}`)); d.append(c); });
+    return [d];
+  },
+  tri({ s, k }) {
+    const g = el('div', 'tri'), cols = s.colonnes.map(t => { const d = el('div'); d.append(el('h2', '', t)); g.append(d); return d; });
+    jusquA(s, k).forEach((x, n) => x.ajoute.forEach(([img, nom, c]) => cols[c].append(el('p', n === k ? 'neuf' : '', `${img} ${nom}`))));
+    return [g];
+  },
+  resume({ s, k }) { const o = el('ol'); s.lignes.slice(0, k + 1).forEach((t, n) => o.append(el('li', n === k ? 'neuf' : '', t))); return [o]; },
+  question({ s }) {
+    const q = el('p', '', s.q), d = el('div', 'choix'), msg = el('p'); q.id = 'dire'; msg.id = 'msg';
+    // Ordre stable mais mélangé : la bonne réponse n'est pas toujours la première.
+    s.choix.map((c, n) => [(n * 5 + s.q.length) % s.choix.length, c]).sort((a, b) => a[0] - b[0]).forEach(([, c]) => {
+      const b = el('button', '', c.t);
+      b.onclick = () => {
+        dire(c.msg); geste(c.juste ? 'joie' : 'pouce'); b.className = c.juste ? 'ok' : 'non'; msg.textContent = (c.juste ? '🎉 ' : '👍 ') + c.msg;
+        if (c.juste) { reussies.add(s); d.querySelectorAll('button').forEach(x => (x.disabled = x !== b)); $('apres').disabled = false; } else aidees.add(s);
+      };
+      d.append(b);
+    });
+    return [q, d, msg];
+  },
+};
+// La voix : le parent ou l'enfant la coupe ou la remet, le choix est gardé sur l'appareil.
+let voix = localStorage.getItem('lecon-voix') !== 'non';
+const audio = new Audio();
+function dire(texte) { audio.pause(); if (voix && VOIX[texte]) { audio.src = VOIX[texte]; audio.play().catch(() => {}); } }   // avant le premier toucher, le navigateur refuse : sans conséquence
+// Le fennec (personnage-3d/) : il salue, parle avec la voix, encourage et félicite. S'il manque, la leçon est la même sans lui.
+// Adresse : ?perso=agent|princesse|0 choisit sa tenue ou le retire, &calme=1 le garde immobile.
+const reglages = new URLSearchParams(location.search), tenue = reglages.get('perso') || 'agent';
+let perso = null;
+const geste = nom => { if (perso) { perso.regarder(); perso.geste(nom); } };
+audio.onplaying = () => { if (perso) perso.parler(true); };
+audio.onpause = audio.onended = () => { if (perso) perso.parler(null); };
+if (tenue !== '0') {
+  const s = document.createElement('script'); s.src = '../../personnage-3d.js';
+  s.onload = () => {
+    const hote = $('compagnon'), p = window.Personnage3D ? Personnage3D.creer({ tenue }) : null; if (!p) return;
+    hote.hidden = false;
+    if (!p.installer(hote, { cadre: 'entier', calme: reglages.has('calme') || matchMedia('(prefers-reduced-motion: reduce)').matches })) { hote.hidden = true; return; }
+    perso = p; geste('salut'); if (!audio.paused) perso.parler(true);
+  };
+  document.head.append(s);
+}
+const boutonSon = () => { $('son').textContent = voix ? '🔊 الصّوت يعمل' : '🔇 بلا صوت'; $('son').setAttribute('aria-pressed', voix); $('son').hidden = !Object.keys(VOIX).length; };
+$('son').onclick = () => { voix = !voix; localStorage.setItem('lecon-voix', voix ? 'oui' : 'non'); boutonSon(); dire(vues[i].s.dessin === 'question' ? vues[i].s.q : vues[i].e.dire); };
+boutonSon();
+// Dans le jeu : à la dernière vue, la leçon est annoncée suivie, avec le nombre de questions réussies sans aide.
+const dansJeu = parent !== window; let annoncee = false;
+if (dansJeu) document.body.classList.add('jeu');
+function annoncer() {
+  if (!dansJeu || annoncee || i !== vues.length - 1) return;
+  annoncee = true;
+  parent.postMessage({ lecon: L.id, fini: true, juste: [...reussies].filter(s => !aidees.has(s)).length, sur: L.scenes.filter(s => s.dessin === 'question').length }, '*');
+}
+function montrer() {
+  const v = vues[i], question = v.s.dessin === 'question';
+  scene.replaceChildren(...DESSINS[v.s.dessin](v));
+  if (!question) { const p = el('p', 'neuf', v.e.dire); p.id = 'dire'; scene.append(p); }
+  if (i === vues.length - 1) scene.append(el('p', 'voir', `⭐ ${L.competence}${aidees.size ? ' (بمساعدة، وهذا جيّد 👍)' : ''}`));
+  $('barre').firstChild.style.width = `${((i + 1) / vues.length) * 100}%`;
+  $('avant').disabled = i === 0;
+  $('apres').textContent = i === vues.length - 1 ? 'أعيد الدّرس' : 'التّالي';
+  $('apres').disabled = question && !reussies.has(v.s);
+  dire(question ? v.s.q : v.e.dire);
+  annoncer();
+  if (i === vues.length - 1) geste('applaudir');
+}
+$('titre').textContent = L.titre;
+$('avant').onclick = () => { i--; montrer(); };
+$('apres').onclick = () => { if (i === vues.length - 1) { i = 0; annoncee = false; reussies.clear(); aidees.clear(); } else i++; montrer(); };
+montrer();
+</script>
+</body>
+</html>

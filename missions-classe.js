@@ -506,7 +506,10 @@
 
   // Leçons animées (lecons-animees/), ouvertes par le champ « lecon » d'un exercice.
   const LECONS = {
-    soustraction: { titre: 'أطرح بالزّيادة', bouton: 'شاهد الدّرس', page: 'lecons/soustraction/ch01/index.html', obj: 1 }
+    soustraction: { titre: 'أطرح بالزّيادة', bouton: 'شاهد الدّرس', page: 'lecons/soustraction/ch01/index.html', obj: 1, kind: 'maths' },
+    'maths-addition': { titre: 'الجمع بالاحتفاظ', bouton: 'شاهد الدّرس', page: 'lecons/maths-addition/index.html', obj: 8, kind: 'maths' },
+    'arabe-marbuta': { titre: 'التّاء المربوطة : ة أو ـة', bouton: 'شاهد الدّرس', page: 'lecons/arabe-marbuta/index.html', kind: 'ar' },
+    'eveil-regimes': { titre: 'الحيوانات وغذاؤها', bouton: 'شاهد الدّرس', page: 'lecons/eveil-regimes/index.html', kind: 'ev' }
   };
 
   // Compétence travaillée [domaine, savoir-faire], affichée sur chaque exercice et utilisée par l'évaluation

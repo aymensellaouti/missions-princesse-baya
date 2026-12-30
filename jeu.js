@@ -224,6 +224,12 @@
     "Terminer la mission 🏁": "أنهي المهمّة 🏁",
     "Fin de la chasse 🔍": "أنهي البحث 🔍",
     "Appuie encore sur le bouton pour continuer quand même.": "[اضغط|اضغطي] على الزّرّ مرّة أخرى للمواصلة رغم ذلك.",
+    /* ecrans/lecons.js */
+    "🎬 Mes leçons": "🎬 دروسي",
+    "je regarde et je comprends": "أشاهد وأفهم",
+    "Mes leçons": "دروسي",
+    "Une leçon se regarde autant de fois que tu veux.": "يمكنك مشاهدة الدّرس كلّما أردت.",
+    "🎬 <b>Leçon terminée, bravo !</b>": "🎬 <b>أنهيت الدّرس، أحسنت!</b>",
     /* ecrans/lecon.js */
     "Fermer la leçon": "أغلق الدّرس",
     /* ecrans/lecture.js */
@@ -2567,9 +2573,9 @@
     petit(T("📝 <b>Bravo, c'est fait !</b> Tu as travaillé sur ton cahier jusqu'au bout."));
     jouer("bien");
   };
-  var leconFaite = () => {
+  var leconFaite = (seule) => {
     geste("joie");
-    petit(T("🎬 <b>Leçon terminée, bravo !</b> Sers-t'en tout de suite dans l'exercice."));
+    petit(seule ? T("🎬 <b>Leçon terminée, bravo !</b>") : T("🎬 <b>Leçon terminée, bravo !</b> Sers-t'en tout de suite dans l'exercice."));
     jouer("bien");
   };
   var chasseFaite = (repare, reste) => {
@@ -2914,6 +2920,7 @@
       if (e.data.fini) {
         leconFinie(id, e.data.juste, e.data.sur);
         suivie = true;
+        document.querySelectorAll(`.lecon-carte[data-lecon="${id}"]`).forEach((x) => x.classList.add("vue"));
       }
       if (e.data.fermer) fermer();
     };
@@ -2925,7 +2932,7 @@
       o.remove();
       document.body.classList.remove("lecon-ouverte");
       if (run) run.t0 += Date.now() - t0;
-      if (suivie) ENC.leconFaite();
+      if (suivie) ENC.leconFaite(!!document.querySelector(".lecons-screen"));
     };
     window.addEventListener("message", recu);
     if (!DEMO && !rouverte) {
@@ -4735,12 +4742,13 @@
     const L = TRIS.map((t) => t.trimestre);
     return enumerer(L.map((x, i) => i && /^الثّلاثيّ /.test(x) ? x.slice(10) : x).map((x, i) => i < L.length - 1 ? x.replace(/ trimestre$/, "") : x));
   };
-  var onglets = (actif4) => T`<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif4 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif4 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button></nav>`;
+  var onglets = (actif4) => T`<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif4 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif4 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button>${Object.keys(LECONS).length ? T`<button type="button" class="${actif4 === "lecons" ? "on" : ""}" data-ong="lecons">🎬 Mes leçons<small>je regarde et je comprends</small></button>` : ""}</nav>`;
   function brancherOnglets(el) {
     el.querySelectorAll("[data-ong]").forEach((b) => {
       b.onclick = (ev) => {
         ev.stopPropagation();
         if (b.dataset.ong === "map") ecrans.carte();
+        else if (b.dataset.ong === "lecons") ecrans.lecons();
         else accueilEntrainement();
       };
     });
@@ -4967,6 +4975,20 @@
     el.querySelector("[data-map]").onclick = () => ecrans.carte();
   }
   ecrans.diplome = showDiplome;
+
+  // moteur-missions/src/ecrans/lecons.js
+  function pageLecons() {
+    poserParentOuvert(false);
+    if (run) sauverEnSortant();
+    poserRun(null);
+    route("lecons");
+    const el = screen(T`${ENTR ? onglets("lecons") : ""}
+      <div class="map-head"><h1>Mes leçons</h1><p>Une leçon se regarde autant de fois que tu veux.</p></div>
+      <div class="lecons">${Object.entries(LECONS).map(([id, l]) => `<button type="button" class="card lecon-carte k-${l.kind}${S.lecons[id] ? " vue" : ""}" data-lecon="${id}"><span class="kicon">${KIND[l.kind] || "🎬"}</span><b dir="rtl" lang="ar">${esc(l.titre)}</b></button>`).join("")}</div>`, "lecons-screen");
+    if (ENTR) brancherOnglets(el);
+    brancherLecons(el);
+  }
+  ecrans.lecons = pageLecons;
 
   // moteur-missions/src/noyau/lecture.js
   var VOIX_PAR_MOT = 0.3;
@@ -5975,6 +5997,7 @@
     poserRouteCourante(null);
     if (memeRun) return reprendreEcran();
     if (ou === "carnet") return ecrans.carnet();
+    if (ou === "lecons") return ecrans.lecons();
     if (ou === "diplome" && partieFinie(0)) return ecrans.diplome();
     if (ou === "parent") return parentOuvert ? ecranParent(r) : ecrans.porteParent(r);
     if (ou === "entrainement" && ENTR) return allerEntrainement(a, b);
@@ -6277,7 +6300,7 @@
       if (ex.lecon) check(!!LECONS[ex.lecon], `M${m.id} ex${k + 1} : leçon ${ex.lecon} absente`);
     }));
     Object.keys(LECONS).forEach((id) => {
-      check(OBJ.some((o) => o.id === LECONS[id].obj), `leçon ${id} : objectif inconnu`);
+      check(!LECONS[id].obj || OBJ.some((o) => o.id === LECONS[id].obj), `leçon ${id} : objectif inconnu`);
       const f = ouvrirLecon(id);
       check(!!document.querySelector(".lecon-o iframe"), `leçon ${id} : ne s'ouvre pas`);
       f.fermer();
@@ -6286,7 +6309,8 @@
       S.lecons = {};
       leconFinie(id, 3, 5);
       leconFinie(id, 5, 5);
-      check(S.lecons[id].n === 2 && impactObjectifs().some((r) => r.extra.includes(T`${3} sur ${5}` + T(", puis ") + T`${5} sur ${5}`)), `leçon ${id} : suivi absent du bilan`);
+      check(S.lecons[id].n === 2);
+      if (LECONS[id].obj) check(impactObjectifs().some((r) => r.extra.includes(T`${3} sur ${5}` + T(", puis ") + T`${5} sur ${5}`)), `leçon ${id} : suivi absent du bilan`);
       S.lecons = avant;
     });
     try {

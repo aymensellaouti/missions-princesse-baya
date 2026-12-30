@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الجمع بالاحتفاظ</title>
+<style>
+@font-face{font-family:"Noto Naskh Arabic";src:url("../../polices/noto-naskh-arabic-400.woff2") format("woff2");font-weight:400 500}@font-face{font-family:"Noto Naskh Arabic";src:url("../../polices/noto-naskh-arabic-700.woff2") format("woff2");font-weight:600 900}
+ body.jeu header{padding:0 58px}
+ *{box-sizing:border-box} body{margin:0;font-family:"Noto Naskh Arabic","Segoe UI",sans-serif;background:#f3f6fb;color:#1f2a44;min-height:100vh;display:flex;justify-content:center}
+ main{width:min(760px,100%);padding:16px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+ header{display:flex;align-items:center;justify-content:space-between;gap:10px} #son{font-size:1rem;padding:8px 14px;white-space:nowrap}
+ h1{font-size:1.3rem;margin:0} #barre{height:8px;background:#dbe3f0;border-radius:8px;overflow:hidden} #barre i{display:block;height:100%;background:#2e7d5b;transition:width .4s}
+ #scene{flex:1;background:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;box-shadow:0 4px 18px #1f2a4418}
+ #dire{font-size:1.4rem;line-height:1.9;text-align:center;margin:0;min-height:3.8em}
+ @media (max-height:860px){main{gap:8px;padding:10px} #scene{padding:12px;gap:10px} .image{font-size:3rem!important} .tri div{min-height:120px!important}}
+ .image{font-size:4rem} .voir{font-size:2.2rem;font-weight:700;text-align:center;line-height:1.8}
+ .neuf{animation:entre .5s ease} @keyframes entre{from{opacity:0;transform:translateY(14px)}}
+ table{border-collapse:collapse;direction:ltr;font-size:2.2rem} td,th{width:3.2rem;text-align:center;padding:2px 4px} th{font-size:.95rem;color:#5b6576}
+ tr.ret td{font-size:1.2rem;color:#d64545;height:1.8rem} tr.res td{border-top:3px solid #1f2a44;color:#2e7d5b;font-weight:700} td.ici{background:#fff3c4}
+ .cartes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center} .carte{border:2px solid #dbe3f0;border-radius:14px;padding:8px 18px;font-size:2rem;text-align:center} .carte b{color:#d64545} .carte small{display:block;font-size:1rem;color:#5b6576}
+ .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%} .tri div{background:#f3f6fb;border-radius:12px;padding:8px;text-align:center;min-height:170px} .tri h2{margin:0 0 6px;font-size:1.2rem} .tri p{margin:4px 0;font-size:1.2rem}
+ ol{font-size:1.3rem;line-height:2;margin:0}
+ button{font:inherit;font-size:1.25rem;border:0;border-radius:14px;padding:12px 24px;cursor:pointer;background:#2b5fd9;color:#fff} button.gris{background:#dbe3f0;color:#1f2a44} button:disabled{opacity:.35}
+ .choix{display:flex;flex-direction:column;gap:10px;width:100%} .choix button{background:#eef2fb;color:#1f2a44} .choix button.ok{background:#cdeedc} .choix button.non{background:#fde7c7}
+ #msg{font-size:1.25rem;min-height:2em;text-align:center;margin:0} nav{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+ /* Le fennec a sa place entre les deux boutons : il ne couvre jamais un texte. Sans lui, la place disparaît. */
+ #compagnon{width:140px;height:clamp(84px,16vh,200px);pointer-events:none} #compagnon[hidden]{display:none} #compagnon canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<main>
+ <header><h1 id="titre"></h1><button id="son" class="gris" type="button"></button></header>
+ <div id="barre"><i></i></div>
+ <section id="scene"></section>
+ <nav><button id="avant" class="gris">السّابق</button><div id="compagnon" aria-hidden="true" hidden></div><button id="apres">التّالي</button></nav>
+</main>
+<script>
+const L = {"id":"maths-addition","matiere":"maths","titre":"الجمع بالاحتفاظ","competence":"أجمع عددين بالاحتفاظ","sources":["كتاب الرياضيات، السنة 3، ص 15","بطاقة اللعبة m1-addition"],"scenes":[{"dessin":"histoire","image":"👋","etapes":[{"dire":"أهلا بك! أنا سعيد لأنّنا سنتعلّم معًا.","voir":"الجمع بالاحتفاظ"},{"dire":"في هذا الدّرس، سنتعلّم كيف نجمع عددين كبيرين دون أن ننسى الاحتفاظ.","voir":"الجمع بالاحتفاظ"}]},{"dessin":"histoire","image":"🦒","etapes":[{"dire":"يوم السّبت، زار حديقة الحيوانات 2547 زائرا.","voir":"السّبت : 2547"},{"dire":"ويوم الأحد، زارها 1385 زائرا. كم زائرا زار الحديقة في اليومين؟","voir":"السّبت : 2547 ، الأحد : 1385"},{"dire":"نريد العدد كلّه، إذن نجمع. هيّا نضع العمليّة عموديّا.","voir":"2547 + 1385"}]},{"dessin":"addition","a":2547,"b":1385,"etapes":[{"dire":"أضع الآحاد تحت الآحاد، والعشرات تحت العشرات، والمئات تحت المئات، والآلاف تحت الآلاف.","colonnes":0},{"dire":"أبدأ من اليمين. الآحاد : 7 زائد 5 يساوي 12، أي عشرة واحدة ووحدتان. أكتب 2 وأحتفظ بـ1 في منزلة العشرات.","colonnes":1},{"dire":"العشرات : 4 زائد 8 يساوي 12، وأزيد الاحتفاظ 1 فيصبح 13. أكتب 3 وأحتفظ بـ1.","colonnes":2},{"dire":"المئات : 5 زائد 3 يساوي 8، وأزيد الاحتفاظ 1 فيصبح 9. أكتب 9. ليس هناك احتفاظ هذه المرّة.","colonnes":3},{"dire":"الآلاف : 2 زائد 1 يساوي 3. أكتب 3. النّتيجة 3932.","colonnes":4}]},{"dessin":"question","q":"نحسب العمليّة التّالية : 1476 + 2358. ماذا أفعل بعد أن أحسب 6 زائد 8 يساوي 14؟","choix":[{"t":"أكتب 4 وأحتفظ بـ1","juste":true,"msg":"أحسنت! 14 هي عشرة واحدة و4 آحاد."},{"t":"أكتب 14 في منزلة الآحاد","msg":"في كلّ منزلة رقم واحد فقط. 14 هي عشرة و4 آحاد : أين تذهب العشرة؟"},{"t":"أكتب 1 وأحتفظ بـ4","msg":"انتبه : الآحاد هي 4، وهي التي أكتبها هنا."}]},{"dessin":"question","q":"3658 + 2764 = ؟","choix":[{"t":"6422","juste":true,"msg":"رائع! لم تنس أيّ احتفاظ."},{"t":"5312","msg":"يبدو أنّ الاحتفاظ ضاع. كلّما وجدت 10 أو أكثر، أضف 1 إلى المنزلة الموالية."},{"t":"6412","msg":"راجع العشرات : 5 زائد 6 ثمّ لا تنس الاحتفاظ القادم من الآحاد."}]},{"dessin":"resume","lignes":["أضع كلّ منزلة تحت مثلها.","أبدأ من اليمين.","إذا وجدت 10 أو أكثر، أكتب رقم آحاد المجموع وأحتفظ بـ1 للمنزلة الموالية.","أضيف الاحتفاظ دائمًا، ثمّ أراجع."],"etapes":[{"dire":"نتذكّر : كلّ منزلة تحت مثلها."},{"dire":"نبدأ من اليمين."},{"dire":"10 أو أكثر؟ أكتب رقم آحاد المجموع وأحتفظ بـ1 للمنزلة الموالية."},{"dire":"ولا أنسى الاحتفاظ، ثمّ أراجع."}]},{"dessin":"histoire","image":"🦒","etapes":[{"dire":"والآن نعرف الجواب : زار الحديقة 3932 زائرا في اليومين. أحسنت!","voir":"2547 + 1385 = 3932"}]}]};
+const VOIX = {"أهلا بك! أنا سعيد لأنّنا سنتعلّم معًا.":"voix/6b950d5e48c9.mp3","في هذا الدّرس، سنتعلّم كيف نجمع عددين كبيرين دون أن ننسى الاحتفاظ.":"voix/d814efb050ab.mp3","يوم السّبت، زار حديقة الحيوانات 2547 زائرا.":"voix/3fa893539f69.mp3","ويوم الأحد، زارها 1385 زائرا. كم زائرا زار الحديقة في اليومين؟":"voix/766fc834cb51.mp3","نريد العدد كلّه، إذن نجمع. هيّا نضع العمليّة عموديّا.":"voix/1bb5b230d771.mp3","أضع الآحاد تحت الآحاد، والعشرات تحت العشرات، والمئات تحت المئات، والآلاف تحت الآلاف.":"voix/2166a6089756.mp3","أبدأ من اليمين. الآحاد : 7 زائد 5 يساوي 12، أي عشرة واحدة ووحدتان. أكتب 2 وأحتفظ بـ1 في منزلة العشرات.":"voix/4887035430ae.mp3","العشرات : 4 زائد 8 يساوي 12، وأزيد الاحتفاظ 1 فيصبح 13. أكتب 3 وأحتفظ بـ1.":"voix/d4bcbe25455d.mp3","المئات : 5 زائد 3 يساوي 8، وأزيد الاحتفاظ 1 فيصبح 9. أكتب 9. ليس هناك احتفاظ هذه المرّة.":"voix/5022b788a24e.mp3","الآلاف : 2 زائد 1 يساوي 3. أكتب 3. النّتيجة 3932.":"voix/a2a0ab4be3e0.mp3","نحسب العمليّة التّالية : 1476 + 2358. ماذا أفعل بعد أن أحسب 6 زائد 8 يساوي 14؟":"voix/6bce5adcca03.mp3","أحسنت! 14 هي عشرة واحدة و4 آحاد.":"voix/d381463cd901.mp3","في كلّ منزلة رقم واحد فقط. 14 هي عشرة و4 آحاد : أين تذهب العشرة؟":"voix/9a111c81bb3a.mp3","انتبه : الآحاد هي 4، وهي التي أكتبها هنا.":"voix/0fe41c4accce.mp3","3658 + 2764 = ؟":"voix/1cd047fdcede.mp3","رائع! لم تنس أيّ احتفاظ.":"voix/fbf2011a1020.mp3","يبدو أنّ الاحتفاظ ضاع. كلّما وجدت 10 أو أكثر، أضف 1 إلى المنزلة الموالية.":"voix/9b1b82ae70d3.mp3","راجع العشرات : 5 زائد 6 ثمّ لا تنس الاحتفاظ القادم من الآحاد.":"voix/2c401b767c58.mp3","نتذكّر : كلّ منزلة تحت مثلها.":"voix/813e487861dc.mp3","نبدأ من اليمين.":"voix/582f7e202bd1.mp3","10 أو أكثر؟ أكتب رقم آحاد المجموع وأحتفظ بـ1 للمنزلة الموالية.":"voix/87923593df16.mp3","ولا أنسى الاحتفاظ، ثمّ أراجع.":"voix/77197dde5580.mp3","والآن نعرف الجواب : زار الحديقة 3932 زائرا في اليومين. أحسنت!":"voix/f0f6f831aa90.mp3"};   // texte affiché → son
+// Une « vue » par étape : l'enfant avance au doigt. Le texte « dire » est celui qu'une voix lira plus tard.
+const vues = L.scenes.flatMap(s => (s.etapes || [null]).map((e, k) => ({ s, e, k })));
+const $ = id => document.getElementById(id), scene = $('scene');
+let i = 0; const reussies = new Set(), aidees = new Set();
+// Un calcul se lit de gauche à droite, même au milieu d'une phrase arabe : sans isolation il s'affiche à l'envers.
+const iso = t => String(t).replace(/\d+(?:\s*[+\-−×=]\s*\d+)+(?:\s*=\s*؟)?/g, m => `\u2066${m}\u2069`);
+const el = (nom, classe, texte) => { const x = document.createElement(nom); if (classe) x.className = classe; if (texte !== undefined) x.textContent = iso(texte); return x; };
+const jusquA = (s, k) => s.etapes.slice(0, k + 1);
+const DESSINS = {
+  histoire: ({ s, e }) => [el('div', 'image', s.image), el('div', 'voir neuf', e.voir)],
+  addition({ s, e }) {
+    const t = el('table'), n = 4, ch = x => String(x).padStart(n, ' ').split(''), a = ch(s.a), b = ch(s.b), r = [], ret = Array(n).fill('');
+    let c = 0; for (let j = n - 1; j >= 0; j--) { const v = (+a[j] || 0) + (+b[j] || 0) + c; r[j] = v % 10; c = v > 9 ? 1 : 0; if (c && j > 0) ret[j - 1] = '1'; }
+    const fait = j => n - j <= e.colonnes;
+    const ligne = (cl, signe, cases, th) => { const tr = el('tr', cl); tr.append(el(th ? 'th' : 'td', '', signe)); cases.forEach((v, j) => tr.append(el(th ? 'th' : 'td', !th && n - j === e.colonnes ? 'ici' : '', v))); t.append(tr); };
+    ligne('', '', ['آلاف', 'مئات', 'عشرات', 'آحاد'], true);
+    ligne('ret', '', ret.map((v, j) => (fait(j + 1) ? v : '')));
+    ligne('', '', a); ligne('', '+', b); ligne('res', '=', r.map((v, j) => (fait(j) ? v : '')));
+    return [t];
+  },
+  mots({ s, k }) {
+    const d = el('div', 'cartes');
+    jusquA(s, k).forEach((x, n) => { const c = el('div', 'carte' + (n === k ? ' neuf' : '')), p = x.mot.lastIndexOf(x.lettre);
+      c.append(x.mot.slice(0, p), el('b', '', x.mot.slice(p, p + 1)), x.mot.slice(p + 1), el('small', '', `${x.lettre} ← ${x.forme}`)); d.append(c); });
+    return [d];
+  },
+  tri({ s, k }) {
+    const g = el('div', 'tri'), cols = s.colonnes.map(t => { const d = el('div'); d.append(el('h2', '', t)); g.append(d); return d; });
+    jusquA(s, k).forEach((x, n) => x.ajoute.forEach(([img, nom, c]) => cols[c].append(el('p', n === k ? 'neuf' : '', `${img} ${nom}`))));
+    return [g];
+  },
+  resume({ s, k }) { const o = el('ol'); s.lignes.slice(0, k + 1).forEach((t, n) => o.append(el('li', n === k ? 'neuf' : '', t))); return [o]; },
+  question({ s }) {
+    const q = el('p', '', s.q), d = el('div', 'choix'), msg = el('p'); q.id = 'dire'; msg.id = 'msg';
+    // Ordre stable mais mélangé : la bonne réponse n'est pas toujours la première.
+    s.choix.map((c, n) => [(n * 5 + s.q.length) % s.choix.length, c]).sort((a, b) => a[0] - b[0]).forEach(([, c]) => {
+      const b = el('button', '', c.t);
+      b.onclick = () => {
+        dire(c.msg); geste(c.juste ? 'joie' : 'pouce'); b.className = c.juste ? 'ok' : 'non'; msg.textContent = (c.juste ? '🎉 ' : '👍 ') + c.msg;
+        if (c.juste) { reussies.add(s); d.querySelectorAll('button').forEach(x => (x.disabled = x !== b)); $('apres').disabled = false; } else aidees.add(s);
+      };
+      d.append(b);
+    });
+    return [q, d, msg];
+  },
+};
+// La voix : le parent ou l'enfant la coupe ou la remet, le choix est gardé sur l'appareil.
+let voix = localStorage.getItem('lecon-voix') !== 'non';
+const audio = new Audio();
+function dire(texte) { audio.pause(); if (voix && VOIX[texte]) { audio.src = VOIX[texte]; audio.play().catch(() => {}); } }   // avant le premier toucher, le navigateur refuse : sans conséquence
+// Le fennec (personnage-3d/) : il salue, parle avec la voix, encourage et félicite. S'il manque, la leçon est la même sans lui.
+// Adresse : ?perso=agent|princesse|0 choisit sa tenue ou le retire, &calme=1 le garde immobile.
+const reglages = new URLSearchParams(location.search), tenue = reglages.get('perso') || 'agent';
+let perso = null;
+const geste = nom => { if (perso) { perso.regarder(); perso.geste(nom); } };
+audio.onplaying = () => { if (perso) perso.parler(true); };
+audio.onpause = audio.onended = () => { if (perso) perso.parler(null); };
+if (tenue !== '0') {
+  const s = document.createElement('script'); s.src = '../../personnage-3d.js';
+  s.onload = () => {
+    const hote = $('compagnon'), p = window.Personnage3D ? Personnage3D.creer({ tenue }) : null; if (!p) return;
+    hote.hidden = false;
+    if (!p.installer(hote, { cadre: 'entier', calme: reglages.has('calme') || matchMedia('(prefers-reduced-motion: reduce)').matches })) { hote.hidden = true; return; }
+    perso = p; geste('salut'); if (!audio.paused) perso.parler(true);
+  };
+  document.head.append(s);
+}
+const boutonSon = () => { $('son').textContent = voix ? '🔊 الصّوت يعمل' : '🔇 بلا صوت'; $('son').setAttribute('aria-pressed', voix); $('son').hidden = !Object.keys(VOIX).length; };
+$('son').onclick = () => { voix = !voix; localStorage.setItem('lecon-voix', voix ? 'oui' : 'non'); boutonSon(); dire(vues[i].s.dessin === 'question' ? vues[i].s.q : vues[i].e.dire); };
+boutonSon();
+// Dans le jeu : à la dernière vue, la leçon est annoncée suivie, avec le nombre de questions réussies sans aide.
+const dansJeu = parent !== window; let annoncee = false;
+if (dansJeu) document.body.classList.add('jeu');
+function annoncer() {
+  if (!dansJeu || annoncee || i !== vues.length - 1) return;
+  annoncee = true;
+  parent.postMessage({ lecon: L.id, fini: true, juste: [...reussies].filter(s => !aidees.has(s)).length, sur: L.scenes.filter(s => s.dessin === 'question').length }, '*');
+}
+function montrer() {
+  const v = vues[i], question = v.s.dessin === 'question';
+  scene.replaceChildren(...DESSINS[v.s.dessin](v));
+  if (!question) { const p = el('p', 'neuf', v.e.dire); p.id = 'dire'; scene.append(p); }
+  if (i === vues.length - 1) scene.append(el('p', 'voir', `⭐ ${L.competence}${aidees.size ? ' (بمساعدة، وهذا جيّد 👍)' : ''}`));
+  $('barre').firstChild.style.width = `${((i + 1) / vues.length) * 100}%`;
+  $('avant').disabled = i === 0;
+  $('apres').textContent = i === vues.length - 1 ? 'أعيد الدّرس' : 'التّالي';
+  $('apres').disabled = question && !reussies.has(v.s);
+  dire(question ? v.s.q : v.e.dire);
+  annoncer();
+  if (i === vues.length - 1) geste('applaudir');
+}
+$('titre').textContent = L.titre;
+$('avant').onclick = () => { i--; montrer(); };
+$('apres').onclick = () => { if (i === vues.length - 1) { i = 0; annoncee = false; reussies.clear(); aidees.clear(); } else i++; montrer(); };
+montrer();
+</script>
+</body>
+</html>
