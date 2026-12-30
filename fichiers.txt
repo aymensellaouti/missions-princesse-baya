@@ -100,6 +100,7 @@ lecons/soustraction/lib/engine.css
 lecons/soustraction/lib/engine.js
 lecons/soustraction/lib/volume.css
 lecons/soustraction/lib/volume.js
+lecture/transcrire.js
 manifest.webmanifest
 missions-classe.js
 missions.js

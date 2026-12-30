@@ -22,8 +22,8 @@
   var ATTRIBUT = /((?:aria-label|title|placeholder)=")([^"]*)(")/g;
   var parle = (s) => /\p{L}/u.test(s.replace(RANG, "").replace(/<[^>]+>|&\w+;/g, ""));
   function cleDe(phrase) {
-    const [, avant, coeur, apres] = /^(\s*)([\s\S]*?)(\s*)$/.exec(phrase), rangs = [];
-    return { avant, apres, rangs, cle: coeur.replace(/\s+/g, " ").replace(RANG, (m, n) => {
+    const [, avant, coeur, apres2] = /^(\s*)([\s\S]*?)(\s*)$/.exec(phrase), rangs = [];
+    return { avant, apres: apres2, rangs, cle: coeur.replace(/\s+/g, " ").replace(RANG, (m, n) => {
       rangs.push(+n);
       return `{${rangs.length - 1}}`;
     }) };
@@ -33,7 +33,7 @@
   var forme = (n) => n === 1 ? 0 : n === 2 ? 1 : n % 100 >= 3 && n % 100 <= 10 ? 2 : 3;
   var accorder = (t, g = genre) => t.replace(/\[([^\][|]*)\|([^\][|]*)\]/g, (m, a, b) => g === "f" ? b : a);
   function traduire(phrase, valeurs) {
-    const { avant, apres, rangs, cle } = cleDe(phrase), t = dico[cle];
+    const { avant, apres: apres2, rangs, cle } = cleDe(phrase), t = dico[cle];
     if (t === void 0) {
       manquants.add(cle);
       return phrase.replace(CONTEXTE, "");
@@ -43,7 +43,7 @@
       if (!formes) return r;
       const n = parseInt(String(valeurs[rangs[k]]).replace(/<[^>]+>|\s/g, ""), 10) || 0, F = formes.split("|"), i = forme(n);
       return i < 2 ? F[i] : `${r} ${F[i]}`;
-    }) + apres;
+    }) + apres2;
   }
   function T(morceaux, ...valeurs) {
     const texte2 = typeof morceaux === "string" ? morceaux : null;
@@ -235,6 +235,9 @@
     /* ecrans/lecture.js */
     "{0} Lis-la à voix haute, doucement et en entier, avant de jouer.": "{0} [اقرأها|اقرئيها] بصوت مرتفع، بتأنٍّ وكاملةً، قبل اللّعب.",
     "🎙️ Je lis à voix haute": "🎙️ أقرأ بصوت مرتفع",
+    "⏳ Un instant…": "⏳ لحظة…",
+    "⏳ J'écoute ce que tu as lu…": "⏳ أنا أستمع إلى ما قرأت…",
+    "Bien essayé ! Relis ces mots :": "محاولة طيّبة! [أعد|أعيدي] قراءة هذه الكلمات :",
     "✅ J'ai fini de lire": "✅ أنهيت القراءة",
     "🎙️ Je relis (2e essai)": "🎙️ أعيد القراءة (المحاولة الثّانية)",
     "Jouer ➜": "ألعب ←",
@@ -276,7 +279,7 @@
     "Une mission par jour pendant les vacances, puis deux ou trois par semaine. Compter 15 à 20 minutes. Les rédactions, la dictée et la copie se font sur le cahier papier : l'écran sert aux exercices qui se corrigent seuls.": "مهمّة واحدة في اليوم أثناء العطلة، ثمّ مهمّتان أو ثلاث في الأسبوع. تدوم المهمّة من 15 إلى 20 دقيقة. الإنتاج الكتابيّ والإملاء والنّقل تُنجَز على الكرّاس : الشّاشة للتّمارين التي تُصلَح آليًّا.",
     "À la fin d'une mission, le jeu annonce seulement le nombre d'erreurs par exercice. {0} part à leur recherche (chasse aux erreurs) ; chaque erreur retrouvée {1} rapporte une étoile bonus (2 au maximum par mission, pour qu'il ne soit jamais rentable de se tromper exprès). Puis la correction complète s'affiche, avec des notes pour vous.": "في نهاية المهمّة، تذكر اللّعبة عدد الأخطاء في كلّ تمرين فقط. ثمّ [ينطلق|تنطلق] {0} للبحث عنها ؛ وكلّ خطأ [يجده وحده|تجده وحدها] يعطي نجمة إضافيّة (2 على الأكثر في كلّ مهمّة، حتّى لا يصبح الخطأ المقصود مربحًا). بعد ذلك يظهر الإصلاح كاملًا، مع ملاحظات لكم.",
     "Étoiles : 1 pour la mission terminée, 1 si 70 % est juste du premier coup, 1 si tout est réparé à la fin. Grades : {0}.": "النّجوم : 1 لإنهاء المهمّة، و1 إذا كانت 70 % من الإجابات صحيحة من المحاولة الأولى، و1 إذا أُصلح كلّ شيء في النّهاية. الرّتب : {0}.",
-    "🎙️ Lecture des consignes : avant chaque exercice, {0} lit la consigne à voix haute. Le micro mesure seulement qu'{1} parle assez longtemps pour la longueur du texte : <b>aucun son n'est enregistré ni conservé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, {2} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'{3} a compris ce qu'il faut trouver.": "🎙️ قراءة التّعليمات : قبل كلّ تمرين، [يقرأ|تقرأ] {0} التّعليمة بصوت مرتفع. الميكروفون يقيس فقط مدّة الكلام مقارنة بطول النّصّ : <b>لا يُسجَّل أيّ صوت ولا يُحفظ</b>، ولا شيء يغادر الجهاز. بعد محاولتين قصيرتين جدًّا، يُفتح التّمرين رغم ذلك، ويُسجَّل الأمر في جدول المهمّات. دون ميكروفون، [يقرأ|تقرأ] التّعليمة لشخص كبير. وفي المسائل، سؤال صغير «ما المطلوب منك؟» يتثبّت من فهم المطلوب.",
+    "🎙️ Lecture des consignes : avant chaque exercice, {0} lit la consigne à voix haute. Le micro vérifie seulement la lecture, sur l'appareil : <b>aucun son n'est conservé ni envoyé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, {1} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'{2} a compris ce qu'il faut trouver.": "🎙️ قراءة التّعليمات : قبل كلّ تمرين، [يقرأ|تقرأ] {0} التّعليمة بصوت مرتفع. الميكروفون يتثبّت من القراءة فقط، على الجهاز : <b>لا يُحفظ أيّ صوت ولا يُرسل</b>، ولا شيء يغادر الجهاز. بعد محاولتين قصيرتين جدًّا، يُفتح التّمرين رغم ذلك، ويُسجَّل الأمر في جدول المهمّات. دون ميكروفون، [يقرأ|تقرأ] التّعليمة لشخص كبير. وفي المسائل، سؤال صغير «ما المطلوب منك؟» يتثبّت من فهم المطلوب.",
     "Lecture chrono : lancez le chrono, comptez les mots lus correctement (le nombre gris en fin de ligne aide) et saisissez le score dans la zone parent de l'exercice.": "قراءة الدّقيقة : شغّلوا المؤقّت، وعُدّوا الكلمات المقروءة قراءة صحيحة (العدد الرّماديّ في آخر السّطر يساعدكم)، ثمّ اكتبوا النّتيجة في ركن الوليّ داخل التّمرين.",
     "Effacer toute la progression": "محو كلّ التّقدّم",
     "missions terminées": "مهمّات منجزة",
@@ -1497,10 +1500,10 @@
   };
   MISSIONS.forEach((m) => poserPrenom(m, S.profil));
   function traduire2(reponses, i, ancien, neuf) {
-    const avant = tableDe(ancien, MISSIONS[i]), apres = tableDe(neuf, MISSIONS[i]);
+    const avant = tableDe(ancien, MISSIONS[i]), apres2 = tableDe(neuf, MISSIONS[i]);
     const paires = /* @__PURE__ */ new Map(), voir = (x) => {
       if (typeof x === "string") [x, ...tokenize(x)].forEach((t) => {
-        const a = remplacer(t, avant), b = remplacer(t, apres);
+        const a = remplacer(t, avant), b = remplacer(t, apres2);
         if (a !== b) paires.set(a, b);
       });
       else if (x && typeof x === "object") Object.values(x).forEach(voir);
@@ -4990,11 +4993,45 @@
   }
   ecrans.lecons = pageLecons;
 
+  // moteur-missions/src/noyau/comparer-lecture.js
+  function normaliser2(mot) {
+    return mot.toLowerCase().normalize("NFC").replace(/[ً-ْٰـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/œ/g, "oe").replace(/[^\p{L}\p{N}]/gu, "");
+  }
+  var decouper = (t) => t.split(/[\s'’\-]+/).map((m) => ({ mot: m, cle: normaliser2(m) })).filter((m) => m.cle);
+  var languesDe = (texte2, anglais) => [/[\u0600-\u06FF]/.test(texte2) && "ar", /[a-zÀ-ÿ]{2}/i.test(texte2) && "fr", /[a-z]{2}/i.test(texte2) && anglais && "en"].filter(Boolean);
+  var reunir = (listes) => listes[0].map((m, i) => listes.some((l) => l[i].etat === "lu") ? { ...m, etat: "lu" } : m);
+  function relire(avant, entendu) {
+    const restants = avant.map((m, i) => ({ ...m, i })).filter((m) => m.etat === "revoir");
+    const revus = comparer(restants.map((m) => m.mot).join(" "), entendu);
+    const lus = new Set(restants.filter((m, k) => revus[k].etat === "lu").map((m) => m.i));
+    return avant.map((m, i) => lus.has(i) ? { mot: m.mot, etat: "lu" } : m);
+  }
+  function comparer(enonce, entendu) {
+    const attendus = enonce.split(/\s+/).filter(Boolean), dits = decouper(entendu).map((m) => m.cle);
+    const cles = [];
+    attendus.forEach((m, i) => decouper(m).forEach((p) => {
+      if (!/\p{N}/u.test(p.cle)) cles.push({ cle: p.cle, i });
+    }));
+    const n = cles.length, k = dits.length, L = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+    for (let a = n - 1; a >= 0; a--) for (let b = k - 1; b >= 0; b--) L[a][b] = cles[a].cle === dits[b] ? L[a + 1][b + 1] + 1 : Math.max(L[a + 1][b], L[a][b + 1]);
+    const manques = /* @__PURE__ */ new Set();
+    for (let a = 0, b = 0; a < n; ) {
+      if (b < k && cles[a].cle === dits[b]) {
+        a++;
+        b++;
+      } else if (b < k && L[a][b + 1] >= L[a + 1][b]) b++;
+      else manques.add(cles[a++].i);
+    }
+    const verifies = new Set(cles.map((c) => c.i));
+    return attendus.map((mot, i) => ({ mot, etat: !verifies.has(i) ? "libre" : manques.has(i) ? "revoir" : "lu" }));
+  }
+
   // moteur-missions/src/noyau/lecture.js
   var VOIX_PAR_MOT = 0.3;
   var VOIX_MIN = 1.5;
   var VOIX_MAX = 40;
   var ESSAIS_LECTURE = 2;
+  var SEUIL_LECTURE = 0.75;
   function lectureParts(ex) {
     const parts = [];
     if (ex.histoire) parts.push(ex.histoire);
@@ -5039,8 +5076,23 @@
           if (on) voiced += dt;
           onLevel(Math.min(1, rms / 0.12), on);
         }, 50);
-        return { stop() {
+        const morceaux = [];
+        let rec = null;
+        try {
+          rec = new MediaRecorder(stream);
+          rec.ondataavailable = (e) => morceaux.push(e.data);
+          rec.start();
+        } catch (e) {
+          rec = null;
+        }
+        return { son: null, stop() {
           clearInterval(timer);
+          if (rec && rec.state !== "inactive") {
+            this.son = new Promise((ok) => {
+              rec.onstop = () => ok(new Blob(morceaux, { type: rec.mimeType }));
+            });
+            rec.stop();
+          }
           stream.getTracks().forEach((t) => t.stop());
           try {
             ctx.close();
@@ -5053,6 +5105,74 @@
   };
   var micImpl = MIC;
   var poserMicImpl = (v) => micImpl = v;
+
+  // moteur-missions/src/services/reconnaissance.js
+  var CHARGEMENT = 1e4;
+  var CALCUL2 = 4e4;
+  var MODELES = { ar: { langue: "ar-TN", paquet: "ar" }, fr: { langue: "fr", paquet: "fr-de" }, en: { langue: "en", paquet: "en-ru-uk" } };
+  var moteur = null;
+  var panne = false;
+  var numero = 0;
+  var attentes = /* @__PURE__ */ new Map();
+  var prets = /* @__PURE__ */ new Map();
+  var reconnaissanceDispo = () => !panne && typeof Worker === "function" && /^https?:$/.test(location.protocol);
+  function demander(message, transfert) {
+    if (!moteur) {
+      moteur = new Worker("lecture/transcrire.js");
+      moteur.onmessage = (e) => {
+        const ok = attentes.get(e.data.id);
+        attentes.delete(e.data.id);
+        if (ok) ok(e.data);
+      };
+      moteur.onerror = (e) => {
+        e.preventDefault();
+        panne = true;
+        attentes.forEach((ok) => ok({ erreur: "modèle absent" }));
+        attentes.clear();
+      };
+    }
+    return new Promise((ok) => {
+      const id = ++numero;
+      attentes.set(id, ok);
+      moteur.postMessage({ id, ...message }, transfert || []);
+    });
+  }
+  var apres = (ms) => new Promise((ok) => setTimeout(() => ok(null), ms));
+  function preparer(langues) {
+    if (!reconnaissanceDispo()) return;
+    for (const l of langues) {
+      if (prets.has(l)) continue;
+      prets.set(l, demander({ paquet: MODELES[l].paquet }).then((r) => {
+        if (r.erreur) {
+          console.warn("lecture non reconnue :", r.erreur);
+          panne = true;
+        }
+        return !r.erreur;
+      }));
+    }
+  }
+  async function transcrire(son, langues, contexte) {
+    try {
+      preparer(langues);
+      const pret = await Promise.race([Promise.all(langues.map((l) => prets.get(l))), apres(CHARGEMENT)]);
+      if (!pret || !pret.every(Boolean)) return null;
+      const ctx = new AudioContext({ sampleRate: 16e3 });
+      const pcm = (await ctx.decodeAudioData(await (await son).arrayBuffer())).getChannelData(0).slice();
+      ctx.close();
+      const textes = [];
+      for (const l of langues) {
+        const copie = pcm.slice();
+        const r = await Promise.race([demander({ pcm: copie, contexte, ...MODELES[l] }, [copie.buffer]), apres(CALCUL2)]);
+        if (!r || r.erreur) throw new Error(r ? r.erreur : "trop long");
+        textes.push(r.texte);
+      }
+      return textes;
+    } catch (e) {
+      console.warn("lecture non reconnue :", e.message);
+      panne = true;
+      return null;
+    }
+  }
 
   // moteur-missions/src/ecrans/lecture.js
   var questionActive = (ex) => !!ex.question && reglage("comprehension");
@@ -5075,7 +5195,10 @@
     startClock();
     const btn = el.querySelector("[data-lire]"), msg = el.querySelector(".lire-msg"), zone = el.querySelector(".lire-zone");
     const bars = [...el.querySelectorAll(".vu span")];
-    let essais = 0, ctrl = null, etat = null, stopAuto = null;
+    let essais = 0, ctrl = null, etat = null, stopAuto = null, son = null, acquis = null;
+    const texte2 = parts.map(plain).join(" ");
+    const langues = languesDe(texte2, ex.kind === "en");
+    preparer(langues);
     const meter = (lvl, on) => bars.forEach((b, k) => {
       const h = Math.max(0.08, lvl * (0.55 + 0.45 * Math.abs(Math.sin(k * 1.7 + performance.now() / 160))));
       b.style.transform = `scaleY(${h.toFixed(2)})`;
@@ -5087,14 +5210,15 @@
         if (run && run.m === m) ecrans.exercice();
       }, statut === "ok" ? 900 : 0);
     };
-    const set = (st, texte2) => {
+    const set = (st, texte3) => {
       etat = st;
       zone.className = "lire-zone " + st;
-      msg.innerHTML = texte2 || "";
+      msg.innerHTML = texte3 || "";
       btn.disabled = false;
       if (st !== "ecoute") meter(0, false);
       btn.textContent = {
         attente: T("🎙️ Je lis à voix haute"),
+        calcul: T("⏳ Un instant…"),
         ecoute: T("✅ J'ai fini de lire"),
         echec: T("🎙️ Je relis (2e essai)"),
         force: T("Jouer ➜"),
@@ -5113,21 +5237,37 @@
       }
       if (!ctrl) return 0;
       const v = ctrl.stop();
+      son = ctrl.son;
       ctrl = null;
       return v;
     };
     cleanup.push(arreter);
-    const juger = (voiced) => {
+    const verdict = (reussi, aRelire) => {
       essais++;
-      if (voiced >= requis * 1e3) {
+      if (reussi) {
         set("ok", TH.bravoLecture);
         btn.disabled = true;
         finir("ok");
       } else if (essais < ESSAIS_LECTURE) {
-        set("echec", T("Je ne t'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute."));
+        set("echec", aRelire || T("Je ne t'ai pas bien entendu. Relis <b>toute</b> la consigne, doucement et à voix haute."));
       } else {
         set("force", T`D'accord, tu peux jouer. La prochaine fois, lis toute la consigne à voix haute : ${TH.regle1Rappel}`);
       }
+    };
+    const juger = (voiced) => {
+      const enregistre = son;
+      son = null;
+      if (!enregistre || !reconnaissanceDispo()) return verdict(voiced >= requis * 1e3);
+      set("calcul", T("⏳ J'écoute ce que tu as lu…"));
+      btn.disabled = true;
+      transcrire(enregistre, langues, texte2).then((entendus) => {
+        if (etat !== "calcul" || !document.body.contains(btn)) return;
+        if (entendus === null) return verdict(voiced >= requis * 1e3);
+        acquis = reunir(entendus.map((t) => acquis ? relire(acquis, t) : comparer(texte2, t)));
+        const lus = acquis.filter((m2) => m2.etat === "lu").length, reste = acquis.filter((m2) => m2.etat === "revoir");
+        const reussi = lus >= SEUIL_LECTURE * (lus + reste.length);
+        verdict(reussi, lus ? `${T("Bien essayé ! Relis ces mots :")} <span class="a-relire" ${sens(dir)}>${reste.map((m2) => `<mark>${esc(m2.mot)}</mark>`).join(" ")}</span>` : "");
+      });
     };
     const sansMicro = () => {
       set("sansmicro", T("Le micro n'est pas disponible. Lis la consigne à voix haute à un adulte, puis appuie sur le bouton."));
@@ -5537,7 +5677,7 @@
         <p>Une mission par jour pendant les vacances, puis deux ou trois par semaine. Compter 15 à 20 minutes. Les rédactions, la dictée et la copie se font sur le cahier papier : l'écran sert aux exercices qui se corrigent seuls.</p>
         <p>À la fin d'une mission, le jeu annonce seulement le nombre d'erreurs par exercice. ${TH.prenom} part à leur recherche (chasse aux erreurs) ; chaque erreur retrouvée ${TH.seul} rapporte une étoile bonus (2 au maximum par mission, pour qu'il ne soit jamais rentable de se tromper exprès). Puis la correction complète s'affiche, avec des notes pour vous.</p>
         <p>Étoiles : 1 pour la mission terminée, 1 si 70 % est juste du premier coup, 1 si tout est réparé à la fin. Grades : ${D.GRADES.slice(1).map((g) => `${g.min} ⭐ ${g.nom}`).join(virgule())}.</p>
-        <p>🎙️ Lecture des consignes : avant chaque exercice, ${TH.prenom} lit la consigne à voix haute. Le micro mesure seulement qu'${TH.il} parle assez longtemps pour la longueur du texte : <b>aucun son n'est enregistré ni conservé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, ${TH.il} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'${TH.il} a compris ce qu'il faut trouver.</p>
+        <p>🎙️ Lecture des consignes : avant chaque exercice, ${TH.prenom} lit la consigne à voix haute. Le micro vérifie seulement la lecture, sur l'appareil : <b>aucun son n'est conservé ni envoyé</b>, rien ne quitte l'appareil. Après deux essais trop courts, l'exercice s'ouvre quand même et c'est noté dans le tableau des missions. Sans micro, ${TH.il} lit la consigne à un adulte. Pour les problèmes, une mini-question « Qu'est-ce qu'on te demande ? » vérifie qu'${TH.il} a compris ce qu'il faut trouver.</p>
         <p>Lecture chrono : lancez le chrono, comptez les mots lus correctement (le nombre gris en fin de ligne aide) et saisissez le score dans la zone parent de l'exercice.</p></div>
       <div class="card"><button class="btn danger" data-reset="1">Effacer toute la progression</button></div>
       <p class="center muted small" data-version="1">${versionJeu()}</p>

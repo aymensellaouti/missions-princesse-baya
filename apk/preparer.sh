@@ -15,6 +15,7 @@ while IFS= read -r f; do mkdir -p "$B/www/$(dirname "$f")"; cp "$f" "$B/www/$f";
 { cat version.js; echo "window.VERSION_JEU.apk = '1.0.$VERSION_CODE';"; } > "$B/www/version.js"
 if [ -d lecons ]; then cp -r lecons "$B/www/"; fi # avec la licence du lecteur
 cp -r polices "$B/www/"
+if [ -d lecture ]; then cp -r lecture "$B/www/"; fi # reconnaissance de la lecture, avec sa licence
 # Pas de service worker dans l'APK : les fichiers sont déjà sur l'appareil, et un cache
 # en plus retarderait d'un lancement les mises à jour de l'APK.
 cp icones/icone-1024.png "$B/assets/icon-only.png"

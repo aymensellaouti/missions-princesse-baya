@@ -383,6 +383,8 @@ details.parent summary { cursor: pointer; font-weight: 600; color: #5a3a8a; min-
 .lire-msg { margin: 0; min-height: 1.5em; font-weight: 600; color: var(--navy); }
 .lire-zone.echec .lire-msg, .lire-zone.sansmicro .lire-msg { color: var(--gold-d); }
 .lire-zone.ok .lire-msg { color: var(--green-d); }
+.a-relire { display: block; line-height: 2; }
+.a-relire mark { background: #ffd9a8; border-radius: 8px; padding: 0 6px; }
 .lire-zone.ecoute .btn { background: linear-gradient(180deg, #1d7f49, var(--green-d)); box-shadow: 0 4px 0 #0f5230; animation: micPulse 1.4s ease-in-out infinite; }
 @keyframes micPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .vu { display: flex; align-items: center; gap: 4px; height: 46px; }

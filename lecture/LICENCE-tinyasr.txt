@@ -1,0 +1,5 @@
+Reconnaissance de la lecture : TinyASR.
+Bibliothèque : https://github.com/dkaraush/tinyasr (Apache License 2.0).
+Modèles : https://huggingface.co/TelegramMessenger/TinyASR (Apache License 2.0), entraînés surtout sur YODAS v3
+(ESPnet, CC BY 3.0). Détection de la parole : Silero VAD (MIT).
+Texte de la licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0
