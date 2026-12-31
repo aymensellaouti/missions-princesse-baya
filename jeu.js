@@ -1,6 +1,6 @@
 /* Moteur des jeux de missions. Fichier construit depuis moteur-missions/src : ne pas le modifier. */
 (() => {
-  // moteur-missions/src/noyau/langue.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/langue.js
   var code = "fr";
   var dico = {};
   var genre = "m";
@@ -63,7 +63,7 @@
   var virgule = (fr = ", ") => code === "ar" ? fr === ", " ? "، " : " ؛ " : fr;
   var enumerer = (L) => L.length < 2 ? L.join("") : L.slice(0, -1).join(virgule()) + (code === "ar" ? " و" : " et ") + L[L.length - 1];
 
-  // moteur-missions/src/noyau/langues/ar.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/langues/ar.js
   var ar_default = {
     /* ecrans/briefing.js */
     "Mission {0}": "المهمّة {0}",
@@ -227,6 +227,12 @@
     /* ecrans/lecons.js */
     "🎬 Mes leçons": "🎬 دروسي",
     "je regarde et je comprends": "أشاهد وأفهم",
+    "📚 Mes bandes dessinées": "📚 قصصي المصوّرة",
+    "j'apprends avec mes héros": "أتعلّم مع أبطالي",
+    "J'apprends avec mes bandes dessinées": "أتعلّم مع قصصي المصوّرة",
+    "Trouve la faute avant de toucher le carton jaune.": "أبحث عن الخطإ قبل أن ألمس البطاقة الصّفراء.",
+    "📖 Lire et jouer": "📖 أقرأ وألعب",
+    "⬇️ Télécharger le PDF": "⬇️ تحميل ملفّ PDF",
     "Mes leçons": "دروسي",
     "Une leçon se regarde autant de fois que tu veux.": "يمكنك مشاهدة الدّرس كلّما أردت.",
     "🎬 <b>Leçon terminée, bravo !</b>": "🎬 <b>أنهيت الدّرس، أحسنت!</b>",
@@ -992,14 +998,14 @@
     "🏰 Contes et déguisements": "🏰 الحكايات والتّنكّر"
   };
 
-  // moteur-missions/src/pack/config.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pack/config.js
   var params = new URLSearchParams(location.search);
   var DEMO = params.has("demo") || params.has("autotest");
   var AUTO = params.has("autotest");
   var later = (f, ms) => AUTO ? f() : setTimeout(f, ms);
   var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // moteur-missions/src/noyau/texte.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/texte.js
   var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   var fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   function rich(t) {
@@ -1038,9 +1044,10 @@
     return ex;
   }
 
-  // moteur-missions/src/pack/contenu.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pack/contenu.js
   var D = window.AGENT_DATA;
   var MISSIONS = D.MISSIONS;
+  var BD = D.BD || {};
   MISSIONS.forEach((m, i) => {
     m.num = i + 1;
     m.exercices.forEach(isolerCalculs);
@@ -1097,7 +1104,7 @@
   var OBJ = D.OBJECTIFS || [];
   var LANGUES_PACK = window.AGENT_LANGUES || {};
 
-  // moteur-missions/src/pack/notions.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pack/notions.js
   var COMPETENCES_NOTIONS = window.AGENT_COMPETENCES || {};
   var TRIS = (window.AGENT_TRIMESTRES || []).slice().sort((a, b) => a.id < b.id ? -1 : 1);
   var NOTIONS = [];
@@ -1110,7 +1117,7 @@
   var nomNotion = (n) => (COMPETENCES_NOTIONS[n.id] || [])[1] || n.titre;
   var ENTR = TRIS.length > 0;
 
-  // moteur-missions/src/noyau/parametres.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/parametres.js
   var PARAMETRES = [
     { id: "langue", groupe: "Langue de l'application", type: "choix", defaut: "fr", libelle: "🌐 Langue des menus, des boutons et de cette zone", choix: LANGUES.map(([code3, nom2]) => [code3, nom2]) },
     { id: "voix", groupe: "Avant et pendant un exercice", type: "oui-non", defaut: true, libelle: "🎙️ Lire chaque consigne à voix haute avant de jouer (micro)" },
@@ -1140,7 +1147,7 @@
     return r;
   }
 
-  // moteur-missions/src/noyau/gouts.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/gouts.js
   var GOUTS = [
     { id: "sport", nom: "⚽ Sport", mots: /football|ballon|match|gardien|équipe|stade|\bball\b|كرة|كرات|مباراة|ملعب|لاعب|يجري/i },
     { id: "animaux", nom: "🐾 Animaux", mots: /\bchats?\b|chien|oiseau|tortue|lion|poisson|cheval|lapin|\b(cat|dog|bird|fish|rabbit)s?\b|قطّ|كلب|سمك|حيوان|عصفور|سلحفاة|أرنب/i },
@@ -1155,7 +1162,7 @@
   ];
   var plait = (question, gouts2) => question.theme ? gouts2.includes(question.theme) : GOUTS.some((g) => gouts2.includes(g.id) && g.mots.test(JSON.stringify(question)));
 
-  // moteur-missions/src/noyau/personnalisation.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/personnalisation.js
   var AMIS_MAX = 8;
   var LETTRES_FR = /^\p{Script=Latin}+(?:[ -]\p{Script=Latin}+){0,2}$/u;
   var LETTRES_AR = /^[\u0621-\u064A][\u0621-\u0652]*(?: [\u0621-\u064A][\u0621-\u0652]*){0,2}$/;
@@ -1271,7 +1278,7 @@
     }) };
   }
 
-  // moteur-missions/src/etat/stockage.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/stockage.js
   var appareil = {
     lire: (cle) => {
       try {
@@ -1303,7 +1310,7 @@
     });
   }
 
-  // moteur-missions/src/etat/sauvegarde.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/sauvegarde.js
   var cran = (x) => {
     if (x && x.niv > 0) x.niv++;
   };
@@ -1351,7 +1358,7 @@
   if (DEMO && params.get("fetes") === "non") S.settings.fetes = false;
   var poserS = (v) => S = v;
 
-  // moteur-missions/src/etat/reglages.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/reglages.js
   var reglage = (id) => {
     const v = S.settings[id];
     return valide(id, v) ? v : parametre(id).defaut;
@@ -1363,7 +1370,7 @@
     return true;
   }
 
-  // moteur-missions/src/etat/langue.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/langue.js
   var MOTEUR = { ar: ar_default };
   var voulue = DEMO && params.get("langue") || reglage("langue");
   var code2 = LANGUES.some((l) => l[0] === voulue) ? voulue : "fr";
@@ -1453,7 +1460,7 @@
     b.textContent = traduireTexte(b.textContent);
   });
 
-  // moteur-missions/src/etat/profil.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/profil.js
   if (DEMO && params.has("profil")) {
     try {
       S.profil = normaliserProfil(JSON.parse(params.get("profil")));
@@ -1536,7 +1543,7 @@
   }
   var profilAffiche = () => S.profil || { prenom: { fr: (HEROS[0] || {}).fr || "", ar: (HEROS[0] || {}).ar || "" }, genre: (HEROS[0] || {}).genre || "m", amis: DES_MISSIONS.filter((r) => !r.heros).map(({ fr, ar, genre: genre2 }) => ({ fr, ar, genre: genre2 })), gouts: [] };
 
-  // moteur-missions/src/etat/courant.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/courant.js
   var cleanup = [];
   var run = null;
   var routeCourante = null;
@@ -1550,7 +1557,7 @@
   var poserCollectCourant = (v) => collectCourant = v;
   var poserParentOuvert = (v) => parentOuvert = v;
 
-  // moteur-missions/src/etat/progression.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/progression.js
   var mState = (id) => S.missions[id] || {};
   var travailDe = (id) => {
     if (!S.travail || typeof S.travail !== "object") S.travail = {};
@@ -1602,7 +1609,7 @@
   }
   var essaisDe = (m) => ((S.travail || {})[m.id] || []).filter((e) => e && e.nEx === m.exercices.length);
 
-  // moteur-missions/src/noyau/acces.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/acces.js
   var TOUT_OUVERT = { offre: "essai", contenus: ["*"], jusqua: null, verifie: null };
   var HORS_LIGNE = 30;
   var correspond = (regle, contenu) => regle === "*" || regle === contenu || regle.endsWith(":*") && contenu.startsWith(regle.slice(0, -1));
@@ -1614,7 +1621,7 @@
     return null;
   }
 
-  // moteur-missions/src/noyau/dates.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/dates.js
   function today() {
     const d = /* @__PURE__ */ new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1632,16 +1639,16 @@
     return x.toISOString().slice(0, 10);
   };
 
-  // moteur-missions/src/etat/acces.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/acces.js
   var droits = DEMO && params.has("droits") ? { ...TOUT_OUVERT, contenus: params.get("droits").split(",") } : TOUT_OUVERT;
   var poserDroits = (d) => droits = d || TOUT_OUVERT;
   var refuse = (contenu) => refus(droits, contenu, today());
   var MOT_REFUS = T("🔒 Cette partie n'est pas encore ouverte. Demande à un parent de regarder la zone parent.");
 
-  // moteur-missions/src/interface/ecrans.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/interface/ecrans.js
   var ecrans = {};
 
-  // moteur-missions/src/services/compagnon.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/services/compagnon.js
   var PATIENCE = 45e3;
   var perso = null;
   var demande = false;
@@ -1732,7 +1739,7 @@
     else perso.geste("salut");
   });
 
-  // moteur-missions/src/services/son.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/services/son.js
   var FORCE = 0.45;
   var AC = null;
   function audio() {
@@ -1807,7 +1814,7 @@
     end: () => tone([784, 659, 523, 784], 0.2, "triangle", 0.15)
   };
 
-  // moteur-missions/src/services/voix.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/services/voix.js
   var TTS = "speechSynthesis" in window;
   if (TTS) {
     try {
@@ -1843,7 +1850,7 @@
     }
   }
 
-  // moteur-missions/src/interface/page.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/interface/page.js
   var app = document.getElementById("app");
   function fleches(el) {
     if ((el.closest("[dir]") || el).dir === sensAppli()) return;
@@ -1915,7 +1922,7 @@
     if (son) son.textContent = reglage("son") ? "🔊" : "🔇";
   }
 
-  // moteur-missions/src/interface/routes.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/interface/routes.js
   var CLE_ECRAN = KEY + "-ecran";
   var RETOUR_MAX = 60 * 6e4;
   var lireEcran = () => {
@@ -1954,12 +1961,12 @@
     return maintenant - vu.t < RETOUR_MAX ? vu.r : vu.r.startsWith("entrainement") ? "entrainement" : "carte";
   }
 
-  // moteur-missions/src/noyau/calcul.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/calcul.js
   var compute = (it) => it.op === "-" ? it.a - it.b : it.op === "×" ? it.a * it.b : it.a + it.b;
   var signe = (it) => it.op === "-" ? "−" : it.op === "×" ? "×" : "+";
   var nCols = (it) => Math.max(String(it.a).length, String(it.b).length, String(compute(it)).length);
 
-  // moteur-missions/src/noyau/correction.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/correction.js
   var GRADED = (t) => t !== "reading" && t !== "paper";
   var ERR = null;
   var brancherExplications = (e) => ERR = e;
@@ -2054,7 +2061,7 @@
     }
   };
 
-  // moteur-missions/src/exercices/number.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/number.js
   var number = {
     render(ex, ans, root) {
       root.innerHTML = ex.items.map((it, i) => {
@@ -2069,7 +2076,7 @@
     empty: (ex, ans) => ans.some((v) => !v) ? T("Il manque des réponses.") : null
   };
 
-  // moteur-missions/src/exercices/choice.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/choice.js
   var choice = {
     render(ex, ans, root) {
       const st = ans ? ans.slice() : [];
@@ -2101,7 +2108,7 @@
     empty: (ex, ans) => ans.some((v) => v == null) ? T("Il manque des réponses.") : null
   };
 
-  // moteur-missions/src/exercices/text.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/text.js
   var text = {
     render(ex, ans, root) {
       root.innerHTML = ex.items.map((it, i) => {
@@ -2115,7 +2122,7 @@
     empty: (ex, ans) => ans.some((v) => !String(v).trim()) ? T("Il manque des réponses.") : null
   };
 
-  // moteur-missions/src/exercices/vertical.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/vertical.js
   function padDigits(v, n) {
     let s = String(v == null ? "" : v);
     if (s.length > n) s = s.slice(-n);
@@ -2232,7 +2239,7 @@
     }
   };
 
-  // moteur-missions/src/exercices/select.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/select.js
   var select = {
     render(ex, ans, root) {
       const st = ex.words.map((w, k) => !!(ans && ans[k]));
@@ -2249,7 +2256,7 @@
     empty: (ex, ans) => ans.some(Boolean) ? null : T("Tu n'as encore rien choisi.")
   };
 
-  // moteur-missions/src/exercices/classify.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/classify.js
   var classify = {
     render(ex, ans, root) {
       const st = ex.items.map((_, k) => ans && ans[k] != null ? ans[k] : null);
@@ -2284,7 +2291,7 @@
     empty: (ex, ans) => ans.some((v) => v == null) ? T("Il reste des étiquettes à ranger.") : null
   };
 
-  // moteur-missions/src/exercices/order.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/order.js
   var order = {
     render(ex, ans, root) {
       const st = ans ? ans.slice() : [];
@@ -2315,7 +2322,7 @@
     empty: (ex, ans) => ans.length < ex.items.length ? ex.vide || T("Range tous les escargots.") : null
   };
 
-  // moteur-missions/src/exercices/repair.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/repair.js
   var repair = {
     render(ex, ans, root) {
       const orig = ex.items.map((it) => tokenize(it.s));
@@ -2375,7 +2382,7 @@
     empty: () => null
   };
 
-  // moteur-missions/src/exercices/reading.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/reading.js
   var reading = {
     render(ex, ans, root, ctx) {
       const txt = D.TEXTES[ex.texte], mid = ctx.mission.id, [f1, f2] = seuilsLecture(ctx.mission);
@@ -2435,7 +2442,7 @@
     empty: () => null
   };
 
-  // moteur-missions/src/interface/confettis.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/interface/confettis.js
   function confetti(n) {
     if (REDUCED || DEMO) return;
     const c = document.getElementById("confetti");
@@ -2478,7 +2485,7 @@
     })(t0);
   }
 
-  // moteur-missions/src/pedagogie/encouragements.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/encouragements.js
   var actif3 = () => reglage("fetes");
   var tour = Math.floor(Math.random() * 7);
   var varier = (L) => L[tour++ % L.length];
@@ -2600,7 +2607,7 @@
   var html = (x) => bandeau(x.genre, x.titre, x.lignes);
   var ENC = { petit, exerciceFait, cahierFait, leconFaite, chasseFaite, rapport, mission, seance, html, jouer };
 
-  // moteur-missions/src/exercices/paper.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/paper.js
   var paper = {
     render(ex, ans, root) {
       const st = Object.assign({ done: false, checks: [] }, ans);
@@ -2639,11 +2646,11 @@
     empty: (ex, ans) => ans.done ? null : T("As-tu terminé sur ton cahier ? Coche « J'ai fini sur mon cahier ».")
   };
 
-  // moteur-missions/src/exercices/index.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/exercices/index.js
   var VUES = { number, choice, text, vertical, select, classify, order, repair, reading, paper };
   var TYPES = Object.fromEntries(Object.entries(VUES).map(([type, vue2]) => [type, { ...CORRECTION[type], ...vue2 }]));
 
-  // moteur-missions/src/seance/journal.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/seance/journal.js
   function journalLigne(mid) {
     if (!Array.isArray(S.journal)) S.journal = [];
     const d = today();
@@ -2662,7 +2669,7 @@
     journalLigne(run.m.id).ms += dt;
   }
 
-  // moteur-missions/src/seance/deroulement.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/seance/deroulement.js
   function reprendre() {
     const e = enCours();
     if (!e) {
@@ -2697,7 +2704,7 @@
   }
   var nomRun = (m) => m.entr ? esc(m.titre) : T`Mission ${m.num}`;
 
-  // moteur-missions/src/ecrans/briefing.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/briefing.js
   function showBriefing(i) {
     const m = MISSIONS[i], g = D.EQUIPE[m.guide], ms = mState(m.id), ec = enCours();
     if (!DEMO && reglage("unParJour") && !ms.done && !(ec && ec.idx === i) && MISSIONS.some((x) => mState(x.id).date === today() && x.id !== m.id)) {
@@ -2745,7 +2752,7 @@
   }
   ecrans.briefing = showBriefing;
 
-  // moteur-missions/src/ecrans/travail-fait.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/travail-fait.js
   function travailResume() {
     const J = S.journal || [];
     const jours = new Set(J.map((l) => l.d)).size;
@@ -2764,7 +2771,7 @@
     }).join("")}</table>`;
   }
 
-  // moteur-missions/src/etat/entrainement.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/etat/entrainement.js
   var suivi = () => {
     const e = S.entr && typeof S.entr === "object" ? S.entr : S.entr = {};
     ["n", "pri"].forEach((k) => {
@@ -2783,7 +2790,7 @@
     suivi().encours = Object.assign(c, { valides: run2.valides || {}, first: run2.first || null, firstAnswers: run2.firstAnswers || null, final: run2.final || null, elapsed: Date.now() - run2.t0 });
   }
 
-  // moteur-missions/src/seance/sauvegarde-continue.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/seance/sauvegarde-continue.js
   function leaveRunOk() {
     if (!run) return true;
     const entr = run.entr;
@@ -2857,7 +2864,7 @@
   };
   if (!DEMO) ["input", "click"].forEach((t) => app.addEventListener(t, saisie));
 
-  // moteur-missions/src/ecrans/carnet.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/carnet.js
   function fluenceChart() {
     const W = 640, H = 240, x0 = 40, y0 = 210, maxV = 130, bw = 40;
     const mission2 = MISSIONS[currentIndex()], y = (v) => y0 - v / maxV * 180;
@@ -2889,7 +2896,7 @@
   }
   ecrans.carnet = showCarnet;
 
-  // moteur-missions/src/ecrans/lecon.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/lecon.js
   var boutonLecon = (ex) => ex.lecon && LECONS[ex.lecon] ? `<div class="lecon-l"${ex.rtl ? ' dir="rtl" lang="ar"' : ""}><button type="button" class="btn small lecon" data-lecon="${ex.lecon}">🎬 ${esc(LECONS[ex.lecon].bouton)}</button></div>` : "";
   var brancherLecons = (el) => el.querySelectorAll("[data-lecon]").forEach((b) => {
     b.onclick = () => ouvrirLecon(b.dataset.lecon);
@@ -2902,7 +2909,7 @@
     save();
   }
   function ouvrirLecon(id, rouverte) {
-    const L = LECONS[id], t0 = Date.now();
+    const L = LECONS[id] || BD[id], t0 = Date.now();
     if (!L) return null;
     if (TTS) {
       try {
@@ -2953,7 +2960,7 @@
     return { o, fermer };
   }
 
-  // moteur-missions/src/noyau/adaptation.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/adaptation.js
   var SEUIL = 80;
   var BAS = 50;
   var triDate = (d) => {
@@ -3016,7 +3023,7 @@
     return p < BAS && ok2 < tot && niv !== DEFI ? "cours" : "encore";
   };
 
-  // moteur-missions/src/entrainement/composition.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/entrainement/composition.js
   function ouvrables(tri) {
     const e = suivi(), out = [];
     tri.MATIERES.forEach((m) => {
@@ -3070,13 +3077,13 @@
     return { cls: p < BAS ? "rouge" : "jaune", txt: `${p < BAS ? "🔴" : "🟡"} ${err && rep / err >= 0.6 ? T`surtout de l'attention : ${TH.il} répare ${TH.seul}` : T("à réexpliquer")}` };
   }
 
-  // moteur-missions/src/entrainement/trimestre.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/entrainement/trimestre.js
   var triCourant = () => triId(suivi().tri) || triId(triDate(today())) || TRIS[TRIS.length - 1];
   var vue = null;
   var triVu = () => vue || triCourant();
   var poserVue = (v) => vue = v;
 
-  // moteur-missions/src/noyau/hasard.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/hasard.js
   function hasard(graine) {
     let x = graine >>> 0 || 1;
     const f = () => {
@@ -3099,7 +3106,7 @@
     return r;
   }
 
-  // moteur-missions/src/noyau/tirage.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/tirage.js
   function fabriquer(n, niv, r, vus) {
     const def = n.niv[niv - 1], ex = { type: def.type, kind: n.mat.kind, titre: n.titre, notion: n.id, niv };
     ["consigne", "cats", "puce", "vide", "labels", "car"].forEach((k) => {
@@ -3131,7 +3138,7 @@
     return ex;
   }
 
-  // moteur-missions/src/entrainement/seance.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/entrainement/seance.js
   function lancerSeance(liste2, titre) {
     if (liste2.some((n) => refuse("trimestre:" + n.tri.id))) {
       toast(MOT_REFUS, "info");
@@ -3185,11 +3192,11 @@
     reprendreEcran();
   }
 
-  // moteur-missions/src/noyau/mesures.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/mesures.js
   var pc = (a, n) => n ? Math.round(100 * a / n) : 0;
   var couleur = (p, vert, jaune) => p >= vert ? "vert" : p >= jaune ? "jaune" : "rouge";
 
-  // moteur-missions/src/pedagogie/objectifs.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/objectifs.js
   var NATURE = { C: T("connaissance"), P: T("technique à automatiser"), A: T("attention"), L: T("lecture de consigne"), F: T("fluence"), R: T("raisonnement") };
   var natureTxt = (n) => String(n).split("+").map((x) => NATURE[x] || x).join(" + ");
   var PRIO = TH.prio;
@@ -3295,7 +3302,7 @@
     return T`<p class="obj-bilan"><b>Bilan :</b> 🟢 ${n.vert} réussi${n.vert > 1 ? "s" : ""} · 🟡 ${n.jaune} encore fragile${n.jaune > 1 ? "s" : ""} · 🔴 ${n.rouge} à retravailler · ⚪ ${n.gris} pas encore mesuré${n.gris > 1 ? "s" : ""}, sur ${imp.length} objectifs.</p>${TH.objBilan ? `<p class="small">${TH.objBilan}</p>` : ""}`;
   }
 
-  // moteur-missions/src/pedagogie/competences.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/competences.js
   var C = D.COMPETENCES || {};
   var NOTIONS2 = COMPETENCES_NOTIONS;
   var MATIERES = { ma: ["🧮", T("Maths")], ar: ["✍️", T("Arabe")], ev: ["🔬", T("Éveil scientifique")], fr: ["✏️", T("Français")], en: ["🔤", T("Anglais")], me: ["🔍", T("Méthode")] };
@@ -3436,7 +3443,7 @@
   }
   var CPT = { COMP, deExercice, etiquette, resultats, trier, pastilles, evaluer, evaluation, connue: (x) => Array.isArray(x) && !!COMP[x[0]] && !!x[1] };
 
-  // moteur-missions/src/pedagogie/erreurs-langues.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/erreurs-langues.js
   function erreurs_langues_default(O) {
     const { X: X2 } = O;
     const mots2 = (s) => String(s).replace(/[.!?؟؛،,:«»]/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -3852,7 +3859,7 @@
     return { CAT: CAT2, DET: DET2, CAS: CAS2, SANS_CAS };
   }
 
-  // moteur-missions/src/pedagogie/erreurs-maths.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/erreurs-maths.js
   function erreurs_maths_default(O) {
     const { X: X2, operation: operation2 } = O;
     const nombres = (s) => (String(s || "").match(/\d+/g) || []).map(Number);
@@ -4156,7 +4163,7 @@
     return { CAT: CAT2, DET: DET2, CAS: CAS2, SANS_CAS };
   }
 
-  // moteur-missions/src/pedagogie/erreurs.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/pedagogie/erreurs.js
   var RF = ["unités", "dizaines", "centaines", "milliers", "dizaines de mille"];
   var RA = ["الآحاد", "العشرات", "المئات", "الآلاف", "عشرات الآلاف"];
   var X = (s) => `⁦${s}⁩`;
@@ -4635,7 +4642,7 @@
   var ERR2 = TH.erreurs ? { reconnaitre, concerne, indice, nom, carte, autotest, itemValide } : null;
   brancherExplications(ERR2);
 
-  // moteur-missions/src/seance/barre.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/seance/barre.js
   var minutes = () => Math.max(0, Math.floor((Date.now() - run.t0) / 6e4));
   function missionBar() {
     const m = run.m;
@@ -4657,7 +4664,7 @@
     cleanup.push(() => clearInterval(clock));
   }
 
-  // moteur-missions/src/ecrans/entrainement.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/entrainement.js
   function htmlFiche(n) {
     const ar = n.mat.rtl, f = pourEnfant(n.fiche), r = (t) => rich(iso(t, ar)), fr = ["Dans cette leçon, ", "Je retiens", "Exemple"];
     const L = ar ? ["في هذا الدّرس، ", "أتذكّر", "مثال"] : n.mat.kind === "en" ? [T("Dans cette leçon, "), T("Je retiens"), T("Exemple")] : fr, en = (t) => enSens(t, sensDe(n.mat, t), cote(n.mat));
@@ -4745,13 +4752,14 @@
     const L = TRIS.map((t) => t.trimestre);
     return enumerer(L.map((x, i) => i && /^الثّلاثيّ /.test(x) ? x.slice(10) : x).map((x, i) => i < L.length - 1 ? x.replace(/ trimestre$/, "") : x));
   };
-  var onglets = (actif4) => T`<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif4 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif4 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button>${Object.keys(LECONS).length ? T`<button type="button" class="${actif4 === "lecons" ? "on" : ""}" data-ong="lecons">🎬 Mes leçons<small>je regarde et je comprends</small></button>` : ""}</nav>`;
+  var onglets = (actif4) => T`<nav class="onglets" aria-label="Partie du jeu"><button type="button" class="${actif4 === "map" ? "on" : ""}" data-ong="map">🗺️ Mes missions<small>je consolide ce que j'ai appris</small></button><button type="button" class="${actif4 === "entr" ? "on" : ""}" data-ong="entr">🏋️ Mon entraînement<small>${esc(nomsTrimestres())}</small></button>${Object.keys(LECONS).length ? T`<button type="button" class="${actif4 === "lecons" ? "on" : ""}" data-ong="lecons">🎬 Mes leçons<small>je regarde et je comprends</small></button>` : ""}${Object.keys(BD).length ? T`<button type="button" class="${actif4 === "bd" ? "on" : ""}" data-ong="bd">📚 Mes bandes dessinées<small>j'apprends avec mes héros</small></button>` : ""}</nav>`;
   function brancherOnglets(el) {
     el.querySelectorAll("[data-ong]").forEach((b) => {
       b.onclick = (ev) => {
         ev.stopPropagation();
         if (b.dataset.ong === "map") ecrans.carte();
         else if (b.dataset.ong === "lecons") ecrans.lecons();
+        else if (b.dataset.ong === "bd") ecrans.bd();
         else accueilEntrainement();
       };
     });
@@ -4809,7 +4817,7 @@
   }
   ecrans.entrainement = accueilEntrainement;
 
-  // moteur-missions/src/ecrans/carte.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/carte.js
   var NODES = [[95, 515], [245, 435], [120, 315], [275, 200], [455, 265], [565, 430], [735, 480], [855, 345], [700, 215], [880, 130]];
   function seg(i) {
     const [x0, y0] = NODES[i], [x1, y1] = NODES[i + 1], mx = (x0 + x1) / 2;
@@ -4918,7 +4926,7 @@
   }
   ecrans.carte = showMap;
 
-  // moteur-missions/src/ecrans/lignes-resultat.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/lignes-resultat.js
   function resRows(first, final, avecPremier, ar) {
     const vide = (g) => g === "" ? T('<i class="muted">vide</i>') : esc(g);
     return '<div class="res">' + final.map((r, j) => {
@@ -4931,7 +4939,7 @@
     }).join("") + "</div>";
   }
 
-  // moteur-missions/src/ecrans/correction.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/correction.js
   function showCorrection() {
     const m = run.m;
     run.ecran = "correction";
@@ -4961,7 +4969,7 @@
   }
   ecrans.correction = showCorrection;
 
-  // moteur-missions/src/ecrans/diplome.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/diplome.js
   function showDiplome() {
     route("diplome");
     const p = PARTIES.filter((x, i) => partieFinie(i)).length - 1, allDone = p >= 0, texte2 = allDone && (PARTIES[p].diplomeTexte || TH.diplomeTexte);
@@ -4979,7 +4987,7 @@
   }
   ecrans.diplome = showDiplome;
 
-  // moteur-missions/src/ecrans/lecons.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/lecons.js
   function pageLecons() {
     poserParentOuvert(false);
     if (run) sauverEnSortant();
@@ -4992,8 +5000,20 @@
     brancherLecons(el);
   }
   ecrans.lecons = pageLecons;
+  function pageBD() {
+    poserParentOuvert(false);
+    if (run) sauverEnSortant();
+    poserRun(null);
+    route("bd");
+    const el = screen(T`${ENTR ? onglets("bd") : ""}
+      <div class="map-head"><h1>J'apprends avec mes bandes dessinées</h1><p>Trouve la faute avant de toucher le carton jaune.</p></div>
+      <div class="lecons">${Object.entries(BD).map(([id, b]) => T`<div class="card bd-carte"><b>${esc(b.titre)}</b><p class="muted">${esc(b.sous)}</p><button type="button" class="btn primary" data-lecon="${id}">📖 Lire et jouer</button> <a class="btn ghost" href="${b.pdf}" download>⬇️ Télécharger le PDF</a></div>`).join("")}</div>`, "lecons-screen");
+    if (ENTR) brancherOnglets(el);
+    brancherLecons(el);
+  }
+  ecrans.bd = pageBD;
 
-  // moteur-missions/src/noyau/comparer-lecture.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/comparer-lecture.js
   function normaliser2(mot) {
     return mot.toLowerCase().normalize("NFC").replace(/[ً-ْٰـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/œ/g, "oe").replace(/[^\p{L}\p{N}]/gu, "");
   }
@@ -5026,7 +5046,7 @@
     return attendus.map((mot, i) => ({ mot, etat: !verifies.has(i) ? "libre" : manques.has(i) ? "revoir" : "lu" }));
   }
 
-  // moteur-missions/src/noyau/lecture.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/lecture.js
   var VOIX_PAR_MOT = 0.3;
   var VOIX_MIN = 1.5;
   var VOIX_MAX = 40;
@@ -5044,7 +5064,7 @@
   var countWords = (parts) => plain(parts.join(" ")).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   var voixRequise = (n) => Math.min(VOIX_MAX, Math.max(VOIX_MIN, n * VOIX_PAR_MOT));
 
-  // moteur-missions/src/services/micro.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/services/micro.js
   var MIC = {
     ok: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)),
     start(onLevel) {
@@ -5106,7 +5126,7 @@
   var micImpl = MIC;
   var poserMicImpl = (v) => micImpl = v;
 
-  // moteur-missions/src/services/reconnaissance.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/services/reconnaissance.js
   var CHARGEMENT = 1e4;
   var CALCUL2 = 4e4;
   var MODELES = { ar: { langue: "ar-TN", paquet: "ar" }, fr: { langue: "fr", paquet: "fr-de" }, en: { langue: "en", paquet: "en-ru-uk" } };
@@ -5174,7 +5194,7 @@
     }
   }
 
-  // moteur-missions/src/ecrans/lecture.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/lecture.js
   var questionActive = (ex) => !!ex.question && reglage("comprehension");
   var lectureActive = (ex) => reglage("voix") && ex.type !== "reading";
   function showLecture(idx, etatDemo) {
@@ -5391,7 +5411,7 @@
   ecrans.lecture = showLecture;
   ecrans.question = showQuestion;
 
-  // moteur-missions/src/ecrans/exercice.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/exercice.js
   function showExercise() {
     const m = run.m;
     const idx = run.phase === "play" ? run.ex : run.hunt[run.hp];
@@ -5463,7 +5483,7 @@
   }
   ecrans.exercice = showExercise;
 
-  // moteur-missions/src/ecrans/entrainement-parent.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/entrainement-parent.js
   function carteEntrainement() {
     const e = suivi(), rouges = NOTIONS.filter((n) => commencee(e.n[n.id]) && ["rouge", "jaune"].includes(diagnostic(e.n[n.id]).cls));
     const tc = triCourant(), suite = composer(today(), tc);
@@ -5508,7 +5528,7 @@
     });
   }
 
-  // moteur-missions/src/noyau/prenoms.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/noyau/prenoms.js
   var LISTE = {
     m: "Adam آدم,Ahmed أحمد,Ali علي,Amine أمين,Anas أنس,Aymen أيمن,Ayoub أيّوب,Aziz عزيز,Bilel بلال,Chahine شاهين,Elyes إلياس,Fares فارس,Firas فراس,Ghaith غيث,Hamza حمزة,Haroun هارون,Hedi الهادي,Houssem حسام,Ibrahim إبراهيم,Idris إدريس,Iyed إياد,Jad جاد,Kais قيس,Karim كريم,Khalil خليل,Louay لؤي,Mahdi مهدي,Malek مالك,Marwan مروان,Mehdi مهدي,Mohamed محمّد,Moez معزّ,Montassar منتصر,Nassim نسيم,Omar عمر,Rami رامي,Rayan ريّان,Salah صلاح,Sami سامي,Seif سيف,Skander إسكندر,Slim سليم,Taha طه,Tarek طارق,Wassim وسيم,Yahia يحيى,Yassine ياسين,Youssef يوسف,Zakaria زكريّا,Zied زياد",
     f: "Aicha عائشة,Alia علياء,Amal أمل,Amira أميرة,Arij أريج,Asma أسماء,Aya آية,Baya بيّة,Chaima شيماء,Dorra درّة,Emna آمنة,Eya آية,Farah فرح,Fatma فاطمة,Ghada غادة,Hana هناء,Hiba هبة,Ines إيناس,Imen إيمان,Jana جنى,Kenza كنزة,Khadija خديجة,Lamia لمياء,Leila ليلى,Lilia ليليا,Lina لينا,Lyna لينا,Malak ملاك,Mariem مريم,Maya مايا,Meriem مريم,Meryem مريم,Mouna منى,Nada ندى,Nour نور,Rahma رحمة,Rania رانية,Rim ريم,Rym ريم,Sabrine صابرين,Salma سلمى,Sandra ساندرا,Sara سارة,Selma سلمى,Sirine سيرين,Sonia سنية,Syrine سيرين,Tasnim تسنيم,Yasmine ياسمين,Zeineb زينب"
@@ -5519,7 +5539,7 @@
   }));
   var prenomConnu = (fr) => PRENOMS.find((p) => memePersonne(p, { fr: String(fr).trim() })) || null;
 
-  // moteur-missions/src/ecrans/profil.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/profil.js
   var genres = (g, ami) => `<select data-p="genre" aria-label="${ami ? T("ami ou amie") : T("fille ou garçon")}">${[["m", ami ? T("ami") : T("garçon")], ["f", ami ? T("amie") : T("fille")]].map(([v, n]) => `<option value="${v}"${g === v ? " selected" : ""}>${n}</option>`).join("")}</select>`;
   var personne2 = (p, i) => T`<div class="qui" data-qui="${i}">
     <label>${i ? T`Ami ${i}` : T("Prénom de votre enfant")}<input data-p="fr" list="prenoms" maxlength="18" autocomplete="off" spellcheck="false" value="${esc(p.fr || "")}"></label>
@@ -5607,7 +5627,7 @@
     montrer();
   }
 
-  // moteur-missions/src/ecrans/reglages.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/reglages.js
   var AUTRE = langue() === "ar" ? ' · <span lang="fr" dir="ltr">Langue</span>' : ' · <bdi lang="ar" dir="rtl">اللّغة</bdi>';
   var ligne2 = (p) => p.type === "oui-non" ? `<label class="chk"><input type="checkbox" data-set="${p.id}"${reglage(p.id) ? " checked" : ""}> ${esc(T(p.libelle))}</label>` : `<label class="chk choix">${esc(T(p.libelle))} <select data-set="${p.id}">${p.choix.map(([v, nom2]) => `<option value="${v}"${reglage(p.id) === v ? " selected" : ""}>${esc(p.id === "langue" ? nom2 : T(nom2))}</option>`).join("")}</select></label>`;
   function carteReglages() {
@@ -5628,7 +5648,7 @@
     });
   }
 
-  // moteur-missions/src/ecrans/parent.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/parent.js
   function erreursRecentes() {
     const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const M = MISSIONS.flatMap((m) => essaisDe(m).flatMap((e) => gradeEssai(m, e.a1).flatMap((g) => (g || []).filter((r) => r.calcul).map((r) => ({ d: e.d, id: r.err ? r.err.id : "", q: r.err ? r.q : "", given: r.given, exp: r.exp })))));
@@ -5701,7 +5721,7 @@
   }
   ecrans.parent = showParent;
 
-  // moteur-missions/src/ecrans/porte-parent.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/porte-parent.js
   var ecranParent = (r) => {
     const [, quoi, id, essai] = r.split("/");
     return quoi === "mission" ? ecrans.travail(+id, essai === void 0 ? null : essai === "encours" ? essai : +essai) : ecrans.parent();
@@ -5733,7 +5753,7 @@
   }
   ecrans.porteParent = showPorteParent;
 
-  // moteur-missions/src/ecrans/rapport.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/rapport.js
   function showReport(fete) {
     const m = run.m, g = D.EQUIPE[TH.guideRapport];
     run.ecran = "report";
@@ -5771,7 +5791,7 @@
   }
   ecrans.rapport = showReport;
 
-  // moteur-missions/src/seance/bilan.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/seance/bilan.js
   var BONUS_MAX = 2;
   function computeStars() {
     let tot = 0, firstOk = 0, finalOk = 0, bonus = 0;
@@ -5794,7 +5814,7 @@
     return { total: L.length, lues: n("ok"), forcees: n("force"), sansMicro: n("sansmicro"), questions: Q.length, comprises: Q.filter((x) => x.ok).length };
   }
 
-  // moteur-missions/src/ecrans/recompense.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/recompense.js
   function showReward() {
     if (run.entr) return finirSeance();
     const m = run.m, prev = mState(m.id);
@@ -5852,7 +5872,7 @@
   ecrans.recompense = showReward;
   ecrans.recompenseGardee = ecranRecompense;
 
-  // moteur-missions/src/ecrans/travail.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/travail.js
   function showTravail(mid, quel) {
     const m = MISSIONS.find((x) => x.id === mid);
     if (!m) return ecrans.parent();
@@ -5913,7 +5933,7 @@
   }
   ecrans.travail = showTravail;
 
-  // moteur-missions/src/demo/reponses.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/demo/reponses.js
   function demoAnswers(ex) {
     const a = deepCopy(TYPES[ex.type].correct(ex));
     if (!GRADED(ex.type)) return a;
@@ -5947,7 +5967,7 @@
   }
   var toutLu = (m) => Object.fromEntries(m.exercices.map((ex, k) => [k, { s: "ok", ok: true, essais: 1 }]));
 
-  // moteur-missions/src/demo/entrainement.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/demo/entrainement.js
   var ecarts = [];
   function simuler(jours, chance, rep, r, tri) {
     let d = "2027-01-04";
@@ -6036,7 +6056,7 @@
     return ecrans.entrainement();
   }
 
-  // moteur-missions/src/demo/demo.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/demo/demo.js
   function seedDone(n) {
     const ancien = +params.get("ancien") || 0;
     for (let k = 0; k < n; k++) {
@@ -6129,7 +6149,7 @@
     }
   }
 
-  // moteur-missions/src/ecrans/navigation.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/ecrans/navigation.js
   function aller(r) {
     const [ou, a, b] = String(r).split("/"), vu = lireEcran();
     const memeRun = run && !run.fini && r === (run.entr ? "entrainement/seance" : `mission/${run.m.id}/jeu`);
@@ -6138,6 +6158,7 @@
     if (memeRun) return reprendreEcran();
     if (ou === "carnet") return ecrans.carnet();
     if (ou === "lecons") return ecrans.lecons();
+    if (ou === "bd") return ecrans.bd();
     if (ou === "diplome" && partieFinie(0)) return ecrans.diplome();
     if (ou === "parent") return parentOuvert ? ecranParent(r) : ecrans.porteParent(r);
     if (ou === "entrainement" && ENTR) return allerEntrainement(a, b);
@@ -6171,12 +6192,12 @@
     });
   }
 
-  // moteur-missions/src/tests/affiche.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/tests/affiche.js
   var V2 = "";
   var debut = (html2) => html2.replace(/<[^>]+>/g, "").split(V2)[0].trim();
   var affiche = (texte2) => app.textContent.replace(/\s+/g, " ").includes(texte2);
 
-  // moteur-missions/src/tests/autotest-entrainement.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/tests/autotest-entrainement.js
   function autotestEntrainement(check, outils) {
     const bac = document.createElement("div");
     bac.style.display = "none";
@@ -6373,7 +6394,7 @@
     return `INFO   entraînement : ${TRIS.length} trimestre(s), ${NOTIONS.length} notions, ${nEx} exercices tirés et vérifiés, 3 élèves simulés par trimestre`;
   }
 
-  // moteur-missions/src/tests/autotest.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/tests/autotest.js
   function autotest2() {
     const out = [];
     let fail = 0, nChecks = 0;
@@ -7019,7 +7040,7 @@
     app.innerHTML = `<pre id="autotest">${esc([head].concat(out).join("\n"))}</pre>`;
   }
 
-  // moteur-missions/src/principal.js
+  // livrables/applications/serious-games-ia-primaire/moteur-missions/src/principal.js
   document.getElementById("hdr").addEventListener("click", (e) => {
     const b = e.target.closest("[data-nav]");
     if (!b) return;

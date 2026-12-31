@@ -721,5 +721,9 @@
     MISSIONS.forEach(m => { m.partie = 1; });
     MISSIONS.unshift(...CLASSE.MISSIONS);
   }
-  window.AGENT_DATA = { DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, LECONS, THEME };
+  // Bandes dessinées à lire et à jouer (dossier bd/ du pack, sources dans bd-sources/).
+  const BD = { 'bd-diademe': { titre: 'Le diadème disparu', sous: 'é ou er, son ou sont', page: 'bd/diademe.html', pdf: 'bd/diademe.pdf' },
+    'bd-bal': { titre: 'Le bal des mots', sous: 'être et avoir, est ou et, a ou à', page: 'bd/bal-des-mots.html', pdf: 'bd/bal-des-mots.pdf' } };
+
+  window.AGENT_DATA = { BD, DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, COMPETENCES, LECONS, THEME };
 })();

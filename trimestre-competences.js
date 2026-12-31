@@ -114,6 +114,7 @@ window.AGENT_COMPETENCES = {
   'f3-temps': ['fr.conj', 'Reconnaître passé, présent et futur'],
   'f3-complements': ['fr.gram', 'Trouver les compléments de la phrase'],
   'f3-homophones': ['fr.ortho', 'Choisir son ou sont, on ou ont'],
+  'f3-e-er': ['fr.ortho', 'Choisir é ou er à la fin du verbe'],
   'f3-mots': ['fr.voc', 'Construire des mots : préfixes et familles'],
   'f3-texte': ['fr.ecrire', 'Organiser et ponctuer un récit'],
   'f3-lire': ['fr.lire', 'Suivre un récit long et expliquer'],

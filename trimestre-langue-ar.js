@@ -126,6 +126,7 @@
     'Reconnaître passé, présent et futur': 'التّعرّف على الماضي والحاضر والمستقبل',
     'Trouver les compléments de la phrase': 'إيجاد متمّمات الجملة',
     'Choisir son ou sont, on ou ont': 'الاختيار بين son و sont، وبين on و ont',
+    'Choisir é ou er à la fin du verbe': 'الاختيار بين é و er في آخر الفعل',
     'Construire des mots : préfixes et familles': 'بناء الكلمات : السّوابق والعائلات',
     'Organiser et ponctuer un récit': 'ترتيب حكاية وتنقيطها',
     'Suivre un récit long et expliquer': 'متابعة حكاية طويلة والتّفسير',

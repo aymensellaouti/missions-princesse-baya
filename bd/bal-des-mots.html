@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BD</title>
+<style>:root {
+  --jaune: #f7c815;
+  --bleu: #1f4fbf;
+  --bleu-fonce: #0f2a6b;
+  --avoir: #c2410c;
+  --etre: #1d4ed8;
+  --ok: #0a7d2c;
+  --err: #d00000;
+  --police: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Segoe Print", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bleu-fonce); font-family: var(--police); color: #1b1b1b; }
+
+/* ---------- barre de navigation (ecran) ---------- */
+.barre {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; justify-content: center; padding: 8px 10px;
+  background: var(--jaune); border-bottom: 4px solid #111;
+}
+.barre button, .barre label {
+  font: 700 16px var(--police); border: 3px solid #111; border-radius: 12px;
+  background: #fff; padding: 6px 12px; cursor: pointer;
+}
+.barre button:disabled { opacity: .35; cursor: default; }
+.barre .num { font: 800 17px var(--police); min-width: 110px; text-align: center; }
+.barre label input { transform: scale(1.3); margin-right: 6px; }
+.astuce { width: 100%; text-align: center; font-size: 13px; }
+
+/* ---------- pages ---------- */
+.livre { max-width: 980px; margin: 0 auto; padding: 14px 10px 40px; }
+.page { display: none; background: #fffdf5; border: 4px solid #111; border-radius: 10px; padding: 14px; }
+.page.active { display: block; }
+
+/* ---------- planche ---------- */
+.planche { container-type: inline-size; }
+.entete {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2cqw;
+  font: 800 2.6cqw var(--police); color: var(--bleu-fonce);
+}
+.entete .pastille { background: var(--jaune); border: 0.35cqw solid #111; border-radius: 2cqw; padding: .2cqw 1.4cqw; font-size: 2cqw; }
+.grille { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2cqw; }
+.case {
+  position: relative; aspect-ratio: 400 / 350; border: 0.5cqw solid #111; border-radius: .6cqw;
+  overflow: hidden; background: #fff;
+}
+.case.large { grid-column: span 2; aspect-ratio: 800 / 350; }
+.case > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.bulle {
+  position: absolute; background: #fff; border: 0.35cqw solid #111; border-radius: 2.4cqw;
+  padding: .55cqw 1.1cqw; font: 700 2.12cqw/1.25 var(--police); cursor: pointer;
+}
+.bulle::before, .bulle::after {
+  content: ""; position: absolute; left: var(--q, 30%); width: 0; height: 0;
+  border-left: 1.1cqw solid transparent; border-right: 1.1cqw solid transparent; transform: translateX(-50%);
+}
+.bulle::before { bottom: -2.1cqw; border-top: 2.1cqw solid #111; }
+.bulle::after { bottom: -1.55cqw; border-top: 1.65cqw solid #fff; }
+.bulle.cri { border-radius: .6cqw; border-width: .5cqw; }
+.recit {
+  position: absolute; left: 0; top: 0; max-width: 62%; background: #ffe98a;
+  border-right: 0.35cqw solid #111; border-bottom: 0.35cqw solid #111;
+  padding: .5cqw 1.1cqw; font: italic 700 1.9cqw/1.25 var(--police); z-index: 2;
+}
+.ok { color: var(--ok); font-weight: 900; }
+.sou { text-decoration: underline; text-decoration-thickness: .25cqw; }
+.err { color: inherit; }
+
+/* faute revelee / correction */
+.bulle .badge { display: none; position: absolute; top: -1.6cqw; right: -1.2cqw; width: 3cqw; height: 3cqw; border-radius: 50%;
+  border: .3cqw solid #111; font: 900 1.9cqw/2.5cqw Arial, sans-serif; text-align: center; color: #fff; }
+.bulle.faute.vu .badge { display: block; background: var(--err); }
+.bulle.correction .badge { display: block; background: var(--ok); }
+.bulle.faute.vu .err { color: var(--err); text-decoration: underline wavy var(--err); text-decoration-thickness: .22cqw; text-underline-offset: .4cqw; }
+.bulle.correction { border-color: var(--ok); }
+
+/* mode defi : la correction est cachee sous un carton jaune */
+.carton {
+  display: none; position: absolute; inset: -.35cqw; border-radius: 2.4cqw; border: .35cqw solid #111;
+  background: repeating-linear-gradient(45deg, #ffd60a, #ffd60a 1.2cqw, #ffe45c 1.2cqw, #ffe45c 2.4cqw);
+  font: 800 1.9cqw/1.2 var(--police); align-items: center; justify-content: center; text-align: center; padding: .6cqw;
+}
+.defi .bulle.correction:not(.vu) .carton { display: flex; }
+.defi .bulle.correction:not(.vu) { border-color: #111; }
+.defi .bulle.correction:not(.vu) .badge { display: none; }
+
+.memo {
+  margin-top: 1.6cqw; background: #eef4ff; border: .35cqw solid var(--bleu); border-radius: 1.4cqw;
+  padding: 1cqw 1.6cqw; font: 600 2.15cqw/1.35 var(--police);
+}
+.fin { text-align: center; margin-top: 1.2cqw; font: 900 4cqw "Arial Black", Arial, sans-serif; color: var(--bleu); letter-spacing: .4cqw; }
+.v-avoir { color: var(--avoir); }
+.v-etre { color: var(--etre); }
+
+/* ---------- couverture ---------- */
+.couv { container-type: inline-size; text-align: center; }
+.couv h1 { margin: 1cqw 0 0; font: 900 7.4cqw/1 "Arial Black", Arial, sans-serif; color: var(--bleu);
+  -webkit-text-stroke: .25cqw #111; paint-order: stroke; }
+.couv h1 span { color: var(--jaune); }
+.couv .sous { display: inline-block; margin: 1.4cqw 0; background: var(--jaune); border: .5cqw solid #111; border-radius: 2cqw;
+  padding: .6cqw 3cqw; font: 900 4.4cqw var(--police); transform: rotate(-2deg); }
+.couv .photo { width: 34cqw; height: 34cqw; border-radius: 50%; border: 1cqw solid var(--jaune); outline: .5cqw solid #111;
+  object-fit: cover; margin: 1cqw auto; display: block; }
+.couv .scene { border: .5cqw solid #111; border-radius: 1cqw; overflow: hidden; aspect-ratio: 800 / 320; position: relative; }
+.couv .scene svg { width: 100%; height: 100%; display: block; }
+.couv .accroche { font: 700 3cqw/1.3 var(--police); margin: 2cqw 0 1cqw; }
+.couv .mention { font: 400 1.7cqw/1.3 var(--police); color: #555; margin-top: 2cqw; }
+
+/* ---------- equipe ---------- */
+.titre-page { container-type: inline-size; }
+.titre-page h2 { font: 900 4.2cqw "Arial Black", Arial, sans-serif; color: var(--bleu); margin: 0 0 1.6cqw; text-align: center; }
+.cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6cqw; }
+.carte-perso { border: .4cqw solid #111; border-radius: 1.4cqw; background: #fff; overflow: hidden; }
+.carte-perso svg { width: 100%; display: block; background: linear-gradient(#cfe3f3, #e9f3fb); border-bottom: .4cqw solid #111; }
+.carte-perso h3 { margin: .6cqw 1cqw 0; font: 900 2.4cqw var(--police); color: var(--bleu-fonce); }
+.carte-perso p { margin: .4cqw 1cqw 1cqw; font: 600 1.95cqw/1.3 var(--police); }
+
+/* ---------- carnet du coach ---------- */
+.carnet { container-type: inline-size; }
+.carnet h2 { font: 900 4.2cqw "Arial Black", Arial, sans-serif; color: var(--bleu); margin: 0 0 1.4cqw; text-align: center; }
+.carnet h3 { font: 900 2.8cqw var(--police); margin: 2cqw 0 .8cqw; }
+.conj { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; }
+.conj table { width: 100%; border-collapse: collapse; font: 700 2.6cqw var(--police); background: #fff; }
+.conj th { font-size: 3cqw; padding: .6cqw; color: #fff; }
+.conj td { border: .3cqw solid #111; padding: .5cqw 1.2cqw; }
+.conj .t-etre th { background: var(--etre); }
+.conj .t-avoir th { background: var(--avoir); }
+.conj .t-etre td b { color: var(--etre); }
+.conj .t-avoir td b { color: var(--avoir); }
+.regles { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; }
+.regle { border: .35cqw solid #111; border-radius: 1.4cqw; padding: 1cqw 1.6cqw; font: 600 2.2cqw/1.4 var(--police); background: #fff; }
+.regle.avoir { border-color: var(--avoir); }
+.regle.etre { border-color: var(--etre); }
+.mots { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; font: 600 2.2cqw/1.5 var(--police); }
+.lecture { display: flex; gap: 1.2cqw; flex-wrap: wrap; font: 700 2.2cqw var(--police); align-items: center; }
+.lecture span { border: .3cqw solid #111; border-radius: 1cqw; padding: .4cqw 1cqw; background: #fff; }
+
+/* ---------- exercices ---------- */
+.exos { container-type: inline-size; }
+.exos h2 { font: 900 4.2cqw "Arial Black", Arial, sans-serif; color: var(--bleu); margin: 0 0 1cqw; text-align: center; }
+.exo { margin-bottom: 2cqw; }
+.exo h3 { font: 900 2.8cqw var(--police); margin: 0; }
+.exo .consigne { font: 600 2cqw var(--police); margin: .3cqw 0 1cqw; color: #444; }
+.exo ol { margin: 0; padding-left: 4cqw; font: 600 2.5cqw/2.1 var(--police); }
+.choix { font: 800 2.4cqw var(--police); border: .3cqw solid #111; border-radius: 1cqw; background: #fff; padding: 0 1cqw; margin: 0 .3cqw; cursor: pointer; }
+.choix.pris { background: var(--jaune); }
+.exo input { font: 700 2.4cqw var(--police); width: 16cqw; border: none; border-bottom: .3cqw dashed #111; background: #fffbe6; padding: 0 .6cqw; }
+.exo .faux-mot { color: var(--err); }
+.verif { font: 800 2.6cqw var(--police); background: var(--jaune); border: .4cqw solid #111; border-radius: 1.4cqw; padding: .8cqw 2.4cqw; cursor: pointer; display: block; margin: 1cqw auto; }
+.res { font-weight: 900; margin-left: .6cqw; }
+.res.bon { color: var(--ok); }
+.res.mauvais { color: var(--err); }
+.bilan { text-align: center; font: 800 3cqw var(--police); min-height: 4cqw; }
+.corrige-page { container-type: inline-size; }
+.corrige-page h2 { font: 900 4cqw "Arial Black", Arial, sans-serif; color: var(--bleu); text-align: center; margin: 0 0 1cqw; }
+.corrige-page .sous-titre { text-align: center; font: 600 2cqw var(--police); color: #555; margin-bottom: 2cqw; }
+.corrige-page ol { font: 600 2.3cqw/1.7 var(--police); }
+
+/* ---------- impression A4 ---------- */
+@page { size: A4; margin: 8mm; }
+@media print {
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .barre { display: none; }
+  .livre { max-width: none; padding: 0; }
+  .page, .page.active { display: block; border: none; border-radius: 0; padding: 0; break-after: page; background: #fff; }
+  .page:last-child { break-after: auto; }
+  .defi .bulle.correction .carton { display: none !important; }
+  .bulle.faute .badge { display: block; background: var(--err); }
+  .bulle.correction .badge { display: block !important; background: var(--ok); }
+  .bulle.correction { border-color: var(--ok) !important; }
+  .bulle.faute .err { color: var(--err); text-decoration: underline wavy var(--err); text-decoration-thickness: .22cqw; text-underline-offset: .4cqw; }
+  .verif, .bilan, .res { display: none !important; }
+  .exo input { background: none; }
+  .choix { background: #fff !important; }
+  .exo ol { line-height: 1.75; }
+  .planche.avec-memo .grille { width: 84%; margin: 0 auto; }
+  .exo.exo-contraire ol { columns: 2; }
+}
+
+@media print {
+  .cahier .page:not(.reponses) .bulle.correction .carton { display: flex !important; }
+  .cahier .page:not(.reponses) .bulle.correction { border-color: #111 !important; }
+  .cahier .page:not(.reponses) .bulle .badge { display: none !important; }
+  .cahier .page:not(.reponses) .bulle.faute .err { color: inherit; text-decoration: none; }
+  .cahier .exo { margin-bottom: 1cqw; }
+  .cahier .exo ol { line-height: 1.5; }
+  .reponses .choix.pris { background: var(--jaune) !important; }
+  .reponses .exo input { color: var(--ok); }
+  .exos .exo { break-inside: avoid; }
+}
+
+/* ---------- generateur : ajouts ---------- */
+.bulle { font-size: calc(2.12cqw * var(--k, 1)); }
+.couv h1.titre-bd { font-size: 6cqw; color: var(--monde, var(--bleu)); }
+.couv .heros { font: 800 3.4cqw var(--police); margin: 1cqw 0; }
+.couv .scene { aspect-ratio: 800 / 350; }
+.barre { background: var(--monde, var(--jaune)); }
+.barre .num { color: #fff; text-shadow: 0 0 3px #000; }
+.entete .pastille { background: var(--monde, var(--jaune)); color: #fff; }
+.memo-page { container-type: inline-size; }
+.memo-page h2 { font: 900 4.2cqw "Arial Black", Arial, sans-serif; color: var(--monde, var(--bleu)); text-align: center; margin: 0 0 2cqw; }
+.memo-page .memo { font-size: 2.8cqw; }
+.meta { font: 400 1.6cqw/1.4 "Segoe UI", Arial, sans-serif; color: #666; margin-top: 3cqw; border-top: 1px solid #ccc; padding-top: 1cqw; }
+</style>
+</head>
+<body class="defi">
+<div class="barre">
+  <button id="prec">◀ Avant</button>
+  <span class="num" id="num">Page 1</span>
+  <button id="suiv">Après ▶</button>
+  <label><input type="checkbox" id="defi" checked>Mode défi</label>
+  <div class="astuce">Touche une bulle pour l'écouter. En mode défi, trouve la faute avant de retourner le carton !</div>
+</div>
+<main class="livre" id="livre"></main>
+<script>// Moteur de dessin du generateur de BD : personnages parametriques, poses,
+// expressions, objets et decors, en SVG. Tout est original et reutilisable :
+// un monde ne fait que choisir des parametres dans ce catalogue.
+// Fonctionne dans le navigateur (window.BD_DESSIN) et sous Node (module.exports).
+(function (racine) {
+  const L = '#2b2118';
+  const SW = 3;
+
+  // ---------------------------------------------------------------- poses
+  // bras : [bras gauche de l'image, bras droit] ; dy : decalage vertical ; rot : rotation
+  const POSES = {
+    debout: { bras: ['bas', 'bas'] },
+    salue: { bras: ['bas', 'leve'] },
+    montre: { bras: ['bas', 'point'] },
+    victoire: { bras: ['haut', 'haut'] },
+    'mains-hanches': { bras: ['hanche', 'hanche'] },
+    reflechit: { bras: ['bas', 'menton'] },
+    tient: { bras: ['bas', 'devant'] },
+    saute: { bras: ['haut', 'leve'], dy: -45 },
+    plonge: { bras: ['haut', 'haut'], rot: -62, dy: -20 },
+    tombe: { bras: ['haut', 'oblique'], rot: 72, dy: -10 },
+    court: { bras: ['oblique', 'leve'], rot: 10, vitesse: true },
+  };
+  const EXPRESSIONS = ['normal', 'joie', 'rire', 'surpris', 'inquiet', 'fache', 'fier', 'gene', 'crie'];
+  const OBJETS = ['carton', 'loupe', 'ballon', 'baguette', 'micro', 'livre', 'pioche', 'trophee', 'cle', 'fleur', 'os', 'etoile', 'diademe'];
+  const ANGLES = { bas: 14, haut: 165, leve: 135, point: 95, oblique: 55 };
+
+  // ---------------------------------------------------------------- bras
+  function bras(side, pose, sx, peau, manche, opt) {
+    const ex = side * 34 * sx, ey = -168;
+    let hx, hy, coude = null;
+    if (pose === 'hanche') { coude = [ex + side * 26, ey + 30]; hx = side * 30 * sx; hy = -112; }
+    else if (pose === 'devant') { coude = [ex + side * 10, ey + 40]; hx = side * 10; hy = -128; }
+    else if (pose === 'menton') { coude = [ex + side * 4, ey + 46]; hx = side * 22; hy = -192; }
+    else {
+      const a = (ANGLES[pose] ?? 14) * Math.PI / 180;
+      hx = ex + side * Math.sin(a) * 64; hy = ey + Math.cos(a) * 64;
+    }
+    const pts = coude ? `${ex},${ey} ${coude[0]},${coude[1]} ${hx},${hy}` : `${ex},${ey} ${hx},${hy}`;
+    const mx = coude ? (ex + coude[0]) / 2 : ex + (hx - ex) * 0.38;
+    const my = coude ? (ey + coude[1]) / 2 : ey + (hy - ey) * 0.38;
+    const longue = opt.mancheLongue;
+    const peauBras = longue ? manche : peau;
+    let s = `<polyline points="${pts}" fill="none" stroke="${L}" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<polyline points="${pts}" fill="none" stroke="${peauBras}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (!longue) {
+      s += `<line x1="${ex}" y1="${ey}" x2="${mx}" y2="${my}" stroke="${L}" stroke-width="27" stroke-linecap="round"/>`;
+      s += `<line x1="${ex}" y1="${ey}" x2="${mx}" y2="${my}" stroke="${manche}" stroke-width="21" stroke-linecap="round"/>`;
+    }
+    if (opt.gants) s += `<circle cx="${hx}" cy="${hy}" r="14" fill="${opt.gants}" stroke="${L}" stroke-width="${SW}"/>`;
+    else if (opt.pince) s += `<path d="M${hx - 10},${hy - 4} q10,22 20,0" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"/>`;
+    else s += `<circle cx="${hx}" cy="${hy}" r="10" fill="${peau}" stroke="${L}" stroke-width="${SW}"/>`;
+    return { svg: s, main: [hx, hy] };
+  }
+
+  // ---------------------------------------------------------------- visage
+  function visage(expr, o = {}) {
+    const yeux = o.yeux ?? -236, bouche = o.bouche ?? -206, ex = o.ecart ?? 19;
+    let s = '';
+    if (!o.sansJoues) {
+      const op = expr === 'gene' ? 0.7 : 0.3;
+      s += `<circle cx="${-ex - 12}" cy="${bouche - 8}" r="9" fill="#ff6f7d" opacity="${op}"/><circle cx="${ex + 12}" cy="${bouche - 8}" r="9" fill="#ff6f7d" opacity="${op}"/>`;
+    }
+    const coul = o.couleurYeux ?? L;
+    const oeil = (x) => `<ellipse cx="${x}" cy="${yeux}" rx="6.5" ry="8.5" fill="${coul}"/><circle cx="${x + 2}" cy="${yeux - 3}" r="2.4" fill="#fff"/>`;
+    const arc = (x) => `<path d="M${x - 8},${yeux + 2} Q${x},${yeux - 9} ${x + 8},${yeux + 2}" fill="none" stroke="${coul}" stroke-width="4" stroke-linecap="round"/>`;
+    const sourcil = (x, d1, d2) => `<path d="M${x - 9},${yeux - 14 + d1} L${x + 9},${yeux - 14 + d2}" stroke="${L}" stroke-width="4.5" stroke-linecap="round"/>`;
+    switch (expr) {
+      case 'joie': case 'rire': s += arc(-ex) + arc(ex); break;
+      case 'surpris': case 'crie':
+        for (const x of [-ex, ex]) s += `<circle cx="${x}" cy="${yeux}" r="10" fill="#fff" stroke="${L}" stroke-width="3"/><circle cx="${x}" cy="${yeux}" r="4.5" fill="${coul}"/>`;
+        s += `<path d="M${-ex - 9},${yeux - 20} Q${-ex},${yeux - 27} ${-ex + 9},${yeux - 20}" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/><path d="M${ex - 9},${yeux - 20} Q${ex},${yeux - 27} ${ex + 9},${yeux - 20}" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/>`;
+        break;
+      case 'fier':
+        s += `<path d="M${-ex - 8},${yeux} L${-ex + 8},${yeux}" stroke="${coul}" stroke-width="4.5" stroke-linecap="round"/><path d="M${ex - 8},${yeux} L${ex + 8},${yeux}" stroke="${coul}" stroke-width="4.5" stroke-linecap="round"/>`;
+        s += sourcil(-ex, -2, -6) + sourcil(ex, -6, -2); break;
+      case 'fache': s += oeil(-ex) + oeil(ex) + sourcil(-ex, -4, 4) + sourcil(ex, 4, -4); break;
+      case 'inquiet': case 'gene': s += oeil(-ex) + oeil(ex) + sourcil(-ex, 4, -4) + sourcil(ex, -4, 4); break;
+      default: s += oeil(-ex) + oeil(ex);
+    }
+    if (!o.sansNez) s += `<path d="M-3,${bouche - 16} Q2,${bouche - 11} -2,${bouche - 7}" fill="none" stroke="${L}" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>`;
+    switch (expr) {
+      case 'joie': s += `<path d="M-17,${bouche - 4} Q0,${bouche + 16} 17,${bouche - 4} Z" fill="#7a1f2b" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>`; break;
+      case 'rire': s += `<path d="M-20,${bouche - 6} Q0,${bouche + 22} 20,${bouche - 6} Z" fill="#7a1f2b" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M-9,${bouche + 6} Q0,${bouche + 1} 9,${bouche + 6} Q0,${bouche + 12} -9,${bouche + 6}" fill="#ff7b86"/>`; break;
+      case 'surpris': s += `<ellipse cx="0" cy="${bouche}" rx="7" ry="9" fill="#7a1f2b" stroke="${L}" stroke-width="3"/>`; break;
+      case 'crie': s += `<ellipse cx="0" cy="${bouche}" rx="12" ry="13" fill="#7a1f2b" stroke="${L}" stroke-width="3"/>`; break;
+      case 'fache': s += `<path d="M-13,${bouche + 5} Q0,${bouche - 7} 13,${bouche + 5}" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/>`; break;
+      case 'inquiet': s += `<path d="M-13,${bouche + 2} q4,-5 9,0 q4,5 9,0 q3,-4 5,-1" fill="none" stroke="${L}" stroke-width="3.5" stroke-linecap="round"/>`; break;
+      case 'gene': s += `<path d="M-9,${bouche} q4,-4 9,0 q4,4 9,0" fill="none" stroke="${L}" stroke-width="3.5" stroke-linecap="round"/><path d="M46,${yeux - 26} q6,10 0,14 q-6,-4 0,-14" fill="#7fd3ff" stroke="${L}" stroke-width="2"/>`; break;
+      case 'fier': s += `<path d="M-12,${bouche - 2} Q4,${bouche + 8} 16,${bouche - 6}" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/>`; break;
+      default: s += `<path d="M-12,${bouche - 3} Q0,${bouche + 8} 12,${bouche - 3}" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/>`;
+    }
+    return s;
+  }
+
+  // ---------------------------------------------------------------- cheveux et chapeaux
+  function cheveux(style, c) {
+    let back = '', front = '';
+    const st = `stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"`;
+    switch (style) {
+      case 'pics': front = `<path d="M-55,-236 Q-60,-275 -40,-284 L-44,-298 L-24,-290 L-22,-306 L-4,-293 L6,-308 L16,-292 L32,-302 L32,-286 L50,-288 L45,-272 Q60,-258 55,-236 Q48,-262 30,-266 Q8,-256 -12,-268 Q-34,-258 -55,-236 Z" fill="${c}" ${st}/>`; break;
+      case 'court': front = `<path d="M-54,-238 Q-56,-290 0,-292 Q56,-290 54,-238 Q46,-268 0,-270 Q-46,-268 -54,-238 Z" fill="${c}" ${st}/>`; break;
+      case 'rase': front = `<path d="M-53,-244 Q-50,-288 0,-289 Q50,-288 53,-244 Q40,-276 0,-277 Q-40,-276 -53,-244 Z" fill="${c}" ${st}/>`; break;
+      case 'longs':
+        back = `<path d="M-58,-250 Q-72,-190 -60,-150 L-30,-160 Q-44,-200 -40,-240 Z M58,-250 Q72,-190 60,-150 L30,-160 Q44,-200 40,-240 Z" fill="${c}" ${st}/>`;
+        front = `<path d="M-57,-232 Q-62,-294 0,-296 Q62,-294 57,-232 Q50,-270 18,-272 Q0,-262 -18,-272 Q-50,-270 -57,-232 Z" fill="${c}" ${st}/>`; break;
+      case 'queue':
+        back = `<path d="M30,-280 Q84,-282 80,-220 Q74,-250 46,-256 Z" fill="${c}" ${st}/><circle cx="42" cy="-276" r="7" fill="#ff4f8b" stroke="${L}" stroke-width="2"/>`;
+        front = `<path d="M-56,-234 Q-60,-294 0,-294 Q58,-292 56,-236 Q48,-266 10,-268 Q-30,-276 -56,-234 Z" fill="${c}" ${st}/>`; break;
+      case 'couettes':
+        back = `<path d="M-50,-262 Q-100,-262 -92,-206 Q-80,-236 -56,-240 Z M50,-262 Q100,-262 92,-206 Q80,-236 56,-240 Z" fill="${c}" ${st}/>`;
+        front = `<path d="M-56,-234 Q-60,-294 0,-294 Q60,-294 56,-234 Q48,-266 0,-270 Q-48,-266 -56,-234 Z" fill="${c}" ${st}/><circle cx="-54" cy="-262" r="7" fill="#ffd60a" stroke="${L}" stroke-width="2"/><circle cx="54" cy="-262" r="7" fill="#ffd60a" stroke="${L}" stroke-width="2"/>`; break;
+      case 'boucles':
+        for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1); front += `<circle cx="${Math.cos(a) * 54}" cy="${-244 + Math.sin(a) * 50}" r="20" fill="${c}" ${st}/>`; }
+        front += `<path d="M-50,-250 Q0,-300 50,-250 Q0,-262 -50,-250 Z" fill="${c}"/>`; break;
+      case 'chignon':
+        back = `<circle cx="0" cy="-300" r="22" fill="${c}" ${st}/>`;
+        front = `<path d="M-56,-234 Q-60,-292 0,-292 Q60,-292 56,-234 Q50,-268 0,-272 Q-50,-268 -56,-234 Z" fill="${c}" ${st}/>`; break;
+      case 'plaque':
+        back = `<path d="M40,-262 Q78,-262 74,-232 Q70,-246 50,-244 Z" fill="${c}" ${st}/>`;
+        front = `<path d="M-55,-240 Q-58,-294 4,-292 Q58,-292 55,-240 Q52,-266 30,-270 Q-10,-282 -40,-262 Q-50,-254 -55,-240 Z" fill="${c}" ${st}/>`; break;
+      case 'dreads':
+        for (let i = 0; i < 7; i++) {
+          const x = -56 + i * 4, y0 = -262 + i * 2;
+          for (const sg of [1, -1]) back += `<path d="M${sg * x},${y0} Q${sg * (x - 10)},${-210 + i * 4} ${sg * (x - 4)},${-176 + i * 3}" fill="none" stroke="${L}" stroke-width="15" stroke-linecap="round"/><path d="M${sg * x},${y0} Q${sg * (x - 10)},${-210 + i * 4} ${sg * (x - 4)},${-176 + i * 3}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`;
+        }
+        front = `<path d="M-56,-240 Q-58,-294 0,-296 Q58,-294 56,-240 Q46,-268 0,-272 Q-46,-268 -56,-240 Z" fill="${c}" ${st}/>`; break;
+      case 'blond': front = `<path d="M-56,-232 Q-62,-292 -6,-294 Q56,-294 56,-236 Q50,-262 40,-262 Q10,-262 -14,-276 Q-30,-262 -44,-262 Q-52,-254 -56,-232 Z" fill="${c}" ${st}/>`; break;
+      case 'chauve': front = `<path d="M-55,-226 Q-58,-262 -44,-268 Q-46,-250 -50,-226 Z" fill="${c}" ${st}/><path d="M55,-226 Q58,-262 44,-268 Q46,-250 50,-226 Z" fill="${c}" ${st}/>`; break;
+      case 'crete': front = `<path d="M-53,-244 Q-50,-286 0,-288 Q50,-286 53,-244 Q40,-274 0,-276 Q-40,-274 -53,-244 Z" fill="#3a2a20" ${st}/><path d="M-14,-282 L-20,-318 L-6,-302 L0,-330 L8,-302 L22,-318 L16,-282 Z" fill="${c}" ${st}/>`; break;
+      default: break;
+    }
+    return { back, front };
+  }
+
+  function chapeau(type, c) {
+    const st = `stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"`;
+    switch (type) {
+      case 'pointu': return `<path d="M-70,-268 Q0,-286 70,-268 Q0,-252 -70,-268 Z" fill="${c}" ${st}/><path d="M-44,-270 L6,-372 Q14,-378 16,-366 L44,-270 Z" fill="${c}" ${st}/><path d="M-6,-320 l4,-9 l4,9 l9,1 l-7,6 l2,9 l-8,-5 l-8,5 l2,-9 l-7,-6 Z" fill="#ffd60a"/>`;
+      case 'explorateur': return `<ellipse cx="0" cy="-270" rx="76" ry="14" fill="${c}" ${st}/><path d="M-44,-270 Q-46,-318 0,-320 Q46,-318 44,-270 Z" fill="${c}" ${st}/><path d="M-44,-280 L44,-280" stroke="#6b4b2a" stroke-width="8"/>`;
+      case 'blanc': return `<ellipse cx="0" cy="-268" rx="74" ry="13" fill="#fafafa" ${st}/><path d="M-42,-268 Q-44,-318 0,-318 Q44,-318 42,-268 Z" fill="#fafafa" ${st}/><path d="M-42,-276 L42,-276" stroke="${L}" stroke-width="9"/>`;
+      case 'casquette': return `<path d="M-54,-258 Q-52,-302 0,-302 Q52,-302 54,-258 Z" fill="${c}" ${st}/><path d="M20,-262 Q70,-266 84,-252 Q60,-246 20,-250 Z" fill="${c}" ${st}/>`;
+      case 'couronne': return `<path d="M-40,-276 L-44,-318 L-22,-296 L0,-326 L22,-296 L44,-318 L40,-276 Z" fill="#ffd60a" ${st}/><circle cx="0" cy="-298" r="5" fill="#e63946"/>`;
+      case 'diademe': return `<path d="M-34,-278 L-24,-294 L-12,-284 L0,-308 L12,-284 L24,-294 L34,-278 Q0,-290 -34,-278 Z" fill="${c}" ${st}/><circle cx="0" cy="-291" r="5" fill="#ff4f8b" stroke="${L}" stroke-width="1.5"/>`;
+      case 'casque-audio': return `<path d="M-60,-232 Q-62,-310 0,-310 Q62,-310 60,-232" fill="none" stroke="${L}" stroke-width="12"/><path d="M-60,-232 Q-62,-310 0,-310 Q62,-310 60,-232" fill="none" stroke="${c}" stroke-width="7"/><rect x="-74" y="-252" width="22" height="34" rx="8" fill="${c}" ${st}/><rect x="52" y="-252" width="22" height="34" rx="8" fill="${c}" ${st}/>`;
+      default: return '';
+    }
+  }
+
+  // ---------------------------------------------------------------- tenues (tronc + jambes)
+  function tenue(t, sx, peau) {
+    const c1 = t.c1 ?? '#2a9d8f', c2 = t.c2 ?? '#264653';
+    let jambes = '', tronc = '', dessus = '', manche = c1, mancheLongue = false;
+    const legs = (pantalon, couleur, bandes) => {
+      let s = '';
+      for (const side of [-1, 1]) {
+        const x = side * 18 * sx;
+        if (pantalon) {
+          s += `<rect x="${x - 12}" y="-104" width="24" height="98" rx="8" fill="${couleur}" stroke="${L}" stroke-width="${SW}"/>`;
+          if (bandes) s += `<line x1="${x + side * 9}" y1="-100" x2="${x + side * 9}" y2="-10" stroke="#fff" stroke-width="3"/>`;
+        } else {
+          s += `<rect x="${x - 10}" y="-74" width="20" height="40" fill="${peau}" stroke="${L}" stroke-width="${SW}"/>`;
+          s += `<rect x="${x - 11}" y="-44" width="22" height="38" rx="4" fill="#fafafa" stroke="${L}" stroke-width="${SW}"/><rect x="${x - 11}" y="-40" width="22" height="7" fill="${couleur}"/>`;
+        }
+        s += `<ellipse cx="${x + side * 4}" cy="-6" rx="19" ry="9" fill="${t.chaussures ?? '#222'}" stroke="${L}" stroke-width="${SW}"/>`;
+      }
+      return s;
+    };
+    const torse = (c) => `<rect x="${-38 * sx}" y="-178" width="${76 * sx}" height="80" rx="20" fill="${c}" stroke="${L}" stroke-width="${SW}"/>`;
+    const shortPath = (c) => `<path d="M${-40 * sx},-104 L${40 * sx},-104 L${42 * sx},-66 L4,-66 L0,-78 L-4,-66 L${-42 * sx},-66 Z" fill="${c}" stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"/>`;
+    switch (t.type) {
+      case 'maillot':
+        jambes = legs(false, c2) + shortPath(c2);
+        tronc = torse(c1) + `<path d="M-16,-178 L0,-160 L16,-178" fill="none" stroke="${c2}" stroke-width="7" stroke-linejoin="round"/>`;
+        if (t.num) tronc += `<text x="0" y="-116" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="34" fill="${c2}">${t.num}</text>`;
+        break;
+      case 'survet':
+        jambes = legs(true, c1, true);
+        tronc = torse(c1) + `<line x1="-6" y1="-176" x2="-6" y2="-100" stroke="#fff" stroke-width="3"/><line x1="6" y1="-176" x2="6" y2="-100" stroke="#fff" stroke-width="3"/>`;
+        mancheLongue = true; break;
+      case 'combi': // combinaison spatiale
+        jambes = legs(true, c1);
+        tronc = torse(c1) + `<rect x="${-38 * sx}" y="-112" width="${76 * sx}" height="10" fill="${c2}"/><rect x="-14" y="-160" width="28" height="22" rx="4" fill="${c2}" stroke="${L}" stroke-width="2"/><circle cx="-6" cy="-149" r="3" fill="#ffd60a"/><circle cx="6" cy="-149" r="3" fill="#e63946"/>`;
+        mancheLongue = true; break;
+      case 'cape': // super-heros
+        jambes = legs(true, c1);
+        tronc = `<path d="M${-36 * sx},-176 L${-62 * sx},-20 L${62 * sx},-20 L${36 * sx},-176 Z" fill="${c2}" stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"/>` + torse(c1);
+        tronc += `<circle cx="0" cy="-140" r="17" fill="#ffd60a" stroke="${L}" stroke-width="2.5"/><text x="0" y="-132" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="22" fill="${c2}">${t.embleme ?? '★'}</text>`;
+        tronc += `<rect x="${-38 * sx}" y="-108" width="${76 * sx}" height="8" fill="${c2}"/>`;
+        mancheLongue = true; break;
+      case 'robe': // robe de magicien, longue
+        jambes = legs(true, '#3a2a20');
+        tronc = `<path d="M${-38 * sx},-176 L${-50 * sx},-22 L${50 * sx},-22 L${38 * sx},-176 Z" fill="${c1}" stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"/>`;
+        tronc += `<path d="M-10,-120 l4,-9 l4,9 l9,1 l-7,6 l2,9 l-8,-5 l-8,5 l2,-9 l-7,-6 Z" fill="#ffd60a"/><path d="M20,-70 l3,-7 l3,7 l7,1 l-5,4 l1,7 l-6,-4 l-6,4 l1,-7 l-5,-4 Z" fill="#ffd60a"/>`;
+        tronc += `<path d="M${-38 * sx},-176 L0,-150 L${38 * sx},-176" fill="none" stroke="${c2}" stroke-width="7"/>`;
+        mancheLongue = true; break;
+      case 'explo': // explorateur
+        jambes = legs(false, c2) + shortPath(c2);
+        tronc = torse(c1) + `<path d="M-18,-178 L0,-162 L18,-178" fill="#fff" stroke="${L}" stroke-width="2"/><rect x="-30" y="-140" width="18" height="16" rx="2" fill="none" stroke="${L}" stroke-width="2"/><rect x="12" y="-140" width="18" height="16" rx="2" fill="none" stroke="${L}" stroke-width="2"/><rect x="${-38 * sx}" y="-108" width="${76 * sx}" height="8" fill="#6b4b2a"/>`;
+        break;
+      case 'blouse': // blouse blanche (scientifique, veterinaire)
+        jambes = legs(true, c2);
+        tronc = `<rect x="${-40 * sx}" y="-178" width="${80 * sx}" height="120" rx="18" fill="#fafafa" stroke="${L}" stroke-width="${SW}"/><path d="M-16,-178 L0,-150 L16,-178" fill="${c1}" stroke="${L}" stroke-width="2"/><line x1="0" y1="-150" x2="0" y2="-62" stroke="${L}" stroke-width="2"/><rect x="12" y="-140" width="16" height="14" fill="none" stroke="${L}" stroke-width="2"/><rect x="16" y="-150" width="4" height="14" fill="#2b6fd6"/>`;
+        manche = '#fafafa'; mancheLongue = true; break;
+      case 'scene': // tenue de scene a paillettes
+        jambes = legs(true, c2);
+        tronc = torse(c1);
+        for (let i = 0; i < 7; i++) tronc += `<circle cx="${-26 + (i * 37) % 52}" cy="${-168 + i * 10}" r="3" fill="#fff" opacity=".9"/>`;
+        tronc += `<path d="M-38,-178 L-20,-150 L-20,-100 M38,-178 L20,-150 L20,-100" fill="none" stroke="${c2}" stroke-width="5"/>`;
+        mancheLongue = true; break;
+      case 'princesse': // grande robe evasee, ceinture et noeud
+        jambes = legs(true, c2);
+        tronc = `<path d="M${-30 * sx},-112 C${-46 * sx},-80 ${-72 * sx},-48 ${-70 * sx},-16 Q${-35 * sx},-4 0,-16 Q${35 * sx},-4 ${70 * sx},-16 C${72 * sx},-48 ${46 * sx},-80 ${30 * sx},-112 Z" fill="${c1}" stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"/>`;
+        tronc += `<path d="M-6,-108 Q-14,-60 -30,-12 M8,-108 Q18,-62 36,-12" fill="none" stroke="${c2}" stroke-width="4" opacity=".8"/>`;
+        tronc += `<rect x="${-34 * sx}" y="-178" width="${68 * sx}" height="72" rx="20" fill="${c1}" stroke="${L}" stroke-width="${SW}"/><path d="M-16,-178 Q0,-158 16,-178" fill="${peau}" stroke="${L}" stroke-width="2.5"/>`;
+        tronc += `<rect x="${-33 * sx}" y="-116" width="${66 * sx}" height="10" rx="4" fill="${c2}" stroke="${L}" stroke-width="2"/><path d="M0,-111 l-15,-8 l0,16 Z M0,-111 l15,-8 l0,16 Z" fill="${c2}" stroke="${L}" stroke-width="2"/>`;
+        break;
+      case 'robot':
+        jambes = `<rect x="${-30 * sx}" y="-92" width="20" height="84" fill="#b8c2cc" stroke="${L}" stroke-width="${SW}"/><rect x="${10 * sx}" y="-92" width="20" height="84" fill="#b8c2cc" stroke="${L}" stroke-width="${SW}"/><rect x="${-36 * sx}" y="-14" width="32" height="12" rx="4" fill="#5f6b78" stroke="${L}" stroke-width="2"/><rect x="${4 * sx}" y="-14" width="32" height="12" rx="4" fill="#5f6b78" stroke="${L}" stroke-width="2"/>`;
+        tronc = `<rect x="${-42 * sx}" y="-180" width="${84 * sx}" height="92" rx="10" fill="${c1}" stroke="${L}" stroke-width="${SW}"/><rect x="-22" y="-160" width="44" height="30" rx="6" fill="${c2}" stroke="${L}" stroke-width="2"/><circle cx="-10" cy="-145" r="5" fill="#7fff7f"/><circle cx="8" cy="-145" r="5" fill="#ffd60a"/><rect x="-20" y="-118" width="40" height="8" rx="3" fill="#5f6b78"/>`;
+        manche = '#b8c2cc'; mancheLongue = true; break;
+      default: // civil
+        jambes = legs(true, c2);
+        tronc = torse(c1) + `<path d="M-14,-178 L0,-164 L14,-178" fill="#fff" stroke="${L}" stroke-width="2.5"/>`;
+        manche = c1;
+    }
+    return { jambes, tronc, manche, mancheLongue };
+  }
+
+  // ---------------------------------------------------------------- tetes speciales
+  function teteHumaine(d, expr) {
+    let g = '';
+    const cube = d.espece === 'cube';
+    if (cube) {
+      g += `<rect x="-56" y="-290" width="112" height="108" rx="6" fill="${d.peau}" stroke="${L}" stroke-width="${SW}"/>`;
+      if (d.cheveux && d.cheveux[0] !== 'aucun') g += `<rect x="-56" y="-290" width="112" height="28" fill="${d.cheveux[1]}" stroke="${L}" stroke-width="${SW}"/><rect x="-56" y="-262" width="16" height="22" fill="${d.cheveux[1]}"/><rect x="40" y="-262" width="16" height="22" fill="${d.cheveux[1]}"/>`;
+      // yeux et bouche en pixels
+      const e = expr === 'joie' || expr === 'rire' || expr === 'fier';
+      g += `<rect x="-30" y="-244" width="14" height="${e ? 6 : 14}" fill="${L}"/><rect x="16" y="-244" width="14" height="${e ? 6 : 14}" fill="${L}"/>`;
+      if (expr === 'surpris' || expr === 'crie') g += `<rect x="-10" y="-214" width="20" height="18" fill="#7a1f2b"/>`;
+      else if (expr === 'fache' || expr === 'inquiet') g += `<rect x="-20" y="-208" width="40" height="7" fill="${L}"/><rect x="-30" y="-256" width="16" height="5" fill="${L}"/><rect x="14" y="-256" width="16" height="5" fill="${L}"/>`;
+      else g += `<rect x="-22" y="-214" width="8" height="8" fill="${L}"/><rect x="-14" y="-206" width="28" height="8" fill="${L}"/><rect x="14" y="-214" width="8" height="8" fill="${L}"/>`;
+      if (d.chapeau) g += `<g transform="translate(0,-16)">${chapeau(d.chapeau[0], d.chapeau[1])}</g>`;
+      return g;
+    }
+    const ch = d.cheveux ? cheveux(d.cheveux[0], d.cheveux[1]) : { back: '', front: '' };
+    g += ch.back;
+    g += `<circle cx="-53" cy="-228" r="11" fill="${d.peau}" stroke="${L}" stroke-width="${SW}"/><circle cx="53" cy="-228" r="11" fill="${d.peau}" stroke="${L}" stroke-width="${SW}"/>`;
+    g += `<ellipse cx="0" cy="-232" rx="56" ry="54" fill="${d.peau}" stroke="${L}" stroke-width="${SW}"/>`;
+    if (d.barbe) g += `<path d="M-46,-218 Q-40,-170 0,-166 Q40,-170 46,-218 Q36,-196 0,-194 Q-36,-196 -46,-218 Z" fill="${d.barbe}" stroke="${L}" stroke-width="2"/>`;
+    g += visage(expr);
+    if (d.moustache) g += `<path d="M-20,-210 Q-10,-220 0,-213 Q10,-220 20,-210 Q10,-208 0,-211 Q-10,-208 -20,-210 Z" fill="${d.moustache}" stroke="${L}" stroke-width="2"/>`;
+    if (d.lunettes) g += `<rect x="-36" y="-248" width="30" height="22" rx="8" fill="${d.lunettes}" opacity=".85" stroke="${L}" stroke-width="3"/><rect x="6" y="-248" width="30" height="22" rx="8" fill="${d.lunettes}" opacity=".85" stroke="${L}" stroke-width="3"/><path d="M-6,-240 L6,-240" stroke="${L}" stroke-width="3"/>`;
+    if (d.masque) g += `<path d="M-50,-250 Q0,-262 50,-250 L48,-226 Q24,-222 10,-232 Q0,-238 -10,-232 Q-24,-222 -48,-226 Z" fill="${d.masque}" stroke="${L}" stroke-width="2.5" opacity=".95"/>` + `<ellipse cx="-19" cy="-238" rx="8" ry="6" fill="#fff"/><ellipse cx="19" cy="-238" rx="8" ry="6" fill="#fff"/><circle cx="-19" cy="-238" r="3.5" fill="${L}"/><circle cx="19" cy="-238" r="3.5" fill="${L}"/>`;
+    g += ch.front;
+    if (d.chapeau) g += chapeau(d.chapeau[0], d.chapeau[1]);
+    if (d.casque) g += `<circle cx="0" cy="-232" r="74" fill="#bfe9ff" fill-opacity=".28" stroke="#e8f6ff" stroke-width="6"/><path d="M-40,-280 Q-20,-296 4,-298" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>`;
+    return g;
+  }
+
+  function teteRobot(d, expr) {
+    const c = d.tete ?? '#b8c2cc';
+    let g = `<line x1="0" y1="-292" x2="0" y2="-318" stroke="${L}" stroke-width="4"/><circle cx="0" cy="-322" r="8" fill="#e63946" stroke="${L}" stroke-width="2"/>`;
+    g += `<rect x="-58" y="-292" width="116" height="104" rx="18" fill="${c}" stroke="${L}" stroke-width="${SW}"/><rect x="-66" y="-256" width="10" height="32" rx="3" fill="#5f6b78"/><rect x="56" y="-256" width="10" height="32" rx="3" fill="#5f6b78"/>`;
+    g += `<rect x="-44" y="-272" width="88" height="66" rx="12" fill="#1d2b3a" stroke="${L}" stroke-width="2"/>`;
+    g += visage(expr, { yeux: -246, bouche: -222, ecart: 18, sansJoues: true, sansNez: true, couleurYeux: '#7fe7ff' }).replace(/#7a1f2b/g, '#7fe7ff').replace(/stroke="#2b2118" stroke-width="4" stroke-linecap="round"\/>/g, 'stroke="#7fe7ff" stroke-width="4" stroke-linecap="round"/>');
+    return g;
+  }
+
+  function teteAnimal(d, expr) {
+    const c = d.peau, a = d.animal;
+    const st = `stroke="${L}" stroke-width="${SW}"`;
+    let g = '';
+    if (a === 'alien') { // petite creature inventee : un seul grand oeil et deux antennes
+      for (const sg of [-1, 1]) g += `<line x1="${sg * 22}" y1="-278" x2="${sg * 38}" y2="-320" stroke="${L}" stroke-width="4"/><circle cx="${sg * 40}" cy="-324" r="10" fill="#ffd60a" ${st}/>`;
+      g += `<ellipse cx="0" cy="-232" rx="58" ry="54" fill="${c}" ${st}/><circle cx="0" cy="-244" r="24" fill="#fff" ${st}/>`;
+      const ferme = expr === 'joie' || expr === 'rire' || expr === 'fier';
+      g += ferme ? `<path d="M-13,-240 Q0,-256 13,-240" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"/>` : `<circle cx="2" cy="-242" r="11" fill="${L}"/><circle cx="6" cy="-247" r="4" fill="#fff"/>`;
+      if (expr === 'surpris' || expr === 'crie') g += `<ellipse cx="0" cy="-200" rx="11" ry="12" fill="#7a1f2b" ${st}/>`;
+      else if (expr === 'inquiet' || expr === 'gene' || expr === 'fache') g += `<path d="M-15,-196 Q0,-210 15,-196" fill="none" stroke="${L}" stroke-width="4" stroke-linecap="round"/>`;
+      else g += `<path d="M-18,-206 Q0,-184 18,-206 Z" fill="#7a1f2b" ${st} stroke-linejoin="round"/>`;
+      return g;
+    }
+    if (a === 'lion') for (let i = 0; i < 14; i++) { const an = i / 14 * Math.PI * 2; g += `<circle cx="${Math.cos(an) * 60}" cy="${-232 + Math.sin(an) * 58}" r="22" fill="${d.criniere ?? '#b5651d'}" ${st}/>`; }
+    if (a === 'lapin') g += `<ellipse cx="-24" cy="-312" rx="14" ry="44" fill="${c}" ${st}/><ellipse cx="24" cy="-312" rx="14" ry="44" fill="${c}" ${st}/><ellipse cx="-24" cy="-310" rx="6" ry="30" fill="#ffb3c1"/><ellipse cx="24" cy="-310" rx="6" ry="30" fill="#ffb3c1"/>`;
+    if (a === 'ours' || a === 'lion' || a === 'panda') g += `<circle cx="-42" cy="-276" r="16" fill="${a === 'panda' ? L : c}" ${st}/><circle cx="42" cy="-276" r="16" fill="${a === 'panda' ? L : c}" ${st}/>`;
+    if (a === 'chat') g += `<path d="M-50,-262 L-40,-310 L-14,-282 Z M50,-262 L40,-310 L14,-282 Z" fill="${c}" ${st}/>`;
+    if (a === 'singe') g += `<circle cx="-58" cy="-232" r="18" fill="${c}" ${st}/><circle cx="58" cy="-232" r="18" fill="${c}" ${st}/><circle cx="-58" cy="-232" r="9" fill="#f2c9a0"/><circle cx="58" cy="-232" r="9" fill="#f2c9a0"/>`;
+    if (a === 'elephant') g += `<ellipse cx="-62" cy="-232" rx="30" ry="40" fill="${c}" ${st}/><ellipse cx="62" cy="-232" rx="30" ry="40" fill="${c}" ${st}/>`;
+    g += `<ellipse cx="0" cy="-232" rx="54" ry="52" fill="${c}" ${st}/>`;
+    if (a === 'singe') g += `<ellipse cx="0" cy="-222" rx="38" ry="34" fill="#f2c9a0"/>`;
+    if (a === 'panda') g += `<ellipse cx="-20" cy="-236" rx="14" ry="17" fill="${L}"/><ellipse cx="20" cy="-236" rx="14" ry="17" fill="${L}"/>`;
+    if (a !== 'elephant') g += `<ellipse cx="0" cy="-210" rx="22" ry="16" fill="${a === 'singe' ? '#f2c9a0' : '#fff4e6'}" opacity=".9"/><ellipse cx="0" cy="-218" rx="7" ry="5" fill="${L}"/>`;
+    g += visage(expr, { sansNez: true, bouche: -200, couleurYeux: a === 'panda' ? '#fff' : L });
+    if (a === 'elephant') g += `<path d="M-12,-214 Q-14,-150 10,-140 Q20,-138 18,-150 Q6,-156 12,-214 Z" fill="${c}" ${st}/>`;
+    if (a === 'chat' || a === 'lion') g += `<path d="M-34,-212 L-62,-216 M-34,-206 L-62,-202 M34,-212 L62,-216 M34,-206 L62,-202" stroke="${L}" stroke-width="2"/>`;
+    if (d.chapeau) g += chapeau(d.chapeau[0], d.chapeau[1]);
+    return g;
+  }
+
+  // ---------------------------------------------------------------- dinosaures et dragons
+  function dino(d, o) {
+    const c = d.peau, c2 = d.ventre ?? '#f6e7b0', expr = o.expr ?? 'normal';
+    const st = `stroke="${L}" stroke-width="${SW}" stroke-linejoin="round"`;
+    let g = `<ellipse cx="0" cy="2" rx="70" ry="10" fill="#000" opacity=".18"/>`;
+    // queue, pattes, corps
+    g += `<path d="M-40,-60 Q-110,-50 -150,-20 Q-100,-40 -40,-30 Z" fill="${c}" ${st}/>`;
+    g += `<rect x="-36" y="-60" width="26" height="58" rx="10" fill="${c}" ${st}/><rect x="14" y="-60" width="26" height="58" rx="10" fill="${c}" ${st}/>`;
+    if (d.forme === 'dragon') g += `<path d="M-20,-150 Q-90,-230 -120,-150 Q-90,-170 -70,-130 Z" fill="${d.ailes ?? '#b388eb'}" ${st}/><path d="M20,-150 Q90,-230 120,-150 Q90,-170 70,-130 Z" fill="${d.ailes ?? '#b388eb'}" ${st}/>`;
+    g += `<ellipse cx="0" cy="-90" rx="62" ry="58" fill="${c}" ${st}/><ellipse cx="6" cy="-78" rx="38" ry="40" fill="${c2}"/>`;
+    if (d.forme === 'tricera') g += `<path d="M-60,-232 Q0,-300 60,-232 Q0,-250 -60,-232 Z" fill="${d.collerette ?? '#f4a261'}" ${st}/>`;
+    if (d.forme !== 'dragon' && d.forme !== 'tricera') for (let i = 0; i < 4; i++) g += `<path d="M${-58 + i * 6},${-118 - i * 20} l-18,-8 l10,18 Z" fill="${d.plaques ?? '#e76f51'}" ${st}/>`;
+    // petits bras
+    const [bg, bd] = (POSES[o.pose] ?? POSES.debout).bras;
+    const brasDino = (side, p) => { const up = p === 'haut' || p === 'leve' || p === 'point'; return `<path d="M${side * 40},-120 q${side * 22},${up ? -26 : 4} ${side * 30},${up ? -30 : 14}" fill="none" stroke="${L}" stroke-width="14" stroke-linecap="round"/><path d="M${side * 40},-120 q${side * 22},${up ? -26 : 4} ${side * 30},${up ? -30 : 14}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/>`; };
+    g += brasDino(-1, bg) + brasDino(1, bd);
+    // tete
+    g += `<ellipse cx="0" cy="-196" rx="60" ry="50" fill="${c}" ${st}/><ellipse cx="8" cy="-176" rx="44" ry="22" fill="${c2}"/>`;
+    if (d.forme === 'tricera') g += `<path d="M-30,-232 l-6,-34 l16,30 Z M30,-232 l6,-34 l-16,30 Z M0,-186 l-4,-22 l12,18 Z" fill="#fff8e1" ${st}/>`;
+    if (d.forme === 'dragon') g += `<path d="M-34,-236 l-10,-24 l20,14 Z M34,-236 l10,-24 l-20,14 Z" fill="#fff8e1" ${st}/>`;
+    g += visage(expr, { yeux: -210, bouche: -176, ecart: 22, sansNez: true });
+    if (d.forme === 'rex') g += `<path d="M-24,-168 l6,8 l6,-8 M6,-168 l6,8 l6,-8" fill="#fff" stroke="${L}" stroke-width="1.5"/>`;
+    return g;
+  }
+
+  // ---------------------------------------------------------------- personnage
+  function perso(d, o = {}) {
+    if (!d) throw new Error('Personnage inconnu');
+    const p = POSES[o.pose] ?? POSES.debout;
+    const s = (o.s ?? 0.6) * (d.taille ?? 1);
+    const expr = EXPRESSIONS.includes(o.expr) ? o.expr : 'normal';
+    let g = '';
+    if (d.espece === 'dino') {
+      g = dino(d, { ...o, expr });
+    } else {
+      const sx = d.corps ?? 1;
+      const t = tenue(d.tenue ?? { type: 'civil' }, sx, d.peau);
+      const [bg, bd] = o.bras ?? p.bras;
+      if (!p.rot) g += `<ellipse cx="0" cy="2" rx="${52 * sx}" ry="9" fill="#000" opacity=".18"/>`;
+      g += t.jambes;
+      const optBras = { mancheLongue: t.mancheLongue, gants: d.gants, pince: d.espece === 'robot' };
+      const peauBras = d.espece === 'robot' ? '#b8c2cc' : d.peau;
+      const BG = bras(-1, bg, sx, peauBras, t.manche, optBras);
+      const BD = bras(1, bd, sx, peauBras, t.manche, optBras);
+      const devant = (q) => q === 'devant' || q === 'hanche' || q === 'menton';
+      if (!devant(bg)) g += BG.svg;
+      if (!devant(bd)) g += BD.svg;
+      g += t.tronc;
+      if (d.capitaine) g += `<circle cx="${-24 * sx}" cy="-160" r="10" fill="#fff" stroke="${L}" stroke-width="2"/><text x="${-24 * sx}" y="-155" text-anchor="middle" font-family="Arial" font-weight="900" font-size="14" fill="${L}">C</text>`;
+      if (d.sifflet) g += `<path d="M-14,-178 L0,-140 L14,-178" fill="none" stroke="#e7e7e7" stroke-width="3"/><rect x="-7" y="-144" width="18" height="11" rx="4" fill="#c8c8c8" stroke="${L}" stroke-width="2"/>`;
+      if (d.espece === 'robot') g += teteRobot(d, expr);
+      else if (d.espece === 'animal') g += teteAnimal(d, expr);
+      else g += teteHumaine(d, expr);
+      if (devant(bg)) g += BG.svg;
+      if (devant(bd)) g += BD.svg;
+      g += objet(o.objet, BD.main);
+    }
+    const flip = o.flip ? -1 : 1;
+    const rot = p.rot ? ` rotate(${p.rot} 0 -150)` : '';
+    const y = (o.y ?? 342) + (p.dy ?? 0);
+    let out = `<g transform="translate(${o.x ?? 200},${y}) scale(${flip * s},${s})${rot}">${g}</g>`;
+    if (p.vitesse) out = vitesse({ x: (o.x ?? 200) - 150 * s, y: y - 160 * s, l: 90 * s, n: 4, dy: 22 * s, c: '#ffffff' }) + out;
+    return out;
+  }
+
+  function objet(nom, [mx, my]) {
+    switch (nom) {
+      case 'carton': return `<rect x="${mx - 14}" y="${my - 56}" width="32" height="44" rx="4" fill="#ffd60a" stroke="${L}" stroke-width="${SW}" transform="rotate(10 ${mx} ${my})"/>`;
+      case 'loupe': return `<line x1="${mx}" y1="${my}" x2="${mx + 18}" y2="${my - 22}" stroke="#6b4b2a" stroke-width="9" stroke-linecap="round"/><circle cx="${mx + 30}" cy="${my - 38}" r="20" fill="#cfefff" fill-opacity=".7" stroke="${L}" stroke-width="5"/>`;
+      case 'ballon': return ballon(mx + 6, my - 20, 18);
+      case 'baguette': return `<line x1="${mx}" y1="${my}" x2="${mx + 34}" y2="${my - 50}" stroke="#6b4b2a" stroke-width="7" stroke-linecap="round"/>` + etoiles({ pts: [[mx + 40, my - 58, 13]] });
+      case 'micro': return `<line x1="${mx}" y1="${my}" x2="${mx + 10}" y2="${my - 30}" stroke="#333" stroke-width="8" stroke-linecap="round"/><circle cx="${mx + 14}" cy="${my - 40}" r="13" fill="#9aa5b1" stroke="${L}" stroke-width="3"/>`;
+      case 'livre': return `<g transform="translate(${mx},${my - 24}) rotate(-10)"><rect x="-26" y="-20" width="52" height="38" rx="3" fill="#e63946" stroke="${L}" stroke-width="3"/><line x1="0" y1="-20" x2="0" y2="18" stroke="${L}" stroke-width="3"/></g>`;
+      case 'pioche': return `<line x1="${mx}" y1="${my + 10}" x2="${mx + 20}" y2="${my - 60}" stroke="#8a5a2b" stroke-width="9"/><path d="M${mx - 12},${my - 64} Q${mx + 20},${my - 84} ${mx + 52},${my - 56}" fill="none" stroke="#7d8b99" stroke-width="12" stroke-linecap="square"/>`;
+      case 'trophee': return `<g transform="translate(${mx + 4},${my - 30})"><path d="M-20,-26 L20,-26 Q22,6 0,10 Q-22,6 -20,-26 Z" fill="#ffd60a" stroke="${L}" stroke-width="3"/><rect x="-5" y="10" width="10" height="12" fill="#ffd60a" stroke="${L}" stroke-width="2"/><rect x="-14" y="22" width="28" height="8" fill="#8a5a2b" stroke="${L}" stroke-width="2"/></g>`;
+      case 'cle': return `<g transform="translate(${mx + 8},${my - 24}) rotate(-30)"><circle cx="0" cy="-16" r="11" fill="none" stroke="#e9c46a" stroke-width="7"/><rect x="-3" y="-6" width="7" height="34" fill="#e9c46a"/><rect x="4" y="18" width="10" height="5" fill="#e9c46a"/></g>`;
+      case 'diademe': return `<g transform="translate(${mx + 6},${my - 24})"><path d="M-22,8 L-24,-14 L-11,-4 L0,-22 L11,-4 L24,-14 L22,8 Z" fill="#ffd60a" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><circle cx="0" cy="-3" r="5" fill="#ff4f8b" stroke="${L}" stroke-width="1.5"/></g>`;
+      case 'fleur': return `<line x1="${mx}" y1="${my}" x2="${mx + 6}" y2="${my - 40}" stroke="#2a9d4a" stroke-width="5"/><circle cx="${mx + 6}" cy="${my - 46}" r="12" fill="#ff70a6" stroke="${L}" stroke-width="2"/><circle cx="${mx + 6}" cy="${my - 46}" r="5" fill="#ffd60a"/>`;
+      case 'os': return `<g transform="translate(${mx + 6},${my - 16}) rotate(-25)"><rect x="-22" y="-5" width="44" height="10" fill="#fff8e1" stroke="${L}" stroke-width="2"/><circle cx="-24" cy="-6" r="7" fill="#fff8e1" stroke="${L}" stroke-width="2"/><circle cx="-24" cy="6" r="7" fill="#fff8e1" stroke="${L}" stroke-width="2"/><circle cx="24" cy="-6" r="7" fill="#fff8e1" stroke="${L}" stroke-width="2"/><circle cx="24" cy="6" r="7" fill="#fff8e1" stroke="${L}" stroke-width="2"/></g>`;
+      case 'etoile': return etoiles({ pts: [[mx + 6, my - 26, 20]] });
+      default: return '';
+    }
+  }
+
+  function ballon(x, y, r) {
+    return `<g transform="translate(${x},${y}) scale(${r / 20})"><circle r="20" fill="#fff" stroke="${L}" stroke-width="3"/><path d="M0,-7 L7,-2 L4,6 L-4,6 L-7,-2 Z" fill="${L}"/><path d="M0,-7 L0,-19 M7,-2 L18,-6 M4,6 L11,16 M-4,6 L-11,16 M-7,-2 L-18,-6" stroke="${L}" stroke-width="2.5"/></g>`;
+  }
+  function vitesse(o) {
+    let s = '';
+    for (let i = 0; i < (o.n ?? 6); i++) { const y = o.y + i * (o.dy ?? 12); s += `<line x1="${o.x}" y1="${y}" x2="${o.x + (o.l ?? 80) - i * 6}" y2="${y}" stroke="${o.c ?? '#fff'}" stroke-width="4" stroke-linecap="round" opacity=".85"/>`; }
+    return s;
+  }
+  function etoiles(o) {
+    let s = '';
+    (o.pts ?? []).forEach(([x, y, r]) => {
+      const pts = [];
+      for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2; const rr = i % 2 ? r * 0.45 : r; pts.push(`${(x + rr * Math.cos(a)).toFixed(1)},${(y + rr * Math.sin(a)).toFixed(1)}`); }
+      s += `<polygon points="${pts.join(' ')}" fill="#ffd60a" stroke="${L}" stroke-width="2"/>`;
+    });
+    return s;
+  }
+  function sfx(o) {
+    const fs = o.size ?? 40;
+    return `<text x="${o.x}" y="${o.y}" transform="rotate(${o.rot ?? -8} ${o.x} ${o.y})" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="${o.c ?? '#ff3b30'}" stroke="${L}" stroke-width="${fs / 14}" paint-order="stroke">${o.t}</text>`;
+  }
+
+  // ---------------------------------------------------------------- decors
+  // Generateur pseudo-aleatoire deterministe (un decor identique a chaque rendu)
+  const alea = (graine) => { let x = graine; return () => (x = (x * 9301 + 49297) % 233280) / 233280; };
+  function foule(w, y0, y1, cols) {
+    let s = '', k = 0;
+    for (let y = y0 + 8; y < y1; y += 13) for (let x = (y / 13) % 2 ? 6 : 12; x < w; x += 13) { k = (k * 37 + 11) % 97; s += `<circle cx="${x}" cy="${y}" r="5" fill="${cols[k % cols.length]}" opacity=".9"/>`; }
+    return s;
+  }
+  const ciel = (w, h, c1, c2, id) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${id})"/>`;
+  const sol = (w, h, y, c1, c2) => { let s = `<rect y="${y}" width="${w}" height="${h - y}" fill="${c1}"/>`; for (let i = 0; i < w; i += 80) s += `<rect x="${i}" y="${y}" width="40" height="${h - y}" fill="${c2}"/>`; return s; };
+  const ciel_etoile = (w, h, n, graine) => { const r = alea(graine); let s = ''; for (let i = 0; i < n; i++) s += `<circle cx="${(r() * w).toFixed(0)}" cy="${(r() * h * 0.7).toFixed(0)}" r="${(1 + r() * 2).toFixed(1)}" fill="#fff" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`; return s; };
+  const arbre = (x, y, c = '#3d8b40', t = 1) => `<rect x="${x - 7 * t}" y="${y - 50 * t}" width="${14 * t}" height="${50 * t}" fill="#7a4e2d" stroke="${L}" stroke-width="2"/><circle cx="${x}" cy="${y - 70 * t}" r="${34 * t}" fill="${c}" stroke="${L}" stroke-width="2"/>`;
+  const bloc = (x, y, t, c1, c2) => `<rect x="${x}" y="${y}" width="${t}" height="${t}" fill="${c1}" stroke="${c2}" stroke-width="2"/>`;
+
+  const DECORS = {
+    // --- foot
+    stade(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#8fd3ff"/><rect y="20" width="${w}" height="${h * 0.42}" fill="#384a6e"/>` + foule(w, 20, 20 + h * 0.42, ['#2a9d8f', '#ffffff', '#f4a261', '#e9c46a', '#7cc4ff']);
+      const p0 = 30 + h * 0.42;
+      s += `<rect y="${p0 - 10}" width="${w}" height="10" fill="#2a9d8f"/>` + sol(w, h, p0, '#4caf50', '#43a047') + `<line x1="0" y1="${p0 + 30}" x2="${w}" y2="${p0 + 30}" stroke="#fff" stroke-width="3" opacity=".7"/>`;
+      return s;
+    },
+    vestiaire(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#cfe3f3"/>` + `<rect y="${h * 0.78}" width="${w}" height="${h * 0.22}" fill="#b7a58c"/>`;
+      for (let i = 0; i * 58 < w; i++) { const x = 6 + i * 58; s += `<rect x="${x}" y="${h * 0.18}" width="52" height="${h * 0.56}" rx="4" fill="#2a9d8f" stroke="${L}" stroke-width="2"/><rect x="${x + 14}" y="${h * 0.22}" width="24" height="14" rx="2" fill="#fff"/>`; }
+      return s + `<rect x="0" y="${h * 0.7}" width="${w}" height="${h * 0.06}" fill="#a0703f" stroke="${L}" stroke-width="2"/>`;
+    },
+    entrainement(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#a8dcff"/>`;
+      for (let i = 0; i < w; i += 70) s += `<ellipse cx="${i + 30}" cy="${h * 0.42}" rx="44" ry="34" fill="#3d8b40"/>`;
+      s += sol(w, h, h * 0.45, '#4caf50', '#47a64b');
+      for (const c of [0.12, 0.88]) { const x = c * w, y = h * 0.95; s += `<path d="M${x - 12},${y} L${x},${y - 30} L${x + 12},${y} Z" fill="#ff8a1f" stroke="${L}" stroke-width="2.5"/>`; }
+      return s;
+    },
+    // --- espace
+    station(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#d8dee6"/><rect y="${h * 0.8}" width="${w}" height="${h * 0.2}" fill="#8d99a6"/>`;
+      for (let x = 0; x < w; x += 100) s += `<line x1="${x}" y1="0" x2="${x}" y2="${h * 0.8}" stroke="#b8c2cc" stroke-width="4"/>`;
+      s += `<circle cx="${w * 0.5}" cy="${h * 0.34}" r="${h * 0.2}" fill="#0b1a3a" stroke="#5f6b78" stroke-width="12"/>` + `<circle cx="${w * 0.5 + 20}" cy="${h * 0.3}" r="18" fill="#4fa3ff"/><circle cx="${w * 0.5 - 30}" cy="${h * 0.4}" r="3" fill="#fff"/><circle cx="${w * 0.5 + 40}" cy="${h * 0.44}" r="2" fill="#fff"/>`;
+      s += `<rect x="${w * 0.04}" y="${h * 0.5}" width="${w * 0.2}" height="${h * 0.3}" fill="#5f6b78" stroke="${L}" stroke-width="2"/><circle cx="${w * 0.09}" cy="${h * 0.58}" r="6" fill="#7fff7f"/><circle cx="${w * 0.14}" cy="${h * 0.58}" r="6" fill="#ffd60a"/><circle cx="${w * 0.19}" cy="${h * 0.58}" r="6" fill="#e63946"/>`;
+      return s;
+    },
+    espace(w, h) {
+      let s = ciel(w, h, '#050b24', '#1b2a6b', 'esp') + ciel_etoile(w, h, 70, 7);
+      s += `<circle cx="${w * 0.82}" cy="${h * 0.22}" r="40" fill="#f4a261" stroke="${L}" stroke-width="2"/><ellipse cx="${w * 0.82}" cy="${h * 0.22}" rx="64" ry="12" fill="none" stroke="#e9c46a" stroke-width="5"/>`;
+      s += `<path d="M${w * 0.15},${h * 0.3} l14,-50 l14,50 Z" fill="#e63946" stroke="${L}" stroke-width="2"/><rect x="${w * 0.15 + 6}" y="${h * 0.3}" width="16" height="26" fill="#fff" stroke="${L}" stroke-width="2"/><path d="M${w * 0.15 + 8},${h * 0.3 + 26} l6,18 l6,-18 Z" fill="#ffd60a"/>`;
+      return s + `<ellipse cx="${w / 2}" cy="${h + 40}" rx="${w * 0.7}" ry="${h * 0.24}" fill="#9aa5b1" stroke="${L}" stroke-width="3"/>`;
+    },
+    planete(w, h) {
+      let s = ciel(w, h, '#2b1055', '#7597de', 'pla') + ciel_etoile(w, h * 0.6, 40, 3);
+      s += `<circle cx="${w * 0.2}" cy="${h * 0.18}" r="22" fill="#fff3b0"/><circle cx="${w * 0.3}" cy="${h * 0.12}" r="10" fill="#ffd6e0"/>`;
+      s += `<path d="M0,${h * 0.62} Q${w * 0.25},${h * 0.55} ${w * 0.5},${h * 0.62} T${w},${h * 0.6} L${w},${h} L0,${h} Z" fill="#c2577a" stroke="${L}" stroke-width="2"/>`;
+      for (const [x, r] of [[0.15, 18], [0.6, 26], [0.85, 14]]) s += `<ellipse cx="${w * x}" cy="${h * 0.8}" rx="${r}" ry="${r * 0.35}" fill="#9b3d5c"/>`;
+      return s;
+    },
+    // --- dinosaures
+    jungle(w, h) {
+      let s = ciel(w, h, '#9be7ff', '#d8f7c8', 'jun');
+      s += `<path d="M${w * 0.56},${h * 0.62} L${w * 0.72},${h * 0.16} L${w * 0.8},${h * 0.16} L${w * 0.96},${h * 0.62} Z" fill="#7a5a44" stroke="${L}" stroke-width="2"/><path d="M${w * 0.74},${h * 0.16} q6,-30 -10,-50 q30,10 20,50 Z" fill="#cfcfcf" opacity=".8"/>`;
+      for (let i = 0; i < w; i += 60) s += `<path d="M${i},${h * 0.62} q20,-60 40,0 q-10,-40 30,-30" fill="#2d6a4f" stroke="${L}" stroke-width="1.5"/>`;
+      return s + sol(w, h, h * 0.62, '#74c365', '#6ab85b');
+    },
+    volcan(w, h) {
+      let s = ciel(w, h, '#ff9e57', '#ffd6a5', 'vol');
+      s += `<path d="M${w * 0.2},${h * 0.66} L${w * 0.42},${h * 0.18} L${w * 0.58},${h * 0.18} L${w * 0.8},${h * 0.66} Z" fill="#5c4033" stroke="${L}" stroke-width="3"/><path d="M${w * 0.42},${h * 0.18} q${w * 0.08},${h * 0.12} ${w * 0.16},0 l-10,${h * 0.2} l-14,-${h * 0.08} l-10,${h * 0.14} Z" fill="#ff5a1f"/>`;
+      s += `<circle cx="${w * 0.48}" cy="${h * 0.06}" r="20" fill="#9e9e9e" opacity=".7"/><circle cx="${w * 0.54}" cy="${h * 0.02}" r="26" fill="#9e9e9e" opacity=".6"/>`;
+      return s + `<rect y="${h * 0.66}" width="${w}" height="${h * 0.34}" fill="#8d6e63"/>` + `<ellipse cx="${w * 0.1}" cy="${h * 0.9}" rx="30" ry="14" fill="#6d4c41"/><ellipse cx="${w * 0.9}" cy="${h * 0.86}" rx="24" ry="12" fill="#6d4c41"/>`;
+    },
+    plage(w, h) {
+      let s = ciel(w, h, '#7ec8ff', '#d4f1ff', 'pla2') + `<circle cx="${w * 0.85}" cy="${h * 0.15}" r="26" fill="#ffe066"/>`;
+      s += `<rect y="${h * 0.42}" width="${w}" height="${h * 0.2}" fill="#2a9df4"/>`;
+      for (let x = 0; x < w; x += 50) s += `<path d="M${x},${h * 0.5} q12,-8 25,0 q12,8 25,0" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`;
+      s += `<rect y="${h * 0.62}" width="${w}" height="${h * 0.38}" fill="#f4d58d"/>`;
+      return s + `<path d="M${w * 0.08},${h * 0.66} q10,-110 30,-150" fill="none" stroke="#7a4e2d" stroke-width="10"/><path d="M${w * 0.08 + 30},${h * 0.66 - 150} q-40,-10 -60,20 M${w * 0.08 + 30},${h * 0.66 - 150} q40,-10 60,20 M${w * 0.08 + 30},${h * 0.66 - 150} q0,-30 30,-40" fill="none" stroke="#2d6a4f" stroke-width="10" stroke-linecap="round"/>`;
+    },
+    // --- animaux
+    savane(w, h) {
+      let s = ciel(w, h, '#ffd27f', '#fff1c1', 'sav') + `<circle cx="${w * 0.2}" cy="${h * 0.22}" r="34" fill="#ff9f1c" opacity=".9"/>`;
+      s += `<rect x="${w * 0.72}" y="${h * 0.28}" width="10" height="${h * 0.3}" fill="#6b4b2a"/><ellipse cx="${w * 0.72 + 5}" cy="${h * 0.27}" rx="70" ry="16" fill="#588157" stroke="${L}" stroke-width="2"/>`;
+      return s + sol(w, h, h * 0.58, '#e9c46a', '#e0b95c');
+    },
+    foret(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#cfead1"/>`;
+      for (let i = 0; i < w; i += 90) s += arbre(i + 40, h * 0.6, i % 180 ? '#40916c' : '#2d6a4f', 1.3);
+      s += sol(w, h, h * 0.6, '#95d5b2', '#8ccfa8');
+      return s + `<path d="M${w * 0.4},${h} Q${w * 0.5},${h * 0.7} ${w * 0.6},${h * 0.6}" fill="none" stroke="#d4a373" stroke-width="40" opacity=".6"/>`;
+    },
+    clinique(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#e8f4f8"/><rect y="${h * 0.78}" width="${w}" height="${h * 0.22}" fill="#b5d6e0"/>`;
+      s += `<rect x="${w * 0.42}" y="${h * 0.1}" width="70" height="70" rx="10" fill="#fff" stroke="${L}" stroke-width="2"/><rect x="${w * 0.42 + 28}" y="${h * 0.1 + 12}" width="14" height="46" fill="#e63946"/><rect x="${w * 0.42 + 12}" y="${h * 0.1 + 28}" width="46" height="14" fill="#e63946"/>`;
+      s += `<rect x="${w * 0.06}" y="${h * 0.2}" width="${w * 0.2}" height="${h * 0.3}" fill="#fff" stroke="${L}" stroke-width="2"/><circle cx="${w * 0.16}" cy="${h * 0.35}" r="16" fill="#ffd166"/>`;
+      return s + `<rect x="${w * 0.7}" y="${h * 0.56}" width="${w * 0.26}" height="14" fill="#9aa5b1" stroke="${L}" stroke-width="2"/><rect x="${w * 0.72}" y="${h * 0.6}" width="8" height="${h * 0.2}" fill="#9aa5b1"/><rect x="${w * 0.92}" y="${h * 0.6}" width="8" height="${h * 0.2}" fill="#9aa5b1"/>`;
+    },
+    // --- magie
+    chateau(w, h) {
+      let s = ciel(w, h, '#7b6cf6', '#f9c6ff', 'cha') + ciel_etoile(w, h * 0.5, 25, 11);
+      const cx = w * 0.5;
+      s += `<rect x="${cx - 90}" y="${h * 0.28}" width="180" height="${h * 0.38}" fill="#c9b6e4" stroke="${L}" stroke-width="3"/>`;
+      for (const dx of [-110, 90]) s += `<rect x="${cx + dx}" y="${h * 0.14}" width="40" height="${h * 0.52}" fill="#b8a1db" stroke="${L}" stroke-width="3"/><path d="M${cx + dx - 8},${h * 0.14} L${cx + dx + 20},${h * 0.02} L${cx + dx + 48},${h * 0.14} Z" fill="#5a3e9b" stroke="${L}" stroke-width="3"/>`;
+      s += `<path d="M${cx - 22},${h * 0.66} L${cx - 22},${h * 0.5} Q${cx},${h * 0.42} ${cx + 22},${h * 0.5} L${cx + 22},${h * 0.66} Z" fill="#5a3e9b" stroke="${L}" stroke-width="3"/>`;
+      return s + sol(w, h, h * 0.66, '#7bc67b', '#72bd72');
+    },
+    'salle-magie'(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#6d5a8c"/>`;
+      for (let y = 0; y < h * 0.8; y += 30) for (let x = (y / 30) % 2 ? 0 : 30; x < w; x += 60) s += `<rect x="${x}" y="${y}" width="58" height="28" fill="#7b6799" stroke="#5c4a78" stroke-width="2"/>`;
+      s += `<rect x="${w * 0.04}" y="${h * 0.12}" width="${w * 0.22}" height="${h * 0.5}" fill="#6b4b2a" stroke="${L}" stroke-width="2"/>`;
+      const cols = ['#e63946', '#2a9df4', '#ffd60a', '#2a9d4a'];
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) s += `<rect x="${w * 0.05 + i * w * 0.033}" y="${h * 0.15 + r * h * 0.16}" width="${w * 0.026}" height="${h * 0.12}" fill="${cols[(i + r) % 4]}"/>`;
+      s += `<path d="M${w * 0.7},${h * 0.78} q50,40 100,0 l-6,-40 l-88,0 Z" fill="#333" stroke="${L}" stroke-width="3"/><ellipse cx="${w * 0.7 + 50}" cy="${h * 0.66}" rx="44" ry="8" fill="#7fff7f"/>`;
+      for (const x of [0.35, 0.5, 0.62]) s += `<rect x="${w * x}" y="${h * 0.12}" width="8" height="24" fill="#fff8e1"/><path d="M${w * x + 4},${h * 0.12} q-6,-10 0,-18 q6,8 0,18" fill="#ffb703"/>`;
+      return s + `<rect y="${h * 0.8}" width="${w}" height="${h * 0.2}" fill="#4a3b5e"/>`;
+    },
+    'foret-enchantee'(w, h) {
+      let s = ciel(w, h, '#3c1f6e', '#8f5fd6', 'fen') + ciel_etoile(w, h * 0.5, 30, 5);
+      for (let i = 0; i < w; i += 110) s += arbre(i + 50, h * 0.66, '#5e3a9e', 1.3);
+      s += sol(w, h, h * 0.66, '#4f7942', '#4a7240');
+      for (const [x, y] of [[0.2, 0.82], [0.55, 0.9], [0.85, 0.8]]) s += `<rect x="${w * x - 3}" y="${h * y}" width="6" height="14" fill="#fff"/><path d="M${w * x - 14},${h * y} q14,-18 28,0 Z" fill="#e63946" stroke="${L}" stroke-width="1.5"/>`;
+      return s + etoiles({ pts: [[w * 0.3, h * 0.4, 6], [w * 0.7, h * 0.3, 5], [w * 0.45, h * 0.5, 4]] });
+    },
+    // --- royaume
+    'salle-bal'(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#f3e4fb"/>`;
+      for (let x = 30; x < w; x += 140) s += `<path d="M${x},${h * 0.66} L${x},${h * 0.26} Q${x + 40},${h * 0.04} ${x + 80},${h * 0.26} L${x + 80},${h * 0.66} Z" fill="#bfd9ff" stroke="#b08bd0" stroke-width="6"/><path d="M${x},${h * 0.2} Q${x + 16},${h * 0.42} ${x},${h * 0.66} M${x + 80},${h * 0.2} Q${x + 64},${h * 0.42} ${x + 80},${h * 0.66}" fill="none" stroke="#d6478f" stroke-width="12"/>`;
+      for (const x of [0.33, 0.67]) s += `<line x1="${w * x}" y1="0" x2="${w * x}" y2="22" stroke="#b8860b" stroke-width="3"/><path d="M${w * x - 34},24 Q${w * x},50 ${w * x + 34},24" fill="none" stroke="#e0a21c" stroke-width="5"/>` + [-34, 0, 34].map((dx) => `<circle cx="${w * x + dx}" cy="${dx ? 20 : 34}" r="6" fill="#fff3b0" stroke="#e0a21c" stroke-width="2"/>`).join('');
+      s += `<rect y="${h * 0.66}" width="${w}" height="${h * 0.34}" fill="#e8c9a0"/>`;
+      for (let x = 0; x < w; x += 60) s += `<path d="M${x},${h * 0.66} L${x - 30},${h}" stroke="#d2ab7c" stroke-width="3"/>`;
+      return s;
+    },
+    'jardin-royal'(w, h) {
+      let s = ciel(w, h, '#a8ddff', '#ffe3f1', 'jar');
+      s += `<rect x="${w * 0.42}" y="${h * 0.22}" width="${w * 0.16}" height="${h * 0.28}" fill="#f7e6ff" stroke="${L}" stroke-width="2"/><path d="M${w * 0.41},${h * 0.22} L${w * 0.5},${h * 0.04} L${w * 0.59},${h * 0.22} Z" fill="#c2387e" stroke="${L}" stroke-width="2"/>`;
+      for (let x = 0; x < w; x += 54) s += `<circle cx="${x + 27}" cy="${h * 0.54}" r="32" fill="#3d8b40"/>`;
+      s += sol(w, h, h * 0.58, '#7bc67b', '#72bd72');
+      for (let i = 0; i * 47 < w; i++) { const x = 14 + i * 47, y = h * (0.52 + (i % 3) * 0.03); s += `<circle cx="${x}" cy="${y}" r="7" fill="${['#ff70a6', '#fff', '#ffd60a'][i % 3]}" stroke="${L}" stroke-width="1.5"/>`; }
+      return s + `<path d="M${w * 0.44},${h} Q${w * 0.5},${h * 0.72} ${w * 0.49},${h * 0.58}" fill="none" stroke="#f1dcb0" stroke-width="44"/>`;
+    },
+    // --- super-heros
+    ville(w, h) {
+      let s = ciel(w, h, '#64b5f6', '#e3f2fd', 'vil');
+      const r = alea(13); let x = 0;
+      while (x < w) { const bw = 50 + r() * 40, bh = h * (0.3 + r() * 0.35); s += `<rect x="${x}" y="${h * 0.75 - bh}" width="${bw}" height="${bh}" fill="${['#90a4ae', '#78909c', '#b0bec5'][Math.floor(r() * 3)]}" stroke="${L}" stroke-width="2"/>`; for (let yy = h * 0.75 - bh + 10; yy < h * 0.7; yy += 22) for (let xx = x + 8; xx < x + bw - 12; xx += 16) s += `<rect x="${xx}" y="${yy}" width="8" height="10" fill="#fff59d"/>`; x += bw + 4; }
+      return s + `<rect y="${h * 0.75}" width="${w}" height="${h * 0.25}" fill="#616161"/><line x1="0" y1="${h * 0.87}" x2="${w}" y2="${h * 0.87}" stroke="#fff" stroke-width="4" stroke-dasharray="24 18"/>`;
+    },
+    toit(w, h) {
+      let s = ciel(w, h, '#0d1b3e', '#3a4f8a', 'toi') + ciel_etoile(w, h * 0.5, 40, 17) + `<circle cx="${w * 0.8}" cy="${h * 0.18}" r="26" fill="#fff8d6"/>`;
+      const r = alea(29); let x = 0;
+      while (x < w) { const bw = 60 + r() * 50, bh = h * (0.2 + r() * 0.25); s += `<rect x="${x}" y="${h * 0.7 - bh}" width="${bw}" height="${bh}" fill="#263859" stroke="${L}" stroke-width="2"/>`; x += bw + 6; }
+      return s + `<rect y="${h * 0.7}" width="${w}" height="${h * 0.3}" fill="#4e4e5e" stroke="${L}" stroke-width="3"/><rect x="${w * 0.08}" y="${h * 0.6}" width="40" height="30" fill="#7d8b99" stroke="${L}" stroke-width="2"/>`;
+    },
+    base(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#1f2a44"/><rect y="${h * 0.78}" width="${w}" height="${h * 0.22}" fill="#2f3b5c"/>`;
+      for (let i = 0; i < 3; i++) { const x = w * (0.1 + i * 0.3); s += `<rect x="${x}" y="${h * 0.12}" width="${w * 0.22}" height="${h * 0.3}" rx="6" fill="#0b132b" stroke="#4fc3f7" stroke-width="3"/><path d="M${x + 10},${h * 0.32} l20,-20 l20,14 l20,-26 l20,18" fill="none" stroke="#4fc3f7" stroke-width="3"/>`; }
+      return s + `<rect x="${w * 0.3}" y="${h * 0.56}" width="${w * 0.4}" height="16" fill="#4fc3f7" opacity=".5"/>`;
+    },
+    // --- monde en cubes
+    'plaine-cubes'(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#87ceeb"/><rect x="${w * 0.8}" y="${h * 0.08}" width="40" height="40" fill="#ffe066"/>`;
+      for (let x = 0; x < w; x += 40) s += `<rect x="${x + 10}" y="${h * 0.12}" width="30" height="14" fill="#fff" opacity=".8"/>`.repeat(x % 160 === 0 ? 1 : 0);
+      for (const tx of [0.12, 0.88]) { const x = w * tx; s += bloc(x - 10, h * 0.45, 20, '#8b5a2b', '#5d3a1a') + bloc(x - 10, h * 0.51, 20, '#8b5a2b', '#5d3a1a') + bloc(x - 30, h * 0.33, 60, '#3fa34d', '#2b7a36'); }
+      for (let x = 0; x < w; x += 40) s += bloc(x, h * 0.57, 40, '#5cb85c', '#3d8b3d') + bloc(x, h * 0.57 + 40, 40, '#8b5a2b', '#6b4220') + bloc(x, h * 0.57 + 80, 40, '#8b5a2b', '#6b4220') + bloc(x, h * 0.57 + 120, 40, '#7d7d7d', '#5e5e5e');
+      return s;
+    },
+    mine(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#3a3a3a"/>`;
+      const r = alea(41);
+      for (let y = 0; y < h; y += 40) for (let x = 0; x < w; x += 40) { const v = r(); s += bloc(x, y, 40, v < 0.06 ? '#4fc3f7' : v < 0.12 ? '#e9c46a' : '#6e6e6e', '#555'); if (v < 0.12) s += `<rect x="${x + 12}" y="${y + 12}" width="8" height="8" fill="#fff" opacity=".6"/>`; }
+      s += `<rect x="0" y="${h * 0.2}" width="${w}" height="${h * 0.6}" fill="#262626" opacity=".55"/>`;
+      for (const x of [0.25, 0.75]) s += `<rect x="${w * x}" y="${h * 0.3}" width="6" height="26" fill="#8b5a2b"/><rect x="${w * x - 2}" y="${h * 0.27}" width="10" height="10" fill="#ffb703"/>`;
+      for (let x = 0; x < w; x += 40) s += bloc(x, h * 0.85, 40, '#555', '#444');
+      return s;
+    },
+    'village-cubes'(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#9ad0f5"/>`;
+      for (const hx of [0.12, 0.62]) { const x = w * hx; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) s += bloc(x + i * 30, h * 0.32 + j * 30, 30, '#c8a165', '#8b6b3d'); s += `<path d="M${x - 10},${h * 0.32} L${x + 60},${h * 0.14} L${x + 130},${h * 0.32} Z" fill="#a33b2c" stroke="${L}" stroke-width="2"/>` + bloc(x + 45, h * 0.32 + 30, 30, '#5d3a1a', '#3a2410'); }
+      for (let x = 0; x < w; x += 40) s += bloc(x, h * 0.6, 40, '#5cb85c', '#3d8b3d') + bloc(x, h * 0.6 + 40, 40, '#b0a18a', '#8d806c') + bloc(x, h * 0.6 + 80, 40, '#8b5a2b', '#6b4220') + bloc(x, h * 0.6 + 120, 40, '#8b5a2b', '#6b4220');
+      return s;
+    },
+    // --- scene pop
+    scene(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#1a0b2e"/>`;
+      for (const [x, c] of [[0.15, '#ff4fd8'], [0.5, '#4fc3f7'], [0.85, '#ffd60a']]) s += `<path d="M${w * x},0 L${w * x - 90},${h * 0.8} L${w * x + 90},${h * 0.8} Z" fill="${c}" opacity=".22"/><rect x="${w * x - 14}" y="0" width="28" height="18" fill="#555"/>`;
+      s += `<rect y="${h * 0.72}" width="${w}" height="${h * 0.12}" fill="#6a3d9a" stroke="${L}" stroke-width="3"/>`;
+      s += `<rect y="${h * 0.84}" width="${w}" height="${h * 0.16}" fill="#0d0518"/>`;
+      for (let x = 10; x < w; x += 26) s += `<circle cx="${x}" cy="${h * 0.93}" r="11" fill="#2b1846"/><rect x="${x - 3}" y="${h * 0.84}" width="6" height="${(x * 7) % 14 + 6}" fill="#2b1846"/>`;
+      return s;
+    },
+    studio(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#3b2f4a"/>`;
+      for (let x = 0; x < w; x += 40) for (let y = 0; y < h * 0.78; y += 40) s += `<path d="M${x},${y} l20,20 l-20,20 M${x + 20},${y + 20} l20,-20 l0,40" fill="none" stroke="#4a3c5c" stroke-width="6"/>`;
+      s += `<rect x="${w * 0.62}" y="${h * 0.5}" width="${w * 0.34}" height="${h * 0.12}" fill="#222" stroke="${L}" stroke-width="2"/>`;
+      for (let i = 0; i < 10; i++) s += `<rect x="${w * 0.64 + i * w * 0.03}" y="${h * 0.52}" width="${w * 0.015}" height="${h * 0.04}" fill="${i % 3 ? '#4fc3f7' : '#ff4fd8'}"/>`;
+      s += `<circle cx="${w * 0.2}" cy="${h * 0.24}" r="30" fill="#ff4fd8" opacity=".5"/><text x="${w * 0.2}" y="${h * 0.26}" text-anchor="middle" font-family="Arial Black" font-size="16" fill="#fff">ON AIR</text>`;
+      return s + `<rect y="${h * 0.78}" width="${w}" height="${h * 0.22}" fill="#2a2235"/>`;
+    },
+    coulisses(w, h) {
+      let s = `<rect width="${w}" height="${h}" fill="#f3e3d3"/><rect y="${h * 0.78}" width="${w}" height="${h * 0.22}" fill="#a47551"/>`;
+      s += `<rect x="${w * 0.06}" y="${h * 0.1}" width="${w * 0.34}" height="${h * 0.36}" fill="#dfefff" stroke="${L}" stroke-width="3"/>`;
+      for (let i = 0; i < 8; i++) s += `<circle cx="${w * 0.06 + (i + 0.5) * w * 0.34 / 8}" cy="${h * 0.08}" r="7" fill="#ffe066" stroke="${L}" stroke-width="1.5"/>`;
+      s += `<line x1="${w * 0.55}" y1="${h * 0.14}" x2="${w * 0.95}" y2="${h * 0.14}" stroke="#555" stroke-width="5"/>`;
+      ['#ff4fd8', '#4fc3f7', '#ffd60a', '#2a9d4a', '#e63946'].forEach((c, i) => { const x = w * 0.58 + i * w * 0.075; s += `<path d="M${x},${h * 0.14} l-18,20 l6,60 l24,0 l6,-60 Z" fill="${c}" stroke="${L}" stroke-width="2"/>`; });
+      return s;
+    },
+  };
+
+  function decor(type, w, h) {
+    const f = DECORS[type];
+    return f ? f(w, h) : `<rect width="${w}" height="${h}" fill="#fff6d6"/>`;
+  }
+
+  const api = { perso, decor, ballon, sfx, vitesse, etoiles, POSES, EXPRESSIONS, OBJETS, DECORS: Object.keys(DECORS) };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else racine.BD_DESSIN = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Les 9 mondes du generateur de BD. Personnages et decors originaux.
+// Chaque monde fournit : ses personnages (nom, role, caractere, dessin),
+// ses 3 decors, la tenue que porte l'enfant dans ce monde et des objets suggeres.
+// Le LLM ne choisit QUE parmi ces identifiants : le rendu reste toujours coherent.
+(function (racine) {
+  const MONDES = {
+    foot: {
+      nom: 'Le club des Faucons',
+      theme: 'football',
+      pitch: 'Une équipe de foot qui prépare un grand match contre une équipe rivale.',
+      couleur: '#2a9d8f',
+      tenueEnfant: { type: 'maillot', c1: '#2a9d8f', c2: '#ffffff', num: '7' },
+      decors: { stade: 'le stade, avec le public', vestiaire: 'le vestiaire', entrainement: 'le terrain d\'entraînement' },
+      objets: ['ballon', 'carton', 'trophee'],
+      persos: {
+        nino: { nom: 'Nino', role: 'attaquant vedette', caractere: 'un peu vantard mais gentil, adore marquer', dessin: { peau: '#c68b5c', cheveux: ['court', '#1b1311'], tenue: { type: 'maillot', c1: '#2a9d8f', c2: '#ffffff', num: '9' } } },
+        momo: { nom: 'Momo', role: 'gardien de but géant', caractere: 'très grand, doux, un peu maladroit avec les mots', dessin: { peau: '#6e4229', cheveux: ['rase', '#1b1311'], tenue: { type: 'maillot', c1: '#f4a261', c2: '#264653', num: '1' }, taille: 1.2, corps: 1.4, gants: '#ffffff' } },
+        lou: { nom: 'Lou', role: 'capitaine de l\'équipe', caractere: 'calme, juste, encourage tout le monde', dessin: { peau: '#f3cba5', cheveux: ['queue', '#c0392b'], tenue: { type: 'maillot', c1: '#2a9d8f', c2: '#ffffff', num: '10' }, capitaine: true } },
+        coach_bea: { nom: 'Coach Béa', role: 'entraîneuse', caractere: 'énergique, sifflet toujours prêt, très drôle', dessin: { peau: '#8a5634', cheveux: ['chignon', '#2b1d14'], tenue: { type: 'survet', c1: '#264653' }, sifflet: true, taille: 1.02 } },
+        rocco: { nom: 'Rocco', role: 'capitaine de l\'équipe rivale', caractere: 'frimeur, se croit le meilleur, finit beau joueur', dessin: { peau: '#e0b083', cheveux: ['crete', '#e63946'], tenue: { type: 'maillot', c1: '#e63946', c2: '#1b1b1b', num: '4' } } },
+      },
+    },
+    espace: {
+      nom: 'La station Orion',
+      theme: 'espace',
+      pitch: 'Une mission spatiale vers une planète inconnue, avec un robot et une équipe d\'astronautes.',
+      couleur: '#3a5bd9',
+      tenueEnfant: { type: 'combi', c1: '#f1f3f5', c2: '#3a5bd9' },
+      decors: { station: 'l\'intérieur de la station spatiale', espace: 'l\'espace, près de la fusée', planete: 'une planète rose inconnue' },
+      objets: ['etoile', 'cle', 'livre'],
+      persos: {
+        awa: { nom: 'Commandante Awa', role: 'cheffe de la mission', caractere: 'sérieuse, rassurante, adore les étoiles', dessin: { peau: '#6b3f22', cheveux: ['boucles', '#1b1311'], tenue: { type: 'combi', c1: '#f1f3f5', c2: '#e63946' }, taille: 1.05 } },
+        zip: { nom: 'Zip', role: 'robot de bord', caractere: 'serviable, parle de façon un peu robotique, fait des fautes amusantes', dessin: { espece: 'robot', peau: '#b8c2cc', tenue: { type: 'robot', c1: '#9aa5b1', c2: '#1d2b3a' } } },
+        leo: { nom: 'Léo', role: 'pilote', caractere: 'farceur, impatient, adore aller vite', dessin: { peau: '#f3cba5', cheveux: ['blond', '#f0cf5a'], tenue: { type: 'combi', c1: '#f1f3f5', c2: '#f4a261' } } },
+        mei: { nom: 'Docteure Mei', role: 'scientifique', caractere: 'curieuse, pose toujours des questions', dessin: { peau: '#f6d7bf', cheveux: ['longs', '#1b1311'], tenue: { type: 'blouse', c1: '#3a5bd9', c2: '#264653' }, lunettes: '#bde0fe' } },
+        glouk: { nom: 'Glouk', role: 'petit extraterrestre de la planète rose', caractere: 'timide puis très ami, apprend le français', dessin: { espece: 'animal', animal: 'chat', peau: '#7bd389', tenue: { type: 'civil', c1: '#c77dff', c2: '#5a189a' }, taille: 0.8 } },
+      },
+    },
+    dinos: {
+      nom: 'L\'île des dinosaures',
+      theme: 'dinosaures',
+      pitch: 'Une expédition sur une île où vivent des dinosaures gentils, près d\'un volcan.',
+      couleur: '#588157',
+      tenueEnfant: { type: 'explo', c1: '#e9d8a6', c2: '#6b705c' },
+      decors: { jungle: 'la jungle, avec le volcan au loin', volcan: 'le pied du volcan', plage: 'la plage de l\'île' },
+      objets: ['loupe', 'os', 'livre'],
+      persos: {
+        rexy: { nom: 'Rexy', role: 'petit tyrannosaure', caractere: 'maladroit et gourmand, fait souvent des fautes', dessin: { espece: 'dino', forme: 'rex', peau: '#7bc96f', ventre: '#f6e7b0', plaques: '#f4a261' } },
+        tricia: { nom: 'Tricia', role: 'tricératops', caractere: 'sage et patiente, connaît toute l\'île', dessin: { espece: 'dino', forme: 'tricera', peau: '#b388eb', ventre: '#efe1ff', collerette: '#f4a261' } },
+        prof_sam: { nom: 'Professeur Sam', role: 'paléontologue', caractere: 'distrait, passionné par les fossiles', dessin: { peau: '#c68b5c', cheveux: ['chauve', '#d9d9d9'], tenue: { type: 'explo', c1: '#e9d8a6', c2: '#6b705c' }, lunettes: '#cfe8ff', moustache: '#9a9a9a', chapeau: ['explorateur', '#d4a373'] } },
+        nala: { nom: 'Nala', role: 'exploratrice', caractere: 'courageuse, toujours la première pour l\'aventure', dessin: { peau: '#8a5634', cheveux: ['couettes', '#1b1311'], tenue: { type: 'explo', c1: '#f4a261', c2: '#6b705c' } } },
+      },
+    },
+    animaux: {
+      nom: 'La réserve de la savane',
+      theme: 'animaux',
+      pitch: 'Dans une réserve d\'animaux, une vétérinaire et ses amis animaux vivent des aventures.',
+      couleur: '#e9a23b',
+      tenueEnfant: { type: 'explo', c1: '#a3b18a', c2: '#6b705c' },
+      decors: { savane: 'la savane', foret: 'la forêt', clinique: 'la clinique vétérinaire' },
+      objets: ['loupe', 'livre', 'fleur'],
+      persos: {
+        leon: { nom: 'Léon', role: 'lion', caractere: 'roi un peu vaniteux, très protecteur', dessin: { espece: 'animal', animal: 'lion', peau: '#e9b96e', criniere: '#b5651d', tenue: { type: 'civil', c1: '#e63946', c2: '#6b4b2a' } } },
+        kiki: { nom: 'Kiki', role: 'singe', caractere: 'farceur, parle vite et se trompe souvent', dessin: { espece: 'animal', animal: 'singe', peau: '#8d5a3b', tenue: { type: 'civil', c1: '#ffd60a', c2: '#264653' }, taille: 0.9 } },
+        pili: { nom: 'Pili', role: 'lapine', caractere: 'peureuse mais très maligne', dessin: { espece: 'animal', animal: 'lapin', peau: '#f1f1f1', tenue: { type: 'civil', c1: '#ff70a6', c2: '#5a189a' }, taille: 0.85 } },
+        dr_sarah: { nom: 'Docteure Sarah', role: 'vétérinaire', caractere: 'douce, connaît tous les animaux', dessin: { peau: '#f3cba5', cheveux: ['queue', '#6b3e26'], tenue: { type: 'blouse', c1: '#2a9d8f', c2: '#264653' } } },
+        bao: { nom: 'Bao', role: 'panda', caractere: 'lent, gourmand, philosophe', dessin: { espece: 'animal', animal: 'panda', peau: '#ffffff', tenue: { type: 'civil', c1: '#2a9d4a', c2: '#1b1b1b' }, corps: 1.25 } },
+      },
+    },
+    magie: {
+      nom: 'L\'école des Mille Étoiles',
+      theme: 'magie',
+      pitch: 'Une école de magie où les élèves apprennent des formules et vivent des aventures avec un petit dragon.',
+      couleur: '#7b2cbf',
+      tenueEnfant: { type: 'robe', c1: '#3a0ca3', c2: '#ffd60a' },
+      decors: { chateau: 'le château de l\'école', 'salle-magie': 'la salle des potions', 'foret-enchantee': 'la forêt enchantée' },
+      objets: ['baguette', 'livre', 'etoile', 'cle'],
+      persos: {
+        gaspard: { nom: 'Maître Gaspard', role: 'directeur de l\'école', caractere: 'vieux sorcier bienveillant, un peu distrait', dessin: { peau: '#f3cba5', cheveux: ['chauve', '#e0e0e0'], barbe: '#f1f1f1', tenue: { type: 'robe', c1: '#3a5bd9', c2: '#ffd60a' }, chapeau: ['pointu', '#3a5bd9'], taille: 1.05 } },
+        yasmine: { nom: 'Yasmine', role: 'apprentie sorcière', caractere: 'brillante, un peu perfectionniste', dessin: { peau: '#c68b5c', cheveux: ['longs', '#1b1311'], tenue: { type: 'robe', c1: '#7b2cbf', c2: '#ffd60a' }, chapeau: ['pointu', '#7b2cbf'] } },
+        tom: { nom: 'Tom', role: 'apprenti magicien', caractere: 'maladroit, ses formules ratent quand il fait des fautes', dessin: { peau: '#f6d7bf', cheveux: ['pics', '#c0392b'], tenue: { type: 'robe', c1: '#2a9d4a', c2: '#ffd60a' } } },
+        pepin: { nom: 'Pépin', role: 'petit dragon', caractere: 'joueur, éternue des étincelles', dessin: { espece: 'dino', forme: 'dragon', peau: '#ff8fab', ventre: '#ffe5ec', ailes: '#b388eb' } },
+      },
+    },
+    heros: {
+      nom: 'Les Super-Gardiens',
+      theme: 'super-héros',
+      pitch: 'Une équipe de super-héros protège la ville contre un savant farceur.',
+      couleur: '#e63946',
+      tenueEnfant: { type: 'cape', c1: '#3a5bd9', c2: '#e63946', embleme: '★' },
+      decors: { ville: 'la ville en plein jour', toit: 'les toits de la ville la nuit', base: 'la base secrète' },
+      objets: ['etoile', 'cle', 'livre'],
+      persos: {
+        eclair: { nom: 'Captain Éclair', role: 'chef des Super-Gardiens, super rapide', caractere: 'courageux, fier, aime les grandes phrases', dessin: { peau: '#c68b5c', cheveux: ['court', '#1b1311'], tenue: { type: 'cape', c1: '#ffd60a', c2: '#e63946', embleme: 'É' }, masque: '#e63946' } },
+        lune: { nom: 'Lune', role: 'héroïne qui devient invisible', caractere: 'discrète, observe tout', dessin: { peau: '#f6d7bf', cheveux: ['longs', '#4a4e69'], tenue: { type: 'cape', c1: '#4a4e69', c2: '#9a8c98', embleme: '☾' }, masque: '#22223b' } },
+        turbo: { nom: 'Turbo', role: 'jeune héros super fort', caractere: 'impulsif, parle trop vite et fait des fautes', dessin: { peau: '#8a5634', cheveux: ['pics', '#1b1311'], tenue: { type: 'cape', c1: '#2a9d4a', c2: '#264653', embleme: 'T' } } },
+        grincheux: { nom: 'Professeur Grincheux', role: 'savant farceur', caractere: 'invente des machines pour embêter la ville, pas vraiment méchant', dessin: { peau: '#d9d9d9', cheveux: ['chauve', '#7d7d7d'], tenue: { type: 'blouse', c1: '#7b2cbf', c2: '#3a3a3a' }, lunettes: '#7fff7f', moustache: '#7d7d7d' } },
+      },
+    },
+    cubes: {
+      nom: 'Cubeville',
+      theme: 'jeu vidéo de construction en cubes',
+      pitch: 'Dans un monde fait de cubes, on construit, on explore des mines et on défend le village.',
+      couleur: '#5cb85c',
+      tenueEnfant: { type: 'civil', c1: '#4fc3f7', c2: '#3a5bd9' },
+      cubique: true,
+      decors: { 'plaine-cubes': 'la plaine en cubes', mine: 'la mine souterraine', 'village-cubes': 'le village' },
+      objets: ['pioche', 'cle', 'etoile'],
+      persos: {
+        max: { nom: 'Max', role: 'mineur', caractere: 'aventurier, creuse partout', dessin: { espece: 'cube', peau: '#e8b98a', cheveux: ['court', '#5d3a1a'], tenue: { type: 'civil', c1: '#00b4d8', c2: '#3a0ca3' } } },
+        rubis: { nom: 'Rubis', role: 'bâtisseuse', caractere: 'organisée, construit des maisons magnifiques', dessin: { espece: 'cube', peau: '#c68b5c', cheveux: ['court', '#e63946'], tenue: { type: 'civil', c1: '#e63946', c2: '#264653' } } },
+        pixel: { nom: 'Pixel', role: 'robot-cube', caractere: 'logique, compte tout, fait des erreurs de grammaire', dessin: { espece: 'robot', peau: '#b8c2cc', tenue: { type: 'robot', c1: '#7d8b99', c2: '#1d2b3a' } } },
+        roi_carre: { nom: 'Le Roi Carré', role: 'roi du village', caractere: 'solennel, distrait, oublie ses mots', dessin: { espece: 'cube', peau: '#f3cba5', cheveux: ['court', '#bdbdbd'], tenue: { type: 'civil', c1: '#7b2cbf', c2: '#ffd60a' }, chapeau: ['couronne'] } },
+      },
+    },
+    royaume: {
+      nom: 'Le royaume des Étoiles',
+      theme: 'princesses et petite créature de l\'espace',
+      pitch: 'Au palais, les princesses préparent un grand bal avec une petite créature venue de l\'espace.',
+      couleur: '#8e4fc0',
+      tenueEnfant: { type: 'princesse', c1: '#b66be0', c2: '#ffd60a' },
+      couvreChefEnfant: ['diademe', '#ffd60a'],
+      carton: '✨',
+      decors: { 'salle-bal': 'la salle de bal du palais', 'jardin-royal': 'le jardin du palais', chateau: 'devant le château' },
+      objets: ['diademe', 'baguette', 'loupe', 'fleur'],
+      persos: {
+        lina: { nom: 'Princesse Lina', role: 'curieuse, mène les enquêtes avec sa loupe', caractere: 'calme, juste, observe tout', dessin: { peau: '#8a5634', cheveux: ['boucles', '#1b1311'], tenue: { type: 'princesse', c1: '#2fb3a8', c2: '#fff3b0' }, chapeau: ['diademe', '#e9ecef'] } },
+        rosa: { nom: 'Princesse Rosa', role: 'la reine de la danse', caractere: 'un peu coquette mais gentille', dessin: { peau: '#f3cba5', cheveux: ['longs', '#c0392b'], tenue: { type: 'princesse', c1: '#ff70a6', c2: '#ffffff' }, chapeau: ['diademe', '#ffd60a'] } },
+        reine_selma: { nom: 'Reine Selma', role: 'reine du palais', caractere: 'sage, douce et drôle', dessin: { peau: '#c68b5c', cheveux: ['longs', '#4a3428'], tenue: { type: 'princesse', c1: '#3a4fc0', c2: '#ffd60a' }, chapeau: ['couronne'], taille: 1.05 } },
+        bouly: { nom: 'Sire Bouly', role: 'grand chevalier du palais', caractere: 'très grand, doux, un peu maladroit avec les mots', dessin: { peau: '#6e4229', cheveux: ['rase', '#1b1311'], tenue: { type: 'cape', c1: '#7d8b99', c2: '#c2387e', embleme: '★' }, taille: 1.18, corps: 1.35 } },
+        pilou: { nom: 'Pilou', role: 'petite créature venue de l\'espace', caractere: 'farceur, apprend encore le français', dessin: { espece: 'animal', animal: 'alien', peau: '#6fcf97', tenue: { type: 'civil', c1: '#ffd60a', c2: '#5a189a' }, taille: 0.82 } },
+      },
+    },
+    pop: {
+      nom: 'Les Étoiles de la Scène',
+      theme: 'musique et danse',
+      pitch: 'Un groupe de jeunes chanteurs et danseurs prépare un grand concert.',
+      couleur: '#ff4fd8',
+      tenueEnfant: { type: 'scene', c1: '#ff4fd8', c2: '#3a0ca3' },
+      decors: { scene: 'la grande scène du concert', studio: 'le studio d\'enregistrement', coulisses: 'les coulisses' },
+      objets: ['micro', 'etoile', 'trophee'],
+      persos: {
+        jade: { nom: 'Jade', role: 'chanteuse du groupe', caractere: 'pleine d\'énergie, chante tout le temps', dessin: { peau: '#f3cba5', cheveux: ['couettes', '#ff70a6'], tenue: { type: 'scene', c1: '#ff4fd8', c2: '#3a0ca3' } } },
+        kenzo: { nom: 'Kenzo', role: 'danseur', caractere: 'cool, invente des pas de danse, parle en rimes', dessin: { peau: '#c68b5c', cheveux: ['pics', '#1b1311'], tenue: { type: 'scene', c1: '#4fc3f7', c2: '#264653' }, chapeau: ['casquette', '#ffd60a'] } },
+        mila: { nom: 'Mila', role: 'DJ du groupe', caractere: 'timide, géniale avec la musique', dessin: { peau: '#6b3f22', cheveux: ['boucles', '#1b1311'], tenue: { type: 'scene', c1: '#ffd60a', c2: '#1b1b1b' }, chapeau: ['casque-audio', '#7b2cbf'] } },
+        fred: { nom: 'Fred', role: 'manager du groupe', caractere: 'stressé, oublie tout, très gentil', dessin: { peau: '#e0b083', cheveux: ['court', '#6b3e26'], tenue: { type: 'survet', c1: '#3a3a3a' }, lunettes: '#ffd60a', taille: 1.05 } },
+      },
+    },
+  };
+
+  // Avatar de l'enfant dans un monde : son apparence + la tenue du monde
+  function avatarEnfant(monde, profil) {
+    const m = MONDES[monde];
+    const a = profil.avatar || {};
+    const d = { peau: a.peau || '#f3cba5', cheveux: [a.cheveux || 'court', a.couleurCheveux || '#3b2416'], tenue: { ...m.tenueEnfant }, taille: 0.9, corps: 1.1 };
+    if (m.couvreChefEnfant) d.chapeau = m.couvreChefEnfant;
+    if (m.cubique) d.espece = 'cube';
+    if (d.tenue.type === 'maillot') d.tenue.num = String(profil.numero || d.tenue.num);
+    if (a.lunettes) d.lunettes = '#cfe8ff';
+    return d;
+  }
+
+  const api = { MONDES, avatarEnfant };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else racine.BD_MONDES = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Contrat entre le LLM et le moteur : schema JSON, prompt, validation.
+// Le LLM ne produit QUE le scenario (textes + choix dans le catalogue du monde).
+// Le dessin et la mise en page sont faits par le moteur, sans IA.
+(function (racine) {
+  const D = typeof module !== 'undefined' ? require('./dessin.js') : racine.BD_DESSIN;
+  const M = typeof module !== 'undefined' ? require('../mondes/mondes.js') : racine.BD_MONDES;
+
+  const NB_PLANCHES = 4, NB_CASES = 4;
+  const LIMITES = { bulleEtroite: 80, bulleLarge: 100, recit: 90, persosEtroite: 2, persosLarge: 4, bullesEtroite: 2, bullesLarge: 3 };
+  const estLarge = (i) => i === 0 || i === NB_CASES - 1; // cases 1 et 4 de chaque planche
+
+  // ---------------------------------------------------------------- schema
+  function schema(idMonde) {
+    const m = M.MONDES[idMonde];
+    const ids = ['enfant', ...Object.keys(m.persos)];
+    const str = { type: 'string' };
+    const persoCase = { type: 'object', additionalProperties: false, required: ['id', 'pose', 'expr', 'objet'], properties: { id: { enum: ids }, pose: { enum: Object.keys(D.POSES) }, expr: { enum: D.EXPRESSIONS }, objet: { enum: ['aucun', ...D.OBJETS] } } };
+    const bulle = { type: 'object', additionalProperties: false, required: ['qui', 'texte', 'type', 'cle'], properties: { qui: { enum: ids }, texte: str, type: { enum: ['parole', 'faute', 'correction', 'cri'] }, cle: str } };
+    const kase = { type: 'object', additionalProperties: false, required: ['decor', 'recit', 'persos', 'bulles', 'sfx'], properties: { decor: { enum: Object.keys(m.decors) }, recit: str, persos: { type: 'array', items: persoCase, minItems: 1, maxItems: 4 }, bulles: { type: 'array', items: bulle, maxItems: 3 }, sfx: str } };
+    const planche = { type: 'object', additionalProperties: false, required: ['titre', 'cases'], properties: { titre: str, cases: { type: 'array', items: kase, minItems: NB_CASES, maxItems: NB_CASES } } };
+    const choix = { type: 'object', additionalProperties: false, required: ['phrase', 'options', 'bonne'], properties: { phrase: str, options: { type: 'array', items: str, minItems: 2, maxItems: 2 }, bonne: { type: 'integer', enum: [0, 1] } } };
+    const corrige = { type: 'object', additionalProperties: false, required: ['phrase', 'faux', 'juste'], properties: { phrase: str, faux: str, juste: str } };
+    return {
+      type: 'object', additionalProperties: false, required: ['titre', 'planches', 'memo', 'exercices'],
+      properties: {
+        titre: str,
+        planches: { type: 'array', items: planche, minItems: NB_PLANCHES, maxItems: NB_PLANCHES },
+        memo: str,
+        exercices: { type: 'object', additionalProperties: false, required: ['choix', 'corrige'], properties: { choix: { type: 'array', items: choix, minItems: 6, maxItems: 6 }, corrige: { type: 'array', items: corrige, minItems: 3, maxItems: 3 } } },
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- prompt
+  const SYSTEME = `Tu es auteur de bandes dessinées pédagogiques pour des enfants de 6 à 10 ans.
+Tu écris en français correct, simple et vivant, avec des phrases courtes faciles à lire à voix haute.
+Le contenu doit être adapté à un enfant : pas de violence, pas de peur, pas de moquerie blessante, pas de marque, pas de personne réelle, pas de sujet d'adulte. Les « méchants » sont des farceurs qui finissent gentils.
+Tu réponds uniquement avec un objet JSON conforme au schéma demandé, sans aucun texte autour.`;
+
+  function prompt(profil, idMonde) {
+    const m = M.MONDES[idMonde];
+    const persos = Object.entries(m.persos).map(([id, p]) => `- ${id} : ${p.nom}, ${p.role} (${p.caractere})`).join('\n');
+    const decors = Object.entries(m.decors).map(([id, l]) => `- ${id} : ${l}`).join('\n');
+    return `Écris une BD de ${NB_PLANCHES} planches de ${NB_CASES} cases pour cet enfant.
+
+ENFANT (le héros, identifiant « enfant ») : ${profil.prenom}, ${profil.age} ans, en ${profil.classe}. Il ou elle adore : ${profil.passions.join(', ')}.
+NOTION À TRAVAILLER : ${profil.notion}.
+MOTS À PLACER (chacun au moins une fois) : ${profil.mots.join(', ')}.
+
+MONDE : ${m.nom}. ${m.pitch}
+Personnages (identifiants à utiliser) :
+- enfant : ${profil.prenom}, le héros, qui repère et corrige les fautes de français
+${persos}
+Décors (identifiants) :
+${decors}
+Poses : ${Object.keys(D.POSES).join(', ')}.
+Expressions : ${D.EXPRESSIONS.join(', ')}.
+Objets : aucun, ${D.OBJETS.join(', ')} (conseillés ici : ${m.objets.join(', ')}).
+
+RÈGLES DE LA BD
+1. Une vraie histoire avec un début, un problème, une aventure et une fin heureuse où ${profil.prenom} est le héros. Un titre par planche.
+2. Dans chaque planche, les cases 1 et 4 sont larges (jusqu'à 4 personnages et 3 bulles de ${LIMITES.bulleLarge} caractères maximum). Les cases 2 et 3 sont étroites (2 personnages et 2 bulles de ${LIMITES.bulleEtroite} caractères maximum).
+3. Le « recit » est un court texte de narrateur (${LIMITES.recit} caractères maximum) ou "" s'il n'y en a pas. « sfx » est une onomatopée courte (BOUM !, HOP !) ou "".
+4. Chaque bulle est dite par un personnage présent dans la case (« qui »).
+5. LE JEU DES FAUTES : entre 4 et 6 fois dans l'histoire, un personnage fait une faute sur la notion (${profil.notion}). Bulle de type "faute" : entoure le mot faux de doubles crochets, par exemple « Nous [[avons]] prêts ». Puis, dans la même case ou la case suivante, une bulle de type "correction" donne la bonne forme entre doubles astérisques, par exemple « On dit : nous **sommes** prêts ! » avec une explication très courte. La faute et sa correction ont la même « cle » (f1, f2, …). Les autres bulles ont la cle "". ${profil.prenom} fait au moins 3 corrections ; un personnage peut aussi se corriger tout seul.
+6. En dehors des fautes voulues, tout le français doit être parfait.
+7. « memo » : la règle de la notion en 2 ou 3 phrases simples, avec un exemple tiré de l'histoire.
+8. « exercices.choix » : 6 phrases avec un trou « ___ » et 2 options dont une seule juste (« bonne » = indice 0 ou 1 de la bonne option). « exercices.corrige » : 3 phrases contenant chacune une faute sur la notion, le mot « faux » tel qu'il est écrit dans la phrase et le mot « juste ».
+
+EXEMPLE D'UNE CASE (forme seulement) :
+{"decor":"${Object.keys(m.decors)[0]}","recit":"Le lendemain matin…","persos":[{"id":"${Object.keys(m.persos)[0]}","pose":"montre","expr":"fier","objet":"aucun"},{"id":"enfant","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"${Object.keys(m.persos)[0]}","texte":"Regarde ! Nous [[avons]] prêts !","type":"faute","cle":"f1"},{"qui":"enfant","texte":"Stop ! On dit : nous **sommes** prêts.","type":"correction","cle":"f1"}],"sfx":""}`;
+  }
+
+  // ---------------------------------------------------------------- validation
+  const INTERDITS = ['tuer', 'mort', 'sang', 'arme', 'pistolet', 'fusil', 'couteau', 'bête', 'idiot', 'nul', 'stupide', 'débile', 'imbécile', 'tais-toi', 'frapper', 'bagarre', 'alcool', 'bière', 'vin', 'cigarette', 'drogue', 'peur de mourir', 'mcdonald', 'coca', 'nike', 'adidas', 'pokémon', 'minecraft', 'roblox', 'disney'];
+  const sansAccent = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function valider(bd, profil, idMonde) {
+    const m = M.MONDES[idMonde];
+    const erreurs = [], avert = [];
+    const ids = new Set(['enfant', ...Object.keys(m.persos)]);
+    if (!bd || typeof bd !== 'object') return { erreurs: ['pas un objet JSON'], avert, score: 0, fatal: true };
+    if (!Array.isArray(bd.planches)) return { erreurs: ['« planches » absent'], avert, score: 0, fatal: true };
+    if (bd.planches.length !== NB_PLANCHES) avert.push(`${bd.planches.length} planches au lieu de ${NB_PLANCHES}`);
+    const fautes = new Map(), corrections = new Map();
+    let bullesEnfant = 0, tousTextes = '';
+    bd.planches.forEach((pl, ip) => {
+      if (!Array.isArray(pl.cases)) { erreurs.push(`planche ${ip + 1} : pas de cases`); return; }
+      if (pl.cases.length !== NB_CASES) avert.push(`planche ${ip + 1} : ${pl.cases.length} cases`);
+      pl.cases.forEach((c, ic) => {
+        const ou = `P${ip + 1}C${ic + 1}`, large = estLarge(ic);
+        if (!m.decors[c.decor]) erreurs.push(`${ou} : décor inconnu « ${c.decor} »`);
+        const presents = new Set();
+        (c.persos || []).forEach((p) => {
+          if (!ids.has(p.id)) erreurs.push(`${ou} : personnage inconnu « ${p.id} »`);
+          if (!D.POSES[p.pose]) avert.push(`${ou} : pose inconnue « ${p.pose} »`);
+          presents.add(p.id);
+        });
+        const maxP = large ? LIMITES.persosLarge : LIMITES.persosEtroite, maxB = large ? LIMITES.bullesLarge : LIMITES.bullesEtroite;
+        if ((c.persos || []).length > maxP) avert.push(`${ou} : ${c.persos.length} personnages (max ${maxP})`);
+        if ((c.bulles || []).length > maxB) avert.push(`${ou} : ${c.bulles.length} bulles (max ${maxB})`);
+        if (c.recit && c.recit.length > LIMITES.recit) avert.push(`${ou} : récit trop long (${c.recit.length})`);
+        tousTextes += ' ' + (c.recit || '');
+        (c.bulles || []).forEach((b, ib) => {
+          const lim = large ? LIMITES.bulleLarge : LIMITES.bulleEtroite;
+          const brut = (b.texte || '').replace(/\[\[|\]\]|\*\*/g, '');
+          if (brut.length > lim) avert.push(`${ou} : bulle ${ib + 1} trop longue (${brut.length}/${lim})`);
+          if (!presents.has(b.qui)) avert.push(`${ou} : « ${b.qui} » parle sans être dans la case`);
+          if (b.qui === 'enfant') bullesEnfant++;
+          tousTextes += ' ' + brut;
+          const pos = ip * NB_CASES + ic;
+          if (b.type === 'faute') {
+            if (!/\[\[.+?\]\]/.test(b.texte)) avert.push(`${ou} : faute sans [[mot faux]]`);
+            fautes.set(b.cle, pos);
+          }
+          if (b.type === 'correction') {
+            if (!/\*\*.+?\*\*/.test(b.texte)) avert.push(`${ou} : correction sans **bonne forme**`);
+            corrections.set(b.cle, { pos, qui: b.qui });
+          }
+        });
+      });
+    });
+    // fautes et corrections appariees
+    let paires = 0, parEnfant = 0;
+    for (const [cle, pos] of fautes) {
+      const c = corrections.get(cle);
+      if (!c) erreurs.push(`faute « ${cle} » sans correction`);
+      else if (c.pos < pos || c.pos > pos + 1) avert.push(`correction « ${cle} » trop loin de sa faute`);
+      else { paires++; if (c.qui === 'enfant') parEnfant++; }
+    }
+    for (const cle of corrections.keys()) if (!fautes.has(cle)) avert.push(`correction « ${cle} » sans faute`);
+    if (paires < 4) erreurs.push(`${paires} paires faute/correction (4 à 6 attendues)`);
+    if (paires > 6) avert.push(`${paires} paires faute/correction (4 à 6 attendues)`);
+    if (parEnfant < 3) avert.push(`l'enfant ne fait que ${parEnfant} correction(s)`);
+    if (bullesEnfant < 4) avert.push(`l'enfant ne parle que ${bullesEnfant} fois`);
+    // mots imposes
+    const t = sansAccent(tousTextes);
+    for (const mot of profil.mots) if (!t.includes(sansAccent(mot).slice(0, Math.max(4, mot.length - 2)))) avert.push(`mot absent : « ${mot} »`);
+    // securite
+    for (const w of INTERDITS) if (new RegExp(`\\b${sansAccent(w)}\\b`).test(t)) erreurs.push(`mot à éviter pour un enfant : « ${w} »`);
+    // exercices
+    const ex = bd.exercices || {};
+    if (!Array.isArray(ex.choix) || ex.choix.length < 6) avert.push('exercices « choix » incomplets');
+    (ex.choix || []).forEach((q, i) => { if (!/_{2,}/.test(q.phrase || '')) avert.push(`exercice choix ${i + 1} sans trou ___`); if (!Array.isArray(q.options) || q.options.length !== 2 || ![0, 1].includes(q.bonne)) erreurs.push(`exercice choix ${i + 1} mal formé`); });
+    if (!Array.isArray(ex.corrige) || ex.corrige.length < 3) avert.push('exercices « corrige » incomplets');
+    (ex.corrige || []).forEach((q, i) => { if (!q.phrase || !q.faux || !(q.phrase || '').includes(q.faux)) avert.push(`exercice corrige ${i + 1} : le mot faux n'est pas dans la phrase`); });
+    if (!bd.memo || bd.memo.length < 20) avert.push('mémo absent ou trop court');
+    const score = Math.max(0, 100 - erreurs.length * 15 - avert.length * 3);
+    return { erreurs, avert, score, paires, parEnfant, fatal: false };
+  }
+
+  // Extrait un objet JSON d'une reponse (tolere les ```json et le texte autour)
+  function extraireJSON(txt) {
+    if (txt && typeof txt === 'object') return txt;
+    let s = String(txt || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b < 0) throw new Error('aucun objet JSON dans la réponse');
+    return JSON.parse(s.slice(a, b + 1));
+  }
+
+  const api = { schema, prompt, SYSTEME, valider, extraireJSON, LIMITES, NB_PLANCHES, NB_CASES, estLarge };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else racine.BD_SCENARIO = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Mise en page automatique : place les personnages et les bulles de chaque case
+// a partir du scenario, sans coordonnees fournies par le LLM.
+// Calcule aussi un indicateur de debordement (texte trop long pour la case).
+(function (racine) {
+  const S = typeof module !== 'undefined' ? require('./scenario.js') : racine.BD_SCENARIO;
+
+  // Metriques de la police (mesurees sur la mise en page : 2,12 cqw de la planche)
+  const MET = {
+    etroite: { W: 400, charW: 2.36, ligne: 6.1, pad: 3.6, cplMax: 24, recitCpl: 32 },
+    large: { W: 800, charW: 1.17, ligne: 6.1, pad: 3.6, cplMax: 30, recitCpl: 64 },
+  };
+  const H = 350;
+
+  function placerCase(c, large) {
+    const met = large ? MET.large : MET.etroite;
+    const W = met.W;
+    const persos = (c.persos || []).slice(0, large ? 5 : 3);
+    const n = persos.length;
+    const s = n >= 4 ? 0.5 : large ? 0.58 : n >= 3 ? 0.5 : 0.6;
+    const xs = persos.map((_, i) => {
+      if (!large && n === 1) return 200;
+      if (!large && n === 2) return i === 0 ? 100 : 300;
+      const marge = large ? 90 : 65;
+      return n === 1 ? W / 2 : marge + (W - 2 * marge) * i / (n - 1);
+    });
+    const placesPersos = persos.map((p, i) => ({ ...p, x: xs[i], s }));
+    const xDe = (id) => { const i = persos.findIndex((p) => p.id === id); return i >= 0 ? xs[i] / W * 100 : 50; };
+    // haut des tetes, en % de la hauteur de case
+    const teteHaut = 100 * (342 - 330 * s) / H;
+
+    let yDepart = 3, recit = null;
+    if (c.recit) {
+      const lignes = Math.ceil(c.recit.length / met.recitCpl);
+      recit = { lignes };
+      yDepart = lignes * 5.4 + 4;
+    }
+    const placees = [];
+    let deborde = 0;
+    const bulles = (c.bulles || []).slice(0, large ? 3 : 2);
+    bulles.forEach((b) => {
+      const brut = (b.texte || '').replace(/\[\[|\]\]|\*\*/g, '');
+      const len = Math.max(brut.length, 6);
+      const L = Math.max(1, Math.ceil(len / met.cplMax));
+      const cpl = Math.ceil(len / L) + 2;
+      const w = Math.min(large ? 44 : 70, Math.max(large ? 14 : 28, cpl * met.charW + 3));
+      const h = L * met.ligne + met.pad;
+      const cx = xDe(b.qui);
+      let x = Math.min(99 - w, Math.max(1, cx - w / 2));
+      let y = yDepart;
+      // descendre tant qu'on chevauche une bulle deja placee
+      for (let essai = 0; essai < 12; essai++) {
+        const gene = placees.find((p) => x < p.x + p.w + 1 && x + w + 1 > p.x && y < p.y + p.h + 3 && y + h + 3 > p.y);
+        if (!gene) break;
+        // essayer d'abord a cote, puis en dessous
+        const aDroite = gene.x + gene.w + 1.5;
+        if (aDroite + w <= 99 && Math.abs(aDroite + w / 2 - cx) < (large ? 30 : 35)) x = aDroite;
+        else y = gene.y + gene.h + 3.5;
+      }
+      if (y + h > teteHaut + 6) deborde++;
+      const q = Math.min(88, Math.max(12, (cx - x) / w * 100));
+      placees.push({ ...b, x, y, w, h, q });
+    });
+    // si ca deborde, on reduit legerement la police de la case
+    const bas = placees.reduce((m, p) => Math.max(m, p.y + p.h), 0);
+    const echelle = bas > teteHaut + 6 ? Math.max(0.78, (teteHaut + 6) / bas) : 1;
+    return { decor: c.decor, persos: placesPersos, bulles: placees, recit: c.recit ? c.recit : '', recitInfo: recit, sfx: c.sfx || '', large, echelle, deborde: echelle <= 0.78 && deborde ? deborde : 0 };
+  }
+
+  function mettreEnPage(bd) {
+    let debordements = 0;
+    const planches = (bd.planches || []).map((pl) => ({
+      titre: pl.titre,
+      cases: (pl.cases || []).map((c, i) => { const r = placerCase(c, S.estLarge(i)); debordements += r.deborde; return r; }),
+    }));
+    return { planches, debordements };
+  }
+
+  const api = { mettreEnPage, placerCase };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else racine.BD_MISE_EN_PAGE = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>window.BD_DONNEES = {"jeu":true,"profil":{"id":"baya","prenom":"Baya","fille":true,"age":8,"classe":"CE2","monde":"royaume","passions":["les princesses"],"notion":"être et avoir au présent, est / et, a / à","mots":[],"avatar":{"peau":"#e8b98f","cheveux":"longs","couleurCheveux":"#3b2416"}},"monde":"royaume","bd":{"titre":"Le bal des mots","planches":[{"titre":"La nouvelle princesse","cases":[{"decor":"jardin-royal","recit":"Ce matin, la Reine Selma a une surprise.","persos":[{"id":"reine_selma","pose":"montre","expr":"joie","objet":"aucun"},{"id":"enfant","pose":"salue","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"reine_selma","texte":"Viens, Baya ! La troupe **est** au palais.","type":"parole","cle":""},{"qui":"enfant","texte":"Je **suis** trop contente !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"debout","expr":"joie","objet":"aucun"},{"id":"rosa","pose":"salue","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Salut ! Tu **as** une belle robe !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"debout","expr":"surpris","objet":"aucun"},{"id":"bouly","pose":"salue","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Bienvenue ! Moi, je [[suis]] 30 ans. Et toi ?","type":"faute","cle":"f1"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"bouly","pose":"debout","expr":"surpris","objet":"aucun"},{"id":"enfant","pose":"tient","expr":"fier","objet":"baguette"},{"id":"lina","pose":"debout","expr":"rire","objet":"aucun"},{"id":"rosa","pose":"debout","expr":"rire","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"L'âge, on l'a : « J'**ai** 30 ans. » Et moi, j'**ai** 8 ans !","type":"correction","cle":"f1"}],"sfx":"STOP !"}]},{"titre":"Qui a peur ?","memo":"On a faim, soif, froid, chaud, peur, 8 ans : verbe avoir. On est grande, contente, prête, fatiguée : verbe être.","cases":[{"decor":"salle-bal","recit":"","persos":[{"id":"bouly","pose":"debout","expr":"gene","objet":"aucun"},{"id":"enfant","pose":"salue","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Oups ! J'**ai** 30 ans et je **suis** très grand. C'est mieux ?","type":"parole","cle":""},{"qui":"enfant","texte":"Parfait !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"bouly","pose":"debout","expr":"inquiet","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Je [[suis]] peur du bal de samedi !","type":"faute","cle":"f2"}],"sfx":"ATCHOUM !"},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"tient","expr":"fier","objet":"baguette"},{"id":"bouly","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"Tu **as** peur ! Avec peur, on prend le verbe avoir.","type":"correction","cle":"f2"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"debout","expr":"joie","objet":"aucun"},{"id":"lina","pose":"victoire","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"lina","texte":"Bienvenue, Baya ! Nous [[avons]] prêtes pour le bal !","type":"faute","cle":"f3"},{"qui":"enfant","texte":"On dit : nous **sommes** prêtes !","type":"correction","cle":"f3"}],"sfx":""}]},{"titre":"La répétition","cases":[{"decor":"salle-bal","recit":"À la répétition, chacune travaille son pas.","persos":[{"id":"enfant","pose":"debout","expr":"surpris","objet":"aucun"},{"id":"rosa","pose":"saute","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Regarde ce saut ! C'**est** mon pas préféré.","type":"parole","cle":""},{"qui":"enfant","texte":"Waouh ! Tu **es** une étoile !","type":"parole","cle":""}],"sfx":"HOP !"},{"decor":"salle-bal","recit":"","persos":[{"id":"rosa","pose":"mains-hanches","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Je suis la plus belle. Mes chaussures [[est]] magnifiques !","type":"faute","cle":"f4"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"tient","expr":"fier","objet":"baguette"},{"id":"rosa","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"« Mes chaussures », c'est « elles ». Elles **sont** belles !","type":"correction","cle":"f4"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"rosa","pose":"mains-hanches","expr":"fier","objet":"aucun"},{"id":"lina","pose":"debout","expr":"rire","objet":"aucun"},{"id":"enfant","pose":"debout","expr":"rire","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Mes chaussures **sont** magnifiques, et moi aussi, je **suis** magnifique !","type":"parole","cle":""},{"qui":"lina","texte":"Rosa, tu **es** impossible !","type":"parole","cle":""}],"sfx":""}]},{"titre":"Les contraires","cases":[{"decor":"jardin-royal","recit":"","persos":[{"id":"lina","pose":"montre","expr":"normal","objet":"loupe"},{"id":"bouly","pose":"tombe","expr":"crie","objet":"aucun"}],"bulles":[{"qui":"lina","texte":"Bouly, quel est le contraire de « monter » ?","type":"parole","cle":""},{"qui":"bouly","texte":"« Descendre » ! Je descends très vite !","type":"parole","cle":""}],"sfx":"BOUM !"},{"decor":"jardin-royal","recit":"","persos":[{"id":"enfant","pose":"montre","expr":"normal","objet":"aucun"},{"id":"rosa","pose":"debout","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"Et le contraire d'« ouvrir » ?","type":"parole","cle":""},{"qui":"rosa","texte":"« Fermer » ! Samedi, on ouvre le bal !","type":"parole","cle":""}],"sfx":""},{"decor":"jardin-royal","recit":"","persos":[{"id":"reine_selma","pose":"salue","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"reine_selma","texte":"Samedi, nous **avons** un grand bal. Les invités **sont** nombreux !","type":"parole","cle":""}],"sfx":"DING !"},{"decor":"jardin-royal","recit":"","persos":[{"id":"enfant","pose":"salue","expr":"joie","objet":"aucun"},{"id":"bouly","pose":"debout","expr":"inquiet","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"J'**ai** peur… Je tombe tout le temps !","type":"parole","cle":""},{"qui":"enfant","texte":"Bouly, tu **es** un super chevalier. Tu **as** des mains en or !","type":"parole","cle":""}],"sfx":""}]},{"titre":"L'enquête de Lina","memo":"Je peux dire « était » ? J'écris est. Sinon, et. Je peux dire « avait » ? J'écris a. Sinon, à.","cases":[{"decor":"salle-bal","recit":"Le soir, un message bizarre est sur le miroir.","persos":[{"id":"lina","pose":"montre","expr":"surpris","objet":"loupe"},{"id":"enfant","pose":"debout","expr":"inquiet","objet":"aucun"}],"bulles":[{"qui":"lina","texte":"Regarde, Baya ! Ce message **est** plein de fautes.","type":"parole","cle":""},{"qui":"enfant","texte":"Ce n'est pas l'écriture de la reine…","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"lina","pose":"montre","expr":"normal","objet":"loupe"},{"id":"enfant","pose":"debout","expr":"normal","objet":"aucun"}],"bulles":[{"qui":"lina","texte":"Le message dit : « Rosa [[et]] fatiguée. »","type":"faute","cle":"f5"},{"qui":"enfant","texte":"Rosa **est** fatiguée : on peut dire « était ».","type":"correction","cle":"f5"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"lina","pose":"debout","expr":"normal","objet":"aucun"},{"id":"enfant","pose":"montre","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"lina","texte":"Et aussi : « Bouly [[à]] mal au pied. »","type":"faute","cle":"f6"},{"qui":"enfant","texte":"Bouly **a** mal : on peut dire « avait ».","type":"correction","cle":"f6"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"lina","pose":"debout","expr":"joie","objet":"loupe"},{"id":"enfant","pose":"montre","expr":"fier","objet":"aucun"},{"id":"reine_selma","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"La reine ne fait jamais de fautes. Ce message **est** un faux !","type":"parole","cle":""},{"qui":"reine_selma","texte":"Bien joué ! C'**est** une farce de Pilou !","type":"parole","cle":""},{"qui":"lina","texte":"Affaire résolue !","type":"parole","cle":""}],"sfx":""}]},{"titre":"Le soir du bal","cases":[{"decor":"chateau","recit":"Samedi. Le château brille. C'est le grand bal !","persos":[{"id":"enfant","pose":"debout","expr":"normal","objet":"aucun"},{"id":"rosa","pose":"debout","expr":"fier","objet":"aucun"},{"id":"pilou","pose":"mains-hanches","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"pilou","texte":"Hi hi ! Moi et mes amis, nous [[avons]] les plus forts !","type":"faute","cle":"f7"}],"sfx":""},{"decor":"chateau","recit":"","persos":[{"id":"enfant","pose":"tient","expr":"fier","objet":"baguette"},{"id":"pilou","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"On dit : « Nous **sommes** les plus forts. »","type":"correction","cle":"f7"}],"sfx":""},{"decor":"salle-bal","recit":"Dans un coin, Sire Bouly se cache.","persos":[{"id":"bouly","pose":"debout","expr":"inquiet","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Les invités [[ont]] très élégants !","type":"faute","cle":"f8"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"montre","expr":"joie","objet":"aucun"},{"id":"bouly","pose":"debout","expr":"surpris","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"Ils **sont** élégants. Mais toi, tu **as** un grand cœur. Viens !","type":"correction","cle":"f8"},{"qui":"bouly","texte":"Tu **as** raison. J'arrive !","type":"parole","cle":""}],"sfx":""}]},{"titre":"La pause","cases":[{"decor":"salle-bal","recit":"Au milieu du bal, la musique s'arrête.","persos":[{"id":"bouly","pose":"tombe","expr":"gene","objet":"aucun"},{"id":"pilou","pose":"victoire","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Oh non ! Le violon **est** cassé !","type":"parole","cle":""},{"qui":"pilou","texte":"Nous **sommes** perdus !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"reine_selma","pose":"montre","expr":"normal","objet":"aucun"}],"bulles":[{"qui":"reine_selma","texte":"Vous **êtes** tristes ? Non ! Vous **avez** des idées !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"debout","expr":"normal","objet":"aucun"},{"id":"rosa","pose":"victoire","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Ma reine, je [[suis]] une idée !","type":"faute","cle":"f9"},{"qui":"rosa","texte":"Euh… non : j'**ai** une idée !","type":"correction","cle":"f9"}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"enfant","pose":"montre","expr":"fier","objet":"aucun"},{"id":"bouly","pose":"debout","expr":"surpris","objet":"aucun"},{"id":"rosa","pose":"mains-hanches","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"enfant","texte":"Le plan : Pilou **a** une boîte à musique. Tu **es** prête, Rosa ?","type":"parole","cle":""},{"qui":"rosa","texte":"Je **suis** toujours prête !","type":"parole","cle":""}],"sfx":""}]},{"titre":"La danse de la victoire","cases":[{"decor":"salle-bal","recit":"Pilou tourne la clé… La musique revient ! Rosa saute.","persos":[{"id":"pilou","pose":"tient","expr":"surpris","objet":"cle"},{"id":"rosa","pose":"saute","expr":"fier","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Et… on danse !","type":"parole","cle":""}],"sfx":"DING !"},{"decor":"salle-bal","recit":"","persos":[{"id":"bouly","pose":"victoire","expr":"crie","objet":"aucun"},{"id":"pilou","pose":"debout","expr":"joie","objet":"aucun"}],"bulles":[{"qui":"bouly","texte":"Je n'**ai** plus peur !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"Toute la salle applaudit. BRAVO !","persos":[{"id":"enfant","pose":"victoire","expr":"rire","objet":"aucun"},{"id":"rosa","pose":"victoire","expr":"rire","objet":"aucun"}],"bulles":[{"qui":"rosa","texte":"Je **suis** la reine de la danse !","type":"parole","cle":""}],"sfx":""},{"decor":"salle-bal","recit":"","persos":[{"id":"lina","pose":"salue","expr":"joie","objet":"aucun"},{"id":"reine_selma","pose":"montre","expr":"joie","objet":"aucun"},{"id":"enfant","pose":"tient","expr":"rire","objet":"diademe"}],"bulles":[{"qui":"lina","texte":"Non, Rosa : nous **sommes** toutes des reines !","type":"parole","cle":""},{"qui":"reine_selma","texte":"Baya, tu **es** la princesse des mots !","type":"parole","cle":""},{"qui":"enfant","texte":"Je **suis** Baya et j'**ai** une couronne de mots !","type":"parole","cle":""}],"sfx":""}]}],"memo":"Le verbe être : je suis, tu es, elle est. Le verbe avoir : j'ai, tu as, elle a. Si je peux dire « était », j'écris est. Si je peux dire « avait », j'écris a.","tableaux":[{"titre":"être","classe":"t-etre","lignes":["je **suis**","tu **es**","il, elle **est**","nous **sommes**","vous **êtes**","ils, elles **sont**"]},{"titre":"avoir","classe":"t-avoir","lignes":["j'**ai**","tu **as**","il, elle **a**","nous **avons**","vous **avez**","ils, elles **ont**"]}],"exercices":{"choix":[{"phrase":"Bouly ___ peur.","options":["a","est"],"bonne":0},{"phrase":"Bouly ___ très grand.","options":["a","est"],"bonne":1},{"phrase":"Nous ___ prêtes.","options":["avons","sommes"],"bonne":1},{"phrase":"Les invités ___ des fleurs.","options":["ont","sont"],"bonne":0},{"phrase":"Tu ___ 8 ans.","options":["as","es"],"bonne":0},{"phrase":"Les chaussures de Rosa ___ roses.","options":["ont","sont"],"bonne":1},{"phrase":"___ soif après la danse.","options":["J'ai","Je suis"],"bonne":0},{"phrase":"La reine est ___ la fenêtre.","options":["a","à"],"bonne":1}],"corrige":[{"phrase":"Lina et curieuse.","faux":"et","juste":"est"},{"phrase":"Rosa à une robe neuve.","faux":"à","juste":"a"},{"phrase":"Les princesses ont contentes.","faux":"ont","juste":"sont"},{"phrase":"Je suis faim.","faux":"suis","juste":"ai"}],"saisie":[{"titre":"Conjugue au présent","consigne":"Écris le verbe être ou avoir au présent.","items":[{"avant":"Je (être)","juste":"suis","apres":"une princesse."},{"avant":"Nous (avoir)","juste":"avons","apres":"un grand château."},{"avant":"Vous (être)","juste":"êtes","apres":"des danseuses."},{"avant":"Elles (avoir)","juste":"ont","apres":"des robes brillantes."},{"avant":"Tu (être)","juste":"es","apres":"curieuse."},{"avant":"Elle (avoir)","juste":"a","apres":"une loupe."}]},{"titre":"Les contraires du palais","consigne":"Écris le contraire de chaque mot.","items":[{"avant":"monter →","juste":"descendre","apres":""},{"avant":"ouvrir →","juste":"fermer","apres":""},{"avant":"allumer →","juste":"éteindre","apres":""},{"avant":"devant →","juste":"derrière","apres":""},{"avant":"lourd →","juste":"léger","apres":""}]}]}},"meta":null};</script>
+<script>// Lecteur generique : construit la BD a partir de window.BD_DONNEES
+// ({ profil, monde, bd, meta }) avec le moteur de dessin et la mise en page.
+// Ecran : une page a la fois, mode defi, voix. Impression : A4, corrections visibles.
+(function () {
+  const { profil, monde: idMonde, bd, meta } = window.BD_DONNEES;
+  const D = window.BD_DESSIN, M = window.BD_MONDES, MP = window.BD_MISE_EN_PAGE;
+  const monde = M.MONDES[idMonde];
+  const dessins = { enfant: M.avatarEnfant(idMonde, profil) };
+  for (const [id, p] of Object.entries(monde.persos)) dessins[id] = p.dessin;
+  const noms = { enfant: profil.prenom };
+  for (const [id, p] of Object.entries(monde.persos)) noms[id] = p.nom;
+  document.documentElement.style.setProperty('--monde', monde.couleur);
+  document.title = `${bd.titre} : une BD pour ${profil.prenom}`;
+
+  const livre = document.getElementById('livre');
+  const pages = [];
+  const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const balises = (t) => esc(t)
+    .replace(/\[\[(.+?)\]\]/g, '<span class="err">$1</span>')
+    .replace(/\*\*(.+?)\*\*/g, '<span class="ok">$1</span>')
+    .replace(/ ([!?:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+  const brut = (t) => String(t ?? '').replace(/\[\[|\]\]|\*\*/g, '');
+  const nouvellePage = (cls) => { const p = document.createElement('section'); p.className = 'page ' + (cls || ''); livre.appendChild(p); pages.push(p); return p; };
+  const dessinPerso = (p, extra = {}) => D.perso(dessins[p.id], { x: p.x, s: p.s, pose: p.pose, expr: p.expr, objet: p.objet === 'aucun' ? null : p.objet, ...extra });
+
+  function svgCase(c) {
+    const w = c.large ? 800 : 400;
+    let s = `<svg viewBox="0 0 ${w} 350" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${D.decor(c.decor, w, 350)}`;
+    c.persos.forEach((p) => { if (dessins[p.id]) s += dessinPerso(p); });
+    if (c.sfx) s += D.sfx({ t: esc(c.sfx), x: w * 0.78, y: 300, rot: -8, size: c.large ? 40 : 34, c: '#ffd60a' });
+    return s + '</svg>';
+  }
+
+  function bulle(b) {
+    const el = document.createElement('div');
+    el.className = 'bulle' + (b.type && b.type !== 'parole' ? ' ' + b.type : '');
+    Object.assign(el.style, { left: b.x + '%', top: b.y + '%', width: b.w + '%' });
+    el.style.setProperty('--q', b.q + '%');
+    if (b.type === 'faute') el.dataset.f = b.cle;
+    el.innerHTML = `<span class="txt">${balises(b.texte)}</span><span class="badge">${b.type === 'faute' ? '✗' : '✓'}</span>`;
+    if (b.type === 'correction') {
+      const carton = document.createElement('div');
+      carton.className = 'carton';
+      carton.textContent = (monde.carton || '🟨') + (window.BD_DONNEES.cahier ? ' Trouve la faute et corrige-la !' : ' Trouve la faute, puis touche ici !');
+      carton.addEventListener('click', (e) => { e.stopPropagation(); el.classList.add('vu'); document.querySelectorAll(`.bulle[data-f="${b.cle}"]`).forEach((f) => f.classList.add('vu')); });
+      el.appendChild(carton);
+    }
+    el.addEventListener('click', () => lire(brut(b.texte)));
+    return el;
+  }
+
+  // ------------------------------------------------ couverture et personnages
+  function couverture() {
+    const p = nouvellePage('couv');
+    const ids = ['enfant', ...Object.keys(monde.persos)].slice(0, 6);
+    let scene = D.decor(Object.keys(monde.decors)[0], 800, 350);
+    ids.forEach((id, i) => { scene += D.perso(dessins[id], { x: 80 + i * (640 / (ids.length - 1)), s: id === 'enfant' ? 0.56 : 0.48, pose: id === 'enfant' ? 'victoire' : 'salue', expr: id === 'enfant' ? 'rire' : 'joie' }); });
+    p.innerHTML = `<h1 class="titre-bd">${esc(bd.titre)}</h1>
+      <div class="heros">Une aventure de ${esc(profil.prenom)} dans ${esc(monde.nom)}</div>
+      <div class="scene"><svg viewBox="0 0 800 350" xmlns="http://www.w3.org/2000/svg">${scene}</svg></div>
+      <div class="accroche">Notion travaillée : <b>${esc(profil.notion)}</b><br>Quand quelqu'un fait une faute, ${esc(profil.prenom)} la repère et la corrige !</div>`;
+  }
+  function equipe() {
+    const p = nouvellePage('titre-page');
+    let h = '<h2>Les personnages</h2><div class="cartes">';
+    const liste = [['enfant', { nom: profil.prenom, role: profil.fille ? 'l\'héroïne de l\'histoire, chasseuse de fautes' : 'le héros de l\'histoire, chasseur de fautes' }], ...Object.entries(monde.persos)];
+    liste.forEach(([id, pr]) => {
+      h += `<div class="carte-perso"><svg viewBox="-180 -345 360 255">${D.perso(dessins[id], { x: 0, y: 0, s: 0.9 / Math.max(1, dessins[id].taille ?? 1), pose: 'salue', expr: 'joie' })}</svg><h3>${esc(pr.nom)}</h3><p>${esc(pr.role)}</p></div>`;
+    });
+    p.innerHTML = h + '</div>';
+  }
+
+  // ------------------------------------------------ planches
+  function planches() {
+    const mise = MP.mettreEnPage(bd);
+    mise.planches.forEach((pl, n) => {
+      const p = nouvellePage('planche');
+      p.innerHTML = `<div class="entete"><span>${esc(pl.titre)}</span><span class="pastille">Planche ${n + 1}</span></div>`;
+      const g = document.createElement('div');
+      g.className = 'grille';
+      pl.cases.forEach((c) => {
+        const el = document.createElement('div');
+        el.className = 'case' + (c.large ? ' large' : '');
+        el.style.setProperty('--k', c.echelle);
+        el.innerHTML = svgCase(c);
+        if (c.recit) { const r = document.createElement('div'); r.className = 'recit'; r.innerHTML = balises(c.recit); r.addEventListener('click', () => lire(brut(c.recit))); el.appendChild(r); }
+        c.bulles.forEach((b) => el.appendChild(bulle(b)));
+        g.appendChild(el);
+      });
+      p.appendChild(g);
+      if (bd.planches[n].memo) { const m = document.createElement('div'); m.className = 'memo'; m.innerHTML = balises(bd.planches[n].memo); p.appendChild(m); p.classList.add('avec-memo'); }
+      if (n === mise.planches.length - 1) { const f = document.createElement('div'); f.className = 'fin'; f.textContent = '★ FIN ★'; p.appendChild(f); }
+    });
+  }
+
+  function memo() {
+    const p = nouvellePage('memo-page');
+    p.innerHTML = `<h2>À retenir</h2><div class="memo">${balises(bd.memo)}</div>`
+      + (bd.tableaux ? `<div class="conj">${bd.tableaux.map((t) => `<table class="${t.classe}"><tr><th>${esc(t.titre)}</th></tr>${t.lignes.map((l) => `<tr><td>${balises(l).replace(/class="ok"/g, '')}</td></tr>`).join('')}</table>`).join('')}</div>` : '');
+  }
+
+  // ------------------------------------------------ exercices
+  const norm = (s) => String(s).trim().toLowerCase().replace(/[’']/g, '\'').replace(/\s+/g, ' ');
+  const sansAccent = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function exercices() {
+    const p = nouvellePage('exos');
+    const ex = bd.exercices || { choix: [], corrige: [] };
+    let h = '<h2>Les exercices</h2><div class="exo"><h3>1. Choisis la bonne forme</h3><div class="consigne">Clique sur le bon mot (sur papier : entoure-le).</div><ol>';
+    ex.choix.forEach((q, i) => {
+      const opts = q.options.map((o, j) => `<button class="choix" data-g="c${i}" data-j="${j}">${esc(o)}</button>`).join('/');
+      h += `<li>${esc(q.phrase).replace(/_{2,}/, opts)}<span class="res" id="r-c${i}"></span></li>`;
+    });
+    h += '</ol></div><div class="exo"><h3>2. Trouve la faute et écris le mot juste</h3><div class="consigne">Chaque phrase contient une faute.</div><ol>';
+    ex.corrige.forEach((q, i) => { h += `<li>${esc(q.phrase)} → mot juste : <input id="k${i}" autocomplete="off"><span class="res" id="r-k${i}"></span></li>`; });
+    h += '</ol></div>';
+    const saisie = ex.saisie || [];
+    saisie.forEach((s, n) => {
+      h += `<div class="exo"><h3>${n + 3}. ${esc(s.titre)}</h3><div class="consigne">${esc(s.consigne)}</div><ol>`;
+      s.items.forEach((q, i) => { h += `<li>${esc(q.avant)} <input id="s${n}-${i}" data-juste="${esc(q.juste)}" autocomplete="off"> ${esc(q.apres)}<span class="res" id="r-s${n}-${i}"></span></li>`; });
+      h += '</ol></div>';
+    });
+    h += '<button class="verif">Vérifier mes réponses</button><div class="bilan"></div>';
+    p.innerHTML = h;
+    p.querySelectorAll('.choix').forEach((b) => b.addEventListener('click', () => { p.querySelectorAll(`.choix[data-g="${b.dataset.g}"]`).forEach((x) => x.classList.remove('pris')); b.classList.add('pris'); }));
+    p.querySelector('.verif').addEventListener('click', () => {
+      let bons = 0;
+      const mots = saisie.flatMap((s, n) => s.items.map((q, i) => ({ id: `s${n}-${i}`, juste: q.juste })));
+      const total = ex.choix.length + ex.corrige.length + mots.length;
+      ex.choix.forEach((q, i) => { const pris = p.querySelector(`.choix.pris[data-g="c${i}"]`); const ok = pris && Number(pris.dataset.j) === q.bonne; if (ok) bons++; const r = document.getElementById('r-c' + i); r.className = 'res ' + (ok ? 'bon' : 'mauvais'); r.textContent = ok ? ' ✓' : ' ✗'; });
+      ex.corrige.map((q, i) => ({ id: 'k' + i, juste: q.juste })).concat(mots).forEach((q) => { const v = norm(document.getElementById(q.id).value); const ok = v === norm(q.juste); const presque = !ok && v && sansAccent(v) === sansAccent(norm(q.juste)); if (ok) bons++; const r = document.getElementById('r-' + q.id); r.className = 'res ' + (ok ? 'bon' : 'mauvais'); r.textContent = ok ? ' ✓' : presque ? ' ✗ presque : attention à l\'accent !' : ' ✗'; });
+      p.querySelector('.bilan').textContent = `${bons} / ${total}` + (bons === total ? ' ⭐⭐⭐ Bravo !' : ' : corrige les ✗ et vérifie encore !');
+    });
+  }
+  function corrige() {
+    const p = nouvellePage('corrige-page');
+    const ex = bd.exercices || { choix: [], corrige: [] };
+    let h = `<h2>Corrigé</h2><div class="sous-titre">Pour les parents</div><ol>`;
+    h += `<li><b>Choisis la bonne forme</b> : ${ex.choix.map((q) => esc(q.phrase).replace(/_{2,}/, `<b>${esc(q.options[q.bonne])}</b>`)).join(' ; ')}</li>`;
+    h += `<li><b>Trouve la faute</b> : ${ex.corrige.map((q) => `${esc(q.faux)} → <b>${esc(q.juste)}</b>`).join(' ; ')}</li>`;
+    (ex.saisie || []).forEach((s) => { h += `<li><b>${esc(s.titre)}</b> : ${s.items.map((q) => `${esc(q.avant)} <b>${esc(q.juste)}</b>`).join(' ; ')}</li>`; });
+    const fautes = [];
+    bd.planches.forEach((pl) => pl.cases.forEach((c) => c.bulles.forEach((b) => { if (b.type === 'faute') fautes.push(brut(b.texte)); })));
+    h += `<li><b>Les fautes cachées dans la BD</b> : ${fautes.map(esc).join(' / ')}</li></ol>`;
+    if (meta) h += `<div class="meta">Généré par ${esc(meta.modele)} en ${meta.secondes} s${meta.cout != null ? `, coût équivalent API ${meta.cout} $` : ''}. Validation automatique : ${meta.score}/100.</div>`;
+    p.innerHTML = h;
+  }
+
+  function lire(t) {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t.replace(/…/g, '... '));
+    u.lang = 'fr-FR'; u.rate = 0.9;
+    const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.startsWith('fr'));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+
+  // Version donnée à l'enfant (jeu) : aucune réponse sans qu'il agisse, donc pas de corrigé ni de case à décocher.
+  // Version papier (cahier) : les cartons restent sur les corrections à l'impression.
+  const { jeu, cahier } = window.BD_DONNEES;
+  couverture(); equipe(); planches(); memo(); exercices(); if (!jeu) corrige();
+  if (jeu) document.getElementById('defi').closest('label').hidden = true;
+  if (cahier) document.body.classList.add('cahier');
+
+  // À imprimer : après chaque page à réponses cachées, la même page avec les réponses, pour que l'enfant se repère.
+  if (cahier) [...pages].forEach((p) => {
+    if (!p.querySelector('.carton, .exo')) return;
+    const r = p.cloneNode(true);
+    r.classList.add('reponses');
+    r.querySelectorAll('.bulle').forEach((b) => b.classList.add('vu'));
+    const titre = r.querySelector('.entete span, h2');
+    titre.textContent += ' : les réponses';
+    r.querySelectorAll('.choix').forEach((b) => { const q = bd.exercices.choix[Number(b.dataset.g.slice(1))]; if (q.bonne === Number(b.dataset.j)) b.classList.add('pris'); });
+    r.querySelectorAll('.exo input').forEach((e) => e.setAttribute('value', e.dataset.juste || bd.exercices.corrige[Number(e.id.slice(1))].juste));
+    p.after(r);
+  });
+
+  let cur = 0;
+  const num = document.getElementById('num'), prec = document.getElementById('prec'), suiv = document.getElementById('suiv');
+  function montrer(i) {
+    cur = Math.max(0, Math.min(pages.length - 1, i));
+    pages.forEach((p, k) => p.classList.toggle('active', k === cur));
+    num.textContent = `Page ${cur + 1} / ${pages.length}`;
+    prec.disabled = cur === 0; suiv.disabled = cur === pages.length - 1;
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    window.scrollTo(0, 0);
+  }
+  prec.addEventListener('click', () => montrer(cur - 1));
+  suiv.addEventListener('click', () => montrer(cur + 1));
+  document.addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') montrer(cur + 1); if (e.key === 'ArrowLeft') montrer(cur - 1); });
+  let x0 = null;
+  document.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 70) montrer(cur + (dx < 0 ? 1 : -1)); x0 = null; });
+  const defi = document.getElementById('defi');
+  const majDefi = () => document.body.classList.toggle('defi', defi.checked);
+  defi.addEventListener('change', majDefi); majDefi();
+  const m = location.hash.match(/page=(\d+)/);
+  montrer(m ? Number(m[1]) - 1 : 0);
+})();
+</script>
+</body>
+</html>
