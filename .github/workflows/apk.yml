@@ -45,7 +45,8 @@ jobs:
           source apk/app.env
           echo "$KS_B64" | base64 -d > build-android/android/app/release.p12
           cd build-android/android
-          ./gradlew --no-daemon assembleRelease
+          # La version de débogage ne sert qu'à l'essai sur émulateur : elle n'est ni jointe ni publiée.
+          ./gradlew --no-daemon assembleRelease assembleDebug
           rm -f app/release.p12
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/$NOM.apk"
 

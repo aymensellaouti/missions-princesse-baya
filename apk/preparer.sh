@@ -27,7 +27,7 @@ cat > capacitor.config.json <<EOF
   "appId": "$APP_ID",
   "appName": "$APP_NOM",
   "webDir": "www",
-  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false }
+  "android": { "allowMixedContent": false }
 }
 EOF
 npx cap add android
