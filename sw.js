@@ -10,7 +10,7 @@
  * stockage des caches : chaque jeu ne supprime QUE ses propres anciens caches (PREFIXE).
  */
 const PREFIXE = 'baya';
-const VERSION = PREFIXE + '-af54090164';
+const VERSION = PREFIXE + '-2b1ab48996';
 // Modèles de lecture (100 Mo) : pris à la première lecture, gardés d'une version du jeu à l'autre.
 const MODELES = PREFIXE + '-lecture-7a22af6';
 // Écrits par outils/assembler.sh d'après fichiers.txt : tout ce que le jeu contient, leçons comprises.

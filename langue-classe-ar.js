@@ -64,6 +64,6 @@
     'Conjuguer au présent': 'التّصريف في الحاضر',
     'Écrire une phrase : majuscules et espaces': 'كتابة جملة : الحروف الكبيرة والفراغات',
     'Choisir -é ou -er': 'الاختيار بين é- و er-',
-    'Recopier sans erreur': 'النّقل دون خطأ'
+    'Recopier sans erreur': 'النّقل دون خطأ',
   });
 })();

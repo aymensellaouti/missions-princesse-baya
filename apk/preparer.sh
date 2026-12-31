@@ -33,6 +33,11 @@ EOF
 npx cap add android
 npx @capacitor/assets generate --android --iconBackgroundColor "$COULEUR" --iconBackgroundColorDark "$COULEUR" --splashBackgroundColor "$FOND" --splashBackgroundColorDark "$FOND"
 
+# Enregistrement des PDF des bandes dessinées dans Téléchargements (apk/MainActivity.java).
+A=android/app/src/main/java/${APP_ID//.//}/MainActivity.java
+test -f "$A"
+sed "s/^package APP_ID;/package $APP_ID;/" ../apk/MainActivity.java > "$A"
+
 M=android/app/src/main/AndroidManifest.xml
 # Permissions : uniquement le micro (lecture de la consigne à voix haute). Pas d'Internet :
 # le jeu ne charge rien du réseau.

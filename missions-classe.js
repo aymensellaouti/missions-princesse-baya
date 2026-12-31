@@ -91,7 +91,8 @@
     { min: 0,  nom: 'Apprenti' },
     { min: 10, nom: 'Agent junior' },
     { min: 20, nom: 'Agent confirmé' },
-    { min: 30, nom: 'Agent spécial' }
+    { min: 30, nom: 'Agent spécial' },
+    { min: 50, nom: 'Agent d\'élite' }
   ];
 
   // Soustraction par compensation (méthode de la classe) : retenue écrite en bas.
@@ -541,5 +542,32 @@
   const BD = { 'bd-faucons': { titre: 'Les Faucons et le trophée disparu', sous: 'é ou er, son ou sont', page: 'bd/faucons.html', pdf: 'bd/faucons.pdf' },
     'bd-mots': { titre: 'Le match des mots', sous: 'être et avoir, est ou et, a ou à', page: 'bd/match-des-mots.html', pdf: 'bd/match-des-mots.pdf' } };
 
-  window.AGENT_DATA = { BD, DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, LECONS, COMPETENCES, THEME: { erreurs: true } };
+  /* ============ LE PARCOURS : la classe, puis les défis (defis.js) ============ */
+  const THEME = { erreurs: true };
+  const DEFIS = window.AGENT_DEFIS;
+  if (DEFIS) {
+    const B = DEFIS.defis, vers = L => [...new Set(L.map(o => DEFIS.VERS[o]))];
+    Object.assign(COMPETENCES.obj, DEFIS.COMPETENCES_OBJ);
+    OBJECTIFS.push(...DEFIS.OBJECTIFS);
+    Object.assign(TEXTES, DEFIS.TEXTES);
+    B.MISSIONS.forEach((mi, i) => {
+      const id = 11 + i, [titre, lieu, guide, [emoji, nom], briefing] = DEFIS.MISSIONS[i];
+      mi.exercices.forEach((ex, k) => {
+        // Compétence affichée : celle que le pack d'origine donne à cet exercice, rattachée aux objectifs d'ici.
+        const K = B.COMPETENCES, propre = K.ex[`${mi.id}.${k + 1}`] || (ex.obj.length === 1 && !(ex.items || []).some(it => it.obj) && K.obj[ex.obj[0]]);
+        if (propre) COMPETENCES.ex[`${id}.${k + 1}`] = propre;
+        ex.obj = vers(ex.obj); (ex.items || []).forEach(it => { if (it.obj) it.obj = vers(it.obj); });
+      });
+      MISSIONS.push(Object.assign(mi, { id, titre, lieu, guide, gadget: { emoji, nom }, briefing, partie: 1, camarades: true }));
+    });
+    THEME.parties = [
+      { nom: '👑 Mes missions', sous: 'le programme de l\'année', titre: 'La carte des missions' },
+      { nom: '🏆 Mes défis', sous: 'pour finir', titre: 'Les défis de l\'agent', aria: 'Carte des 10 missions de défis', fluence: [90, 110],
+        ouverte: 'Bravo, Princesse Baya ! Les défis sont ouverts : 10 missions plus difficiles t\'attendent. 🏆',
+        fermee: 'Les défis s\'ouvrent quand tes 10 premières missions sont terminées.',
+        diplomeTexte: 'pour avoir terminé les 10 missions, puis relevé les 10 défis<br>avec intelligence, patience et vérification !' }
+    ];
+  }
+
+  window.AGENT_DATA = { BD, DISTRIBUTION, TEXTES, EQUIPE, REGLES, GRADES, MISSIONS, OBJECTIFS, LECONS, COMPETENCES, THEME };
 })();
